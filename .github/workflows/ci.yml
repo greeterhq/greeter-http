@@ -7,7 +7,9 @@
 #            ┌── functional ──┐
 #   lint ────┼── spec-gate ───┼── release (v* tags only)
 #            ├── perf ────────┤
-#            └── security ────┘
+#            ├── security ────┘
+#            └── contract / contract-publish (Pact; not a release gate,
+#                can-i-deploy in cd.yml guards deploys)
 #
 #   lint        – RuboCop. Runs first; nothing else starts until it is green.
 #   functional  – RSpec (unit + security specs), Cucumber BDD, integration vs
@@ -49,6 +51,10 @@ name: CI
   # bump PR; it does not run the test suite or release.
   repository_dispatch:
     types: [greeter-core-released]
+  # Manual run, e.g. to re-verify consumer pacts. Runs the same jobs as a push
+  # to the chosen ref, except that `contract-publish` (push to main only) and
+  # `release` (v* tags only) stay off.
+  workflow_dispatch:
 
 # A superseded pull request run is cancelled so a fast-follow push doesn't queue.
 # A run on main, a weekly run and a dispatch run are never cancelled, so they
@@ -268,6 +274,84 @@ jobs:
           name: simplecov-report
           path: coverage/
           retention-days: 14
+
+# ═════════════════════════════════════════════════════════════════════════════
+# CONTRACT TESTS  (Pact provider verification)
+#
+# Verifies every consumer pact for provider greeter-http from the Pact Broker
+# against the real Rack app with an in-memory counter (no AWS), plus the local
+# fixture specs in spec/pact/consumers/. Pacts: mainBranch, deployedOrReleased
+# and matchingBranch selectors, pending pacts on (spec/support/greeter_pact.rb).
+#
+# Two jobs, split by token privilege:
+#   contract          every event except a push to main. Read-only token
+#                     (repository secret PACT_BROKER_READ_TOKEN), no
+#                     environment, never publishes. Fork pull requests get no
+#                     secrets and fail here (accepted).
+#   contract-publish  push to main only. Read/write PACT_BROKER_TOKEN from the
+#                     "pact-broker" environment (main-only branch policy);
+#                     publishes the verification result for the commit sha.
+# Tokens are set only on the verification step. PACT_DO_NOT_TRACK turns off
+# the Pact libraries' usage telemetry.
+# ═════════════════════════════════════════════════════════════════════════════
+  contract:
+    name: Contract Test
+    needs: lint
+    if: github.event_name != 'repository_dispatch' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+          bundler: ${{ env.BUNDLER_VERSION }}
+          bundler-cache: true
+
+      - name: Verify consumer pacts (read-only, no publish)
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_READ_TOKEN }}
+          PACT_PROVIDER_VERSION: ${{ github.event.pull_request.head.sha || github.sha }}
+          PACT_PROVIDER_BRANCH: ${{ github.head_ref || github.ref_name }}
+          PACT_PUBLISH_VERIFICATION_RESULTS: "false"
+          PACT_DO_NOT_TRACK: "true"
+        run: bundle exec rspec -t pact spec/pact/consumers
+
+  contract-publish:
+    name: Contract Test (publish)
+    needs: lint
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pact-broker
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+          bundler: ${{ env.BUNDLER_VERSION }}
+          bundler-cache: true
+
+      - name: Verify consumer pacts and publish the result
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+          PACT_PROVIDER_VERSION: ${{ github.sha }}
+          PACT_PROVIDER_BRANCH: ${{ github.ref_name }}
+          PACT_PUBLISH_VERIFICATION_RESULTS: "true"
+          PACT_DO_NOT_TRACK: "true"
+        run: bundle exec rspec -t pact spec/pact/consumers
 
 # ═════════════════════════════════════════════════════════════════════════════
 # notify-docs  (main pushes and the weekly run only, after a green `functional`)

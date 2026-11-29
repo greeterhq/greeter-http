@@ -31,3 +31,5 @@ end
 # gem "rails"
 
 gem "openapi_first", "~> 4.4", group: :test
+
+gem "pact", "~> 2.1", group: :test

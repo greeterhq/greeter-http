@@ -16,7 +16,7 @@
       "name": "rubocop-on-save",
       "trigger": "PostFileSave",
       "matcher": "\\.rb$",
-      "action": { "type": "command", "command": "bundle exec rubocop -A --fail-level E" }
+      "action": { "type": "command", "command": "bundle exec rubocop --fail-level E" }
     },
     {
       "name": "protect-tests-during-apply",

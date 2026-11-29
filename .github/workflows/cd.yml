@@ -9,12 +9,17 @@
 # Flow (build-once, deploy-the-same-bytes — CD never rebuilds; it deploys the
 # exact artifact CI published):
 #     resolve (validate the tag, resolve its commit)
+#       -> can-i-deploy STAGE (Pact Broker; "no" stops the run here)
 #       -> download+verify release artifact (tag)
 #       -> deploy DEV -> smoke DEV
 #       -> acceptance GATE (shared suite, run against "stage" = dev)
-#            pass: announce stage -> manual approval (GitHub "prod" environment)
+#            pass: announce stage + record-deployment stage
+#                  -> can-i-deploy PROD ("no" = no approval request)
+#                  -> manual approval (GitHub "prod" environment)
 #                  -> deploy PROD -> smoke PROD -> announce prod
+#                     + record-deployment prod
 #            fail: restore DEV to the last version the stage ledger recorded
+#                  -> record-deployment stage of the restored version
 #                  (the run stays red); prod is never deployed or approved.
 # On a smoke failure at either stage, infra/rollback.sh runs and the job fails.
 #
@@ -31,6 +36,16 @@
 #   vars.PROD_STACK_NAME         e.g. greeter-http-prod
 #   Environments "dev" and "prod"; put required reviewers on "prod" for the
 #   manual approval gate.
+#   vars.PACT_BROKER_BASE_URL    https:// URL of the Pact Broker
+#   Environment "pact-broker"    main-only deployment branch policy and NO
+#                                required reviewers (it gates can-i-deploy and
+#                                record-deployment); holds
+#                                secrets.PACT_BROKER_TOKEN (read/write)
+#   Broker environments "stage" and "prod" must exist in the Pact Broker.
+#
+# The pact-cli image is release 1.5.0.5, pinned by its multi-arch index digest
+# (sha256:77b98079...5ac9). To upgrade, take the new tag's index digest from
+# Docker Hub and replace it in every pact job.
 #
 # The smoke base URL is NOT a variable: each deploy job reads the stack's
 # ApiBaseUrl output after deploying, so there is no URL to maintain by hand.
@@ -94,9 +109,50 @@ jobs:
   # deploy DEV + smoke. Downloads and verifies the exact release artifact CI
   # published for this tag, then deploys it. Rollback on smoke failure.
   # ═══════════════════════════════════════════════════════════════════════════
+  # ═══════════════════════════════════════════════════════════════════════════
+  # can-i-deploy STAGE. Asks the Pact Broker whether this release's commit is
+  # compatible with everything already in stage. A "no" (or an unknown result
+  # after 6 retries 10 s apart) fails the job, so deploy-dev and everything
+  # after it never start. Pact jobs: environment pact-broker (main-only, holds
+  # the read/write PACT_BROKER_TOKEN), no GITHUB_TOKEN permissions, no
+  # checkout; the token is set only on the pact-cli step and reaches the
+  # container by name (-e).
+  # ═══════════════════════════════════════════════════════════════════════════
+  can-i-deploy-stage:
+    name: Can I deploy (stage)
+    needs: resolve
+    runs-on: ubuntu-latest
+    environment: pact-broker
+    permissions: {}
+    steps:
+      - name: Check the broker URL is https
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+        run: |
+          case "${PACT_BROKER_BASE_URL}" in
+            https://?*) ;;
+            *) echo "::error::PACT_BROKER_BASE_URL must be an https:// URL"; exit 1 ;;
+          esac
+
+      - name: can-i-deploy to stage
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+          VERSION: ${{ needs.resolve.outputs.sha }}
+        run: |
+          docker run --rm \
+            -e PACT_BROKER_BASE_URL \
+            -e PACT_BROKER_TOKEN \
+            pactfoundation/pact-cli@sha256:77b98079e5be279353f61e116a0b9b3af19e55b215532b30d430ff5df66e5ac9 \
+            pact-broker can-i-deploy \
+            --pacticipant greeter-http \
+            --version "${VERSION}" \
+            --to-environment stage \
+            --retry-while-unknown 6 --retry-interval 10
+
   deploy-dev:
     name: Deploy dev
-    needs: resolve
+    needs: [resolve, can-i-deploy-stage]
     runs-on: ubuntu-latest
     environment: dev
     permissions:
@@ -215,6 +271,9 @@ jobs:
     permissions:
       id-token: write          # OIDC -> AWS
       contents: read           # download the release asset
+    # Set only after the restore smoke passed; record-restore reads it.
+    outputs:
+      restored_sha: ${{ steps.restored.outputs.sha }}
     steps:
       - uses: actions/checkout@v5
 
@@ -279,6 +338,27 @@ jobs:
           export GREETER_BASE_URL="${url}"
           bin/smoke
 
+      # The restored version's commit, for record-restore. The tag comes from
+      # the ledger in another repository, so it is checked before it is used
+      # in the API path, and the answer is checked before it becomes an output.
+      - name: Resolve the restored release's commit
+        id: restored
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GOOD_TAG: ${{ steps.ledger.outputs.good_tag }}
+        run: |
+          set -euo pipefail
+          if ! [[ "${GOOD_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::the restored release is not named vX.Y.Z"
+            exit 1
+          fi
+          sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GOOD_TAG}" --jq .sha)"
+          if ! [[ "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::could not resolve the restored release to a commit"
+            exit 1
+          fi
+          printf 'sha=%s\n' "${sha}" >> "$GITHUB_OUTPUT"
+
       # The restore worked, but the release failed its gate, so the run is red.
       - name: Fail the run (dev was restored)
         env:
@@ -295,9 +375,46 @@ jobs:
   # this job never starts and approval is never requested.
   # Deploys the SAME artifact verified for dev. Rollback on smoke failure.
   # ═══════════════════════════════════════════════════════════════════════════
+  # ═══════════════════════════════════════════════════════════════════════════
+  # can-i-deploy PROD. A job of its own, before deploy-prod: the prod approval
+  # is requested as soon as the environment: prod job is queued, so the broker
+  # must say yes first. A "no" fails this job, deploy-prod is skipped and no
+  # approval is requested. Same pact-job rules as can-i-deploy-stage.
+  # ═══════════════════════════════════════════════════════════════════════════
+  can-i-deploy-prod:
+    name: Can I deploy (prod)
+    needs: [resolve, gate]
+    runs-on: ubuntu-latest
+    environment: pact-broker
+    permissions: {}
+    steps:
+      - name: Check the broker URL is https
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+        run: |
+          case "${PACT_BROKER_BASE_URL}" in
+            https://?*) ;;
+            *) echo "::error::PACT_BROKER_BASE_URL must be an https:// URL"; exit 1 ;;
+          esac
+
+      - name: can-i-deploy to prod
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+          VERSION: ${{ needs.resolve.outputs.sha }}
+        run: |
+          docker run --rm \
+            -e PACT_BROKER_BASE_URL \
+            -e PACT_BROKER_TOKEN \
+            pactfoundation/pact-cli@sha256:77b98079e5be279353f61e116a0b9b3af19e55b215532b30d430ff5df66e5ac9 \
+            pact-broker can-i-deploy \
+            --pacticipant greeter-http \
+            --version "${VERSION}" \
+            --to-environment prod
+
   deploy-prod:
     name: Deploy prod
-    needs: [resolve, gate]
+    needs: [resolve, gate, can-i-deploy-prod]
     runs-on: ubuntu-latest
     environment: prod          # add required reviewers here => manual approval
     permissions:
@@ -437,3 +554,108 @@ jobs:
             -f "client_payload[version]=${VERSION}" \
             -f "client_payload[sha]=${SHA}" \
             -f "client_payload[environment]=${ENVIRONMENT}"
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # record-deployment. Keeps the Pact Broker's view of stage and prod true, so
+  # later can-i-deploy checks (ours and the consumers') compare against what is
+  # really deployed. Same pact-job rules as can-i-deploy-stage.
+  #   record-stage    after the acceptance gate passed (dev = stage)
+  #   record-prod     after deploy-prod, which includes the prod smoke; a smoke
+  #                   failure fails deploy-prod, so nothing is recorded
+  #   record-restore  after restore-dev redeployed and smoke-tested the last
+  #                   good release. restore-dev always ends red, hence
+  #                   always(); it runs only when restored_sha was set.
+  # ═══════════════════════════════════════════════════════════════════════════
+  record-stage:
+    name: Record deployment (stage)
+    needs: [resolve, gate]
+    runs-on: ubuntu-latest
+    environment: pact-broker
+    permissions: {}
+    steps:
+      - name: Check the broker URL is https
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+        run: |
+          case "${PACT_BROKER_BASE_URL}" in
+            https://?*) ;;
+            *) echo "::error::PACT_BROKER_BASE_URL must be an https:// URL"; exit 1 ;;
+          esac
+
+      - name: record-deployment to stage
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+          VERSION: ${{ needs.resolve.outputs.sha }}
+        run: |
+          docker run --rm \
+            -e PACT_BROKER_BASE_URL \
+            -e PACT_BROKER_TOKEN \
+            pactfoundation/pact-cli@sha256:77b98079e5be279353f61e116a0b9b3af19e55b215532b30d430ff5df66e5ac9 \
+            pact-broker record-deployment \
+            --pacticipant greeter-http \
+            --version "${VERSION}" \
+            --environment stage
+
+  record-prod:
+    name: Record deployment (prod)
+    needs: [resolve, deploy-prod]
+    runs-on: ubuntu-latest
+    environment: pact-broker
+    permissions: {}
+    steps:
+      - name: Check the broker URL is https
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+        run: |
+          case "${PACT_BROKER_BASE_URL}" in
+            https://?*) ;;
+            *) echo "::error::PACT_BROKER_BASE_URL must be an https:// URL"; exit 1 ;;
+          esac
+
+      - name: record-deployment to prod
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+          VERSION: ${{ needs.resolve.outputs.sha }}
+        run: |
+          docker run --rm \
+            -e PACT_BROKER_BASE_URL \
+            -e PACT_BROKER_TOKEN \
+            pactfoundation/pact-cli@sha256:77b98079e5be279353f61e116a0b9b3af19e55b215532b30d430ff5df66e5ac9 \
+            pact-broker record-deployment \
+            --pacticipant greeter-http \
+            --version "${VERSION}" \
+            --environment prod
+
+  record-restore:
+    name: Record deployment (restored stage)
+    needs: [restore-dev]
+    if: always() && needs.restore-dev.outputs.restored_sha != ''
+    runs-on: ubuntu-latest
+    environment: pact-broker
+    permissions: {}
+    steps:
+      - name: Check the broker URL is https
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+        run: |
+          case "${PACT_BROKER_BASE_URL}" in
+            https://?*) ;;
+            *) echo "::error::PACT_BROKER_BASE_URL must be an https:// URL"; exit 1 ;;
+          esac
+
+      - name: record-deployment of the restored version to stage
+        env:
+          PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
+          PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
+          VERSION: ${{ needs.restore-dev.outputs.restored_sha }}
+        run: |
+          docker run --rm \
+            -e PACT_BROKER_BASE_URL \
+            -e PACT_BROKER_TOKEN \
+            pactfoundation/pact-cli@sha256:77b98079e5be279353f61e116a0b9b3af19e55b215532b30d430ff5df66e5ac9 \
+            pact-broker record-deployment \
+            --pacticipant greeter-http \
+            --version "${VERSION}" \
+            --environment stage

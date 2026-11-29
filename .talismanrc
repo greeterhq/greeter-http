@@ -2,9 +2,11 @@ fileignoreconfig:
 - filename: .github/actionlint.yaml
   checksum: d1b5ff1f231f742e1825e63723c4858614a343aafcec95567b92676794e2af34
 - filename: .github/workflows/cd.yml
-  checksum: 8ec0e31e68e046b62e25f59dbc16ef4e0241c732106c09b4cc7a1530b5fdb386
+  checksum: 8a14a6dad11ee7b54eb45524441a44874c2aa77d95351a490f320b9cca617ffd
 - filename: .github/workflows/ci.yml
   checksum: 59694f68f21853d163d83d4a7d49886acb35648fad986b915474a1c9fca6e62e
+- filename: .github/workflows/smoke-prod.yml
+  checksum: 9a00829b44539bfa1813e02a2e90da6aa6e0246d6d7254d82995f41ec23169c3
 - filename: spec/security/http_security_spec.rb
   checksum: 77ff48c901c3d0f87fdfaed914f441dad09b85427fe837ff9e2e3bd0fbbbbab2
 - filename: .kiro/prompts/opsx-continue.prompt.md
@@ -60,9 +62,9 @@ fileignoreconfig:
 - filename: .rubocop.yml
   checksum: 105232f388caae629d30c624ba681ad5f6001e6e93ac558d39fb172da43989d5
 - filename: Gemfile.lock
-  checksum: 5ac7af2ef6fde4b40fa624ceb4d6ae48aab6a9219b3747fff7485e0f2f8bb1a2
+  checksum: fa3dcb2a175539f8361bb5d7d1e2a46a54ad0b758dafba71d37a8bf30c5dafbb
 - filename: README.md
-  checksum: 08304bd7e381920147b7319a4ea24828f698ce8cca9ea401a38f29e5b4af9f67
+  checksum: c6d59c1403c6004ee185d92440c05d7d981e989a174a42585231ab90b1e9ff48
 - filename: env.json.example
   checksum: c47854a93d461be8ceeb4f99d185ec7523b61623326e4d0742eed1d65d4100a5
 - filename: bin/iam-check
@@ -115,6 +117,14 @@ fileignoreconfig:
   checksum: cdbf6ea6b55a65e9be04cb928ac0bb9ee9a67ea5da0e5b3f40d324115b81502d
 - filename: spec/workflows/cd_workflow_spec.rb
   checksum: 3eaf093599f2b5fd2364f2d54e4a26d1bb01b6681634be796a5eee4a959d3ab4
+- filename: openspec/changes/add-pact-provider-verification/proposal.md
+  checksum: 7acc93976714bc98739309018719abd7201374424c53c2c4b6b889847e0504dd
+- filename: openspec/changes/add-pact-provider-verification/tasks.md
+  checksum: dfb55b165f91a62b41b83e3538f20d6ecb884263f43473c2c67cb1eac25d0199
+- filename: openspec/changes/add-pact-provider-verification/specs/pact-provider-verification/spec.md
+  checksum: adfce690f1c8d22be1b846d2f0663d4ccb0397f73bc5ce47567a88fef78876a2
+- filename: openspec/changes/add-pact-provider-verification/design.md
+  checksum: 3bf50973e757d0dd5eb5f2911c006ba3ab715dc17bd8a543df377deab1fa8398  
 - filename: openspec/config.yaml
   checksum: e3a1bcecd66c30e5fe2b977dca8604281de0ffc2b8133a1183a5aa6ba92790be
 - filename: openspec/specs/api-description/spec.md
@@ -165,14 +175,22 @@ fileignoreconfig:
   checksum: 7d702699e7661845d4cb3bb0758be9b71e6b8ec8b5b3cac12b02b51fa3663f0d
 - filename: spec/fixtures/ledger/wrong_schema.json
   checksum: e0663c221a35643b9371d9e3beef88fb60ab8b9c45621e0250dce2e1cd46420c
+- filename: spec/fixtures/pact/replay/greeter-acceptance-greeter-http.json
+  checksum: e5a1bb0802a4e82dcce0ade8935f2d18ac9990c354376db3a105483aa8ff797f
+- filename: spec/fixtures/pact/undefined_state/greeter-acceptance-greeter-http.json
+  checksum: 8561374a3a97123835adf4e0e6650f39d768970b9a4180cff8a9df75e35ea6de
 - filename: spec/fixtures/events/malformed_json.json
   checksum: e8eb91947ab5ca37fc440dd99b38547f711bd1ba76430f1c46524052de4ecd58
+- filename: spec/fixtures/pact/matching/greeter-acceptance-greeter-http.json
+  checksum: a5f189cec03e6b5741acea2fb13943bf67e830cc2e2cbe357c4a2e2d86b892f2
 - filename: spec/architecture_spec.rb
   checksum: 48c61033205fb46d14637008c94ad89edbea65fb3e9cb95bd1bf35b2706b9b3d
 - filename: spec/contracts/greeting_counter_contract.rb
   checksum: fcd6025463343f4c3cb5530d5d2bcf5bbcdda52ea3bea38e14a4e34a553f1feb
 - filename: spec/integration/dynamo_greeting_counter_spec.rb
   checksum: c0f254d295ad8200a06afd6b1502c210fb4e3270e8a06ae7f22c30b5f98fe943
+- filename: spec/support/greeter_pact.rb
+  checksum: 23fd9edd5e2bdebe155bb1656f9c713c0ab3400772e9248ba1b49824a5ba29be
 - filename: spec/tooling/cucumber_repo_trace_spec.rb
   checksum: 5c9448afe70728c47b48c04ff115e81c08a8834dac811536873d4b2c1baba535
 - filename: spec/tooling/repo_trace_document_spec.rb
@@ -187,12 +205,20 @@ fileignoreconfig:
   checksum: 5e101827e6cef158b0a7c1f7a529d080e52339ee4eed285b37319553bf1b9953
 - filename: spec/openapi_description_spec.rb
   checksum: d94eaa07a51b0d00fefd4d03b88671331e6eb498f16c8753e1ae15325a4a59d7
+- filename: spec/pact/consumers/safe_endpoints_spec.rb
+  checksum: cbbdd1e539132404d438e1fbee747a14f70fcbc792bd9fa271676506f10f39bf
+- filename: spec/pact/consumers/local_verification_spec.rb
+  checksum: c30640b1f67cb8d24b0f56b2471c70c2a961f63b6675113b3896c720c7e1dbd2
 - filename: spec/tooling/openapi_contract_spec.rb
   checksum: 527675d61547ae7c659d1ca0bcc50e4b361f92316d58fc3ef307ecc1445a7a4c
 - filename: spec/workflows/ci_workflow_spec.rb
   checksum: 2578fb1c2960483759351a72c7a621e27fa1a441dee76062d27d9b061ddf1252
+- filename: spec/workflows/pact_cd_spec.rb
+  checksum: 74b22f14c2a4f642e8c96df88db7834797b12c9addcfa3545b385394dab8e9e5
+- filename: spec/workflows/pact_ci_spec.rb
+  checksum: a4adfaa6ab717be9cfe5d35df25ac1af8a056b04bf5da982569cb8c7655218ae
+- filename: spec/workflows/pact_token_scope_spec.rb
+  checksum: ffc65d3135c117210f153f60bcc4baf2c75ba582e3216caefba0e5b76e4335a1
 - filename: vendor/greeter-core-api.md
   checksum: c79b5e64749b38dd505bf24c307c895adc384be6f00b10739f544e26aa26beb8
-- filename: .github/workflows/smoke-prod.yml
-  checksum: 9a00829b44539bfa1813e02a2e90da6aa6e0246d6d7254d82995f41ec23169c3
 version: ""

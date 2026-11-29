@@ -85,6 +85,24 @@ GEM
       hana (~> 1.3)
       json_schemer (>= 2.1, < 3.0)
       rack (>= 2.2, < 4.0)
+    pact (2.1.2)
+      pact-ffi (~> 0.5.8)
+      rack
+      rack-proxy
+      webrick (~> 1.8)
+      zeitwerk (~> 2.3)
+    pact-ffi (0.5.8.1-aarch64-linux)
+      ffi (~> 1.15)
+    pact-ffi (0.5.8.1-aarch64-linux-musl)
+      ffi (~> 1.15)
+    pact-ffi (0.5.8.1-arm64-darwin)
+      ffi (~> 1.15)
+    pact-ffi (0.5.8.1-x86_64-darwin)
+      ffi (~> 1.15)
+    pact-ffi (0.5.8.1-x86_64-linux)
+      ffi (~> 1.15)
+    pact-ffi (0.5.8.1-x86_64-linux-musl)
+      ffi (~> 1.15)
     parallel (2.3.0)
     parser (3.3.12.0)
       ast (~> 2.4.1)
@@ -92,6 +110,8 @@ GEM
     prism (1.9.0)
     racc (1.8.1)
     rack (3.2.8)
+    rack-proxy (2.0.2)
+      rack (>= 2.0, < 4)
     rack-test (2.2.0)
       rack (>= 1.3)
     rackup (2.3.1)
@@ -141,6 +161,7 @@ GEM
       unicode-emoji (~> 4.3)
     unicode-emoji (4.3.0)
     webrick (1.9.2)
+    zeitwerk (2.8.3)
 
 PLATFORMS
   aarch64-linux-gnu
@@ -148,7 +169,6 @@ PLATFORMS
   arm-linux-gnu
   arm-linux-musl
   arm64-darwin
-  ruby
   x86-linux-gnu
   x86-linux-musl
   x86_64-darwin
@@ -163,6 +183,7 @@ DEPENDENCIES
   cucumber (~> 9.2)
   greeter-core (~> 0.1)
   openapi_first (~> 4.4)
+  pact (~> 2.1)
   rack (~> 3)
   rack-test
   rackup (~> 2.1)
@@ -219,11 +240,19 @@ CHECKSUMS
   mini_mime (1.1.5) sha256=8681b7e2e4215f2a159f9400b5816d85e9d8c6c6b491e96a12797e798f8bccef
   multi_test (1.1.0) sha256=e9e550cdd863fb72becfe344aefdcd4cbd26ebf307847f4a6c039a4082324d10
   openapi_first (4.4.0) sha256=ef5e7a8f50db1ae466a4454dd1115c74771cd7db305c1706130a5eb9c1203406
+  pact (2.1.2) sha256=d55c4ca9b51ce8ac1c6883cf9c30487e47c1d8bd229e7f441dda1a8335f31ef6
+  pact-ffi (0.5.8.1-aarch64-linux) sha256=0a42c888b510cd8fdeb1f8a9d758bef75e25919e92a73a8328b79e3fe2e61365
+  pact-ffi (0.5.8.1-aarch64-linux-musl) sha256=82a9b1fd80e1863867b99f976904f2e392055fe2ea357751923b853a7ddeccb7
+  pact-ffi (0.5.8.1-arm64-darwin) sha256=94d0c7b9762acf931a05a9b0ce878b430edc3c13c7ed44a51ac28a6daeff1204
+  pact-ffi (0.5.8.1-x86_64-darwin) sha256=b5f0143185afaaf1151e21847480bb3a725c1b0f145f0ed6e2bbd29520d8f252
+  pact-ffi (0.5.8.1-x86_64-linux) sha256=5fb6ff706fae4e296fd1beb773c5d8f86a4bd689116b0ed3c4d1bcc18991d0c0
+  pact-ffi (0.5.8.1-x86_64-linux-musl) sha256=9e65e7cd0d1bd2e93e21f58eab3f19f3e10d4ecc3458370b4a0fcc8380b60fe9
   parallel (2.3.0) sha256=f75a3e904101ce6a1ccb6b8dc800cbafd42166d83330192438dcf29395167a6f
   parser (3.3.12.0) sha256=21a6d7f755d5a24dfbdc6e6b772e4e879a52e7631a88bc5a3a134606052c9828
   prism (1.9.0) sha256=7b530c6a9f92c24300014919c9dcbc055bf4cdf51ec30aed099b06cd6674ef85
   racc (1.8.1) sha256=4a7f6929691dbec8b5209a0b373bc2614882b55fc5d2e447a21aaa691303d62f
   rack (3.2.8) sha256=1fecc85e463ebc7a2a945fff829ffcd549babeb1556384796fad946c28dc4ec7
+  rack-proxy (2.0.2) sha256=87f7464ec0c2453a8f939277cb284fb3c3505b47830e2327e526db6307bc2c44
   rack-test (2.2.0) sha256=005a36692c306ac0b4a9350355ee080fd09ddef1148a5f8b2ac636c720f5c463
   rackup (2.3.1) sha256=6c79c26753778e90983761d677a48937ee3192b3ffef6bc963c0950f94688868
   rainbow (3.1.1) sha256=039491aa3a89f42efa1d6dec2fc4e62ede96eb6acd95e52f1ad581182b79bc6a
@@ -245,6 +274,7 @@ CHECKSUMS
   unicode-display_width (3.3.0) sha256=4b7aa66a4b11db50f6f7e98411215cd0dd10eaecb665d36eec5bcacb3fa0b613
   unicode-emoji (4.3.0) sha256=11c02fa73290378c066bb0562cd4c87d8e1b706fbbe0059ca12746a4244de8ce
   webrick (1.9.2) sha256=beb4a15fc474defed24a3bda4ffd88a490d517c9e4e6118c3edce59e45864131
+  zeitwerk (2.8.3) sha256=2c85125a8467ce069e20123d1e709a08955c9d29c118c25b46b7b7fafdbb92e5
 
 BUNDLED WITH
   4.0.22

@@ -1,0 +1,36 @@
+{
+  "consumer": { "name": "greeter-acceptance" },
+  "provider": { "name": "greeter-http" },
+  "interactions": [
+    {
+      "description": "a replayed greeting for ada",
+      "providerStates": [{ "name": "ada has been greeted with key 0b0e3a52-6f1c-4b8e-9d2a-2f3c1e4d5a6b" }],
+      "request": {
+        "method": "POST",
+        "path": "/greetings",
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key": "0b0e3a52-6f1c-4b8e-9d2a-2f3c1e4d5a6b"
+        },
+        "body": { "name": "ada" }
+      },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "body": {
+          "guest_name": "Ada",
+          "greeting": "Hello, Ada!",
+          "count": 1,
+          "greeted_at": "2024-06-01T09:00:00Z"
+        },
+        "matchingRules": {
+          "body": {
+            "$.count": { "matchers": [{ "match": "integer" }], "combine": "AND" },
+            "$.greeted_at": { "matchers": [{ "match": "type" }], "combine": "AND" }
+          }
+        }
+      }
+    }
+  ],
+  "metadata": { "pactSpecification": { "version": "3.0.0" } }
+}

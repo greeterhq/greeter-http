@@ -1,0 +1,36 @@
+{
+  "consumer": { "name": "greeter-acceptance" },
+  "provider": { "name": "greeter-http" },
+  "interactions": [
+    {
+      "description": "a greeting under a provider state greeter-http does not define",
+      "providerStates": [{ "name": "ada has been greeted twice" }],
+      "request": {
+        "method": "POST",
+        "path": "/greetings",
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key": "c3a9e1d2-4b5f-4a6e-9c7d-8e0f1a2b3c4d"
+        },
+        "body": { "name": "ada" }
+      },
+      "response": {
+        "status": 201,
+        "headers": { "Content-Type": "application/json" },
+        "body": {
+          "guest_name": "Ada",
+          "greeting": "Hello, Ada!",
+          "count": 1,
+          "greeted_at": "2024-06-01T09:00:00Z"
+        },
+        "matchingRules": {
+          "body": {
+            "$.count": { "matchers": [{ "match": "integer" }], "combine": "AND" },
+            "$.greeted_at": { "matchers": [{ "match": "type" }], "combine": "AND" }
+          }
+        }
+      }
+    }
+  ],
+  "metadata": { "pactSpecification": { "version": "3.0.0" } }
+}
