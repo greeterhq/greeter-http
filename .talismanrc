@@ -115,6 +115,14 @@ fileignoreconfig:
   checksum: cdbf6ea6b55a65e9be04cb928ac0bb9ee9a67ea5da0e5b3f40d324115b81502d
 - filename: spec/workflows/cd_workflow_spec.rb
   checksum: 3eaf093599f2b5fd2364f2d54e4a26d1bb01b6681634be796a5eee4a959d3ab4
+- filename: openspec/changes/add-pact-provider-verification/proposal.md
+  checksum: 7acc93976714bc98739309018719abd7201374424c53c2c4b6b889847e0504dd
+- filename: openspec/changes/add-pact-provider-verification/tasks.md
+  checksum: 4f99383231f700366c9444f8590325a46746969258f9dc9327e031399cf2619a
+- filename: openspec/changes/add-pact-provider-verification/specs/pact-provider-verification/spec.md
+  checksum: adfce690f1c8d22be1b846d2f0663d4ccb0397f73bc5ce47567a88fef78876a2
+- filename: openspec/changes/add-pact-provider-verification/design.md
+  checksum: 3bf50973e757d0dd5eb5f2911c006ba3ab715dc17bd8a543df377deab1fa8398  
 - filename: openspec/config.yaml
   checksum: e3a1bcecd66c30e5fe2b977dca8604281de0ffc2b8133a1183a5aa6ba92790be
 - filename: openspec/specs/api-description/spec.md
