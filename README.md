@@ -193,6 +193,62 @@ For example, `Idempotent replay` becomes `idempotent-replay`.
 validated against `openapi.yaml`. A mismatch fails the example with
 `<METHOD> <path> status <status>: <reason>`.
 
+### Contract tests (Pact provider verification)
+
+Consumers publish pacts for provider `greeter-http` to the Pact Broker. The
+provider verification replays them against the real Rack app, built by
+`GreeterHttp::App.build` with an in-memory counter. Nothing in it touches AWS.
+
+```bash
+# Local fixtures only (no broker needed). PACT_* variables are ignored here.
+bundle exec rspec -t pact spec/pact/consumers/local_verification_spec.rb \
+  spec/pact/consumers/safe_endpoints_spec.rb
+
+# Everything, including the pacts from the broker (read-only token, no publish).
+PACT_BROKER_BASE_URL=https://<broker> PACT_BROKER_TOKEN=<read-only token> \
+  PACT_DO_NOT_TRACK=true bundle exec rspec -t pact spec/pact/consumers
+```
+
+Plain `bundle exec rspec` skips these specs (the pact gem tags everything
+under `spec/pact/` as `:pact`).
+
+- The provider states are "no greetings for ada", "ada has been greeted with
+  key 0b0e3a52-6f1c-4b8e-9d2a-2f3c1e4d5a6b" and "any state". They live in
+  `spec/support/greeter_pact.rb`. A pact that names any other state fails.
+- Pacts are selected with `mainBranch`, `deployedOrReleased` and
+  `matchingBranch`, with pending pacts enabled.
+- The provider version is the git sha and the branch is the git branch. Set
+  `PACT_PROVIDER_VERSION` and `PACT_PROVIDER_BRANCH` to override them.
+- `PACT_BROKER_BASE_URL` must be `https://`. `http://` is accepted only for
+  a loopback host.
+- Results are published only when `PACT_PUBLISH_VERIFICATION_RESULTS=true`.
+  CI sets it only for a push to `main`. Don't set it locally.
+
+CI and CD configuration (already in place in GitHub):
+
+| Setting | Kind | Used by |
+|---|---|---|
+| `PACT_BROKER_BASE_URL` | repository variable | all pact jobs |
+| `PACT_BROKER_READ_TOKEN` | repository secret, **read-only** broker token | `contract` (pull requests, non-main pushes, manual runs) |
+| `PACT_BROKER_TOKEN` | secret in the `pact-broker` environment, read/write | `contract-publish`, `can-i-deploy-*`, `record-*` |
+
+The `pact-broker` environment must keep a **main-only deployment branch
+policy and no required reviewers**:
+
+- The branch policy keeps the read/write token away from pull requests, even
+  ones that edit the workflow to ask for that environment.
+- Reviewers would pause every can-i-deploy and record-deployment job.
+
+The read token must stay read-scoped and rotatable, because pull request code
+from this repository can read it. Fork pull requests get no secrets, so their
+`contract` job fails. That is accepted.
+
+In CD, `can-i-deploy` runs before dev (`--to-environment stage`) and before
+prod. A "no" stops the run before any deploy step or approval request.
+`record-deployment` runs after the gate passes (stage), after the prod smoke
+passes (prod), and after a restore of dev (the restored version, stage). The
+broker environments `stage` and `prod` must exist.
+
 ## OpenAPI
 
 `openapi.yaml` at the repo root describes the HTTP API. It is written by hand

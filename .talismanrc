@@ -2,7 +2,7 @@ fileignoreconfig:
 - filename: .github/actionlint.yaml
   checksum: d1b5ff1f231f742e1825e63723c4858614a343aafcec95567b92676794e2af34
 - filename: .github/workflows/cd.yml
-  checksum: 8ec0e31e68e046b62e25f59dbc16ef4e0241c732106c09b4cc7a1530b5fdb386
+  checksum: 8a14a6dad11ee7b54eb45524441a44874c2aa77d95351a490f320b9cca617ffd
 - filename: .github/workflows/ci.yml
   checksum: 59694f68f21853d163d83d4a7d49886acb35648fad986b915474a1c9fca6e62e
 - filename: .github/workflows/smoke-prod.yml
@@ -64,7 +64,7 @@ fileignoreconfig:
 - filename: Gemfile.lock
   checksum: fa3dcb2a175539f8361bb5d7d1e2a46a54ad0b758dafba71d37a8bf30c5dafbb
 - filename: README.md
-  checksum: 08304bd7e381920147b7319a4ea24828f698ce8cca9ea401a38f29e5b4af9f67
+  checksum: c6d59c1403c6004ee185d92440c05d7d981e989a174a42585231ab90b1e9ff48
 - filename: env.json.example
   checksum: c47854a93d461be8ceeb4f99d185ec7523b61623326e4d0742eed1d65d4100a5
 - filename: bin/iam-check
@@ -120,7 +120,7 @@ fileignoreconfig:
 - filename: openspec/changes/add-pact-provider-verification/proposal.md
   checksum: 7acc93976714bc98739309018719abd7201374424c53c2c4b6b889847e0504dd
 - filename: openspec/changes/add-pact-provider-verification/tasks.md
-  checksum: f0fa69b177b79e0b4138bcdb11284d697e0f80302d49115e9e8543f70723db89
+  checksum: dfb55b165f91a62b41b83e3538f20d6ecb884263f43473c2c67cb1eac25d0199
 - filename: openspec/changes/add-pact-provider-verification/specs/pact-provider-verification/spec.md
   checksum: adfce690f1c8d22be1b846d2f0663d4ccb0397f73bc5ce47567a88fef78876a2
 - filename: openspec/changes/add-pact-provider-verification/design.md
@@ -189,6 +189,8 @@ fileignoreconfig:
   checksum: fcd6025463343f4c3cb5530d5d2bcf5bbcdda52ea3bea38e14a4e34a553f1feb
 - filename: spec/integration/dynamo_greeting_counter_spec.rb
   checksum: c0f254d295ad8200a06afd6b1502c210fb4e3270e8a06ae7f22c30b5f98fe943
+- filename: spec/support/greeter_pact.rb
+  checksum: 23fd9edd5e2bdebe155bb1656f9c713c0ab3400772e9248ba1b49824a5ba29be
 - filename: spec/tooling/cucumber_repo_trace_spec.rb
   checksum: 5c9448afe70728c47b48c04ff115e81c08a8834dac811536873d4b2c1baba535
 - filename: spec/tooling/repo_trace_document_spec.rb

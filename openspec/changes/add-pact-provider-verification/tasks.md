@@ -2,8 +2,8 @@
 
 Each example is tagged `@requirement-<slug>` and `@scenario-<slug>`, written as RSpec metadata `requirement: '<slug>', scenario: '<slug>'` (the convention of the existing workflow specs). The local-fixture and endpoint specs live in `spec/pact/consumers/` so the `contract` job runs them; their shared support (`GreeterPact.local_config`, `.broker_config`, `.check_broker_url!`) is `spec/support/greeter_pact.rb`, written in group 2. Commit as `test(add-pact-provider-verification): red`, including `spec/pact/pact_helper.rb`. Show each red for the right reason. Do not edit spec/ or features/ afterwards to make them pass.
 
-- [ ] 1.1 Include the user-fixed `spec/pact/pact_helper.rb` (rewind patch) in the red commit
-- [ ] 1.2 Moved to 2.2. (Was: write `spec/pact/consumers/greeter_acceptance_spec.rb` (`:pact`), the broker verification, with the `http_pact_provider` setup and the three provider states; confirm red (no pact source / undefined helper), not a syntax error. This is the production run and carries no scenario tag; the scenarios are tested against local fixtures in 1.3 to 1.4. It cannot be red without a load error, so it is written as wiring in 2.2.)
+- [x] 1.1 Include the user-fixed `spec/pact/pact_helper.rb` (rewind patch) in the red commit
+- [x] 1.2 Moved to 2.2 (done there): the broker-run spec evaluates its options at load, so it is proved by 5.2 and CI instead of a red test.
 - [x] 1.3 Write local pact fixtures under `spec/fixtures/pact/` and `spec/pact/consumers/local_verification_spec.rb`, verifying them with the same provider states, one example per scenario:
   - `@requirement-verify-consumer-pacts-against-the-real-rack-app @scenario-response-matches-the-consumer-contract`: state "no greetings for ada", `201` with integer `count`, verification passes
   - `@requirement-verify-consumer-pacts-against-the-real-rack-app @scenario-replay-state-returns-the-stored-greeting`: state "ada has been greeted with key 0b0e3a52-6f1c-4b8e-9d2a-2f3c1e4d5a6b", replay returns `200`, verification passes
@@ -42,35 +42,35 @@ Each example is tagged `@requirement-<slug>` and `@scenario-<slug>`, written as 
 
 ## 2. Provider verification
 
-- [ ] 2.1 Create `spec/support/greeter_pact.rb` (`GreeterPact.local_config`, `.broker_config`, `.check_broker_url!`) with provider state setup on one `InMemoryGreetingCounter` ("no greetings for ada", "ada has been greeted with key 0b0e3a52-6f1c-4b8e-9d2a-2f3c1e4d5a6b", "any state"). An unknown provider state must raise so verification fails. **The file is under spec/: the maintainer runs tests-open before and tests-close after. Stop and ask the maintainer before starting this task.**
-- [ ] 2.2 Write `spec/pact/consumers/greeter_acceptance_spec.rb` (moved from 1.2) as wiring: `http_pact_provider 'greeter-http'` using `GreeterPact`, with `GreeterHttp::App.build(greeting_counter:)` as `app:`; set selectors, pending, provider version/branch, publish flag from env with local git fallbacks. **The file is under spec/: the maintainer runs tests-open before and tests-close after. Stop and ask the maintainer before starting this task.**
-- [ ] 2.3 Run `bundle exec rspec -t pact spec/pact/consumers` against a local pact dir; confirm count rename/retype fails
-- [ ] 2.4 Bind the verifier's provider-setup and proxy servers to loopback if the gem supports it; otherwise record the exception in design.md (S10)
-- [ ] 2.5 Refuse a non-HTTPS `PACT_BROKER_BASE_URL` unless it is a loopback address (S11)
+- [x] 2.1 Create `spec/support/greeter_pact.rb` (`GreeterPact.local_config`, `.broker_config`, `.check_broker_url!`) with provider state setup on one `InMemoryGreetingCounter` ("no greetings for ada", "ada has been greeted with key 0b0e3a52-6f1c-4b8e-9d2a-2f3c1e4d5a6b", "any state"). An unknown provider state must raise so verification fails. **The file is under spec/: the maintainer runs tests-open before and tests-close after. Stop and ask the maintainer before starting this task.**
+- [x] 2.2 Write `spec/pact/consumers/greeter_acceptance_spec.rb` (moved from 1.2) as wiring: `http_pact_provider 'greeter-http'` using `GreeterPact`, with `GreeterHttp::App.build(greeting_counter:)` as `app:`; set selectors, pending, provider version/branch, publish flag from env with local git fallbacks. **The file is under spec/: the maintainer runs tests-open before and tests-close after. Stop and ask the maintainer before starting this task.**
+- [x] 2.3 Run `bundle exec rspec -t pact spec/pact/consumers` against a local pact dir; confirm count rename/retype fails
+- [x] 2.4 Bind the verifier's provider-setup and proxy servers to loopback if the gem supports it; otherwise record the exception in design.md (S10)
+- [x] 2.5 Refuse a non-HTTPS `PACT_BROKER_BASE_URL` unless it is a loopback address (S11)
 
 ## 3. CI
 
-- [ ] 3.1 Add `workflow_dispatch:` to `ci.yml` triggers
-- [ ] 3.2 Add the `contract` job (read token set only on the verification step, no environment, publish `false`, checkout with `persist-credentials: false`)
-- [ ] 3.3 Add the `contract-publish` job (push to `main`, `environment: pact-broker`, token set only on the verification step, publish `true`, checkout with `persist-credentials: false`)
+- [x] 3.1 Add `workflow_dispatch:` to `ci.yml` triggers
+- [x] 3.2 Add the `contract` job (read token set only on the verification step, no environment, publish `false`, checkout with `persist-credentials: false`)
+- [x] 3.3 Add the `contract-publish` job (push to `main`, `environment: pact-broker`, token set only on the verification step, publish `true`, checkout with `persist-credentials: false`)
 
 ## 4. CD
 
-- [ ] 4.1 Add `can-i-deploy-stage`; make `deploy-dev` need it
-- [ ] 4.2 Add `record-stage` after the gate passes
-- [ ] 4.3 Add `can-i-deploy-prod` (needs `gate`); make `deploy-prod` need it
-- [ ] 4.4 Add `record-prod` after `deploy-prod`
-- [ ] 4.5 In `restore-dev`, add the `restored` step (validate `GOOD_TAG` against `^v[0-9]+\.[0-9]+\.[0-9]+$`, sha via `gh api`, validate 40 hex) after the smoke and before the final failing step, and the `restored_sha` job output
-- [ ] 4.6 Add `record-restore` (`needs: [restore-dev]`, `if: always() && needs.restore-dev.outputs.restored_sha != ''`)
-- [ ] 4.7 Pin `pactfoundation/pact-cli` by `@sha256:` digest; set the token only in the docker step's `env:`; pass broker values with `-e NAME` only; check the base URL is HTTPS; no checkout in can-i-deploy and record jobs; no `continue-on-error` or `|| true`
-- [ ] 4.8 Update the header comment of `cd.yml` with the new flow and required secrets and variables
+- [x] 4.1 Add `can-i-deploy-stage`; make `deploy-dev` need it
+- [x] 4.2 Add `record-stage` after the gate passes
+- [x] 4.3 Add `can-i-deploy-prod` (needs `gate`); make `deploy-prod` need it
+- [x] 4.4 Add `record-prod` after `deploy-prod`
+- [x] 4.5 In `restore-dev`, add the `restored` step (validate `GOOD_TAG` against `^v[0-9]+\.[0-9]+\.[0-9]+$`, sha via `gh api`, validate 40 hex) after the smoke and before the final failing step, and the `restored_sha` job output
+- [x] 4.6 Add `record-restore` (`needs: [restore-dev]`, `if: always() && needs.restore-dev.outputs.restored_sha != ''`)
+- [x] 4.7 Pin `pactfoundation/pact-cli` by `@sha256:` digest; set the token only in the docker step's `env:`; pass broker values with `-e NAME` only; check the base URL is HTTPS; no checkout in can-i-deploy and record jobs; no `continue-on-error` or `|| true`
+- [x] 4.8 Update the header comment of `cd.yml` with the new flow and required secrets and variables
 
 ## 5. Verify and docs
 
-- [ ] 5.1 Document `PACT_BROKER_BASE_URL`, `PACT_BROKER_READ_TOKEN`, the `pact-broker` environment and the local run command in the README (setup is already done in GitHub). State that the `pact-broker` environment must have a `main`-only deployment branch policy and no required reviewers (S1, S2), and that the read token must be read-scoped (S3)
-- [ ] 5.2 `bundle exec rspec` and `bundle exec rspec -t pact spec/pact/consumers`
-- [ ] 5.3 `bundle exec cucumber`
-- [ ] 5.4 `bundle exec rubocop`
-- [ ] 5.5 `sam validate -t infra/template.yaml` (unchanged template)
-- [ ] 5.6 `openspec validate --all --strict`
-- [ ] 5.7 Confirm `git diff` shows no change under greeter-core, `lib/` or `vendor/greeter-core-api.md`
+- [x] 5.1 Document `PACT_BROKER_BASE_URL`, `PACT_BROKER_READ_TOKEN`, the `pact-broker` environment and the local run command in the README (setup is already done in GitHub). State that the `pact-broker` environment must have a `main`-only deployment branch policy and no required reviewers (S1, S2), and that the read token must be read-scoped (S3)
+- [x] 5.2 `bundle exec rspec` and `bundle exec rspec -t pact spec/pact/consumers`
+- [x] 5.3 `bundle exec cucumber`
+- [x] 5.4 `bundle exec rubocop`
+- [x] 5.5 `sam validate -t infra/template.yaml` (unchanged template)
+- [x] 5.6 `openspec validate --all --strict`
+- [x] 5.7 Confirm `git diff` shows no change under greeter-core, `lib/` or `vendor/greeter-core-api.md`
