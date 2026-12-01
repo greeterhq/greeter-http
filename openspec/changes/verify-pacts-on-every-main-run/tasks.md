@@ -46,4 +46,6 @@ Each example is tagged with RSpec metadata `requirement: '<slug>', scenario: '<s
 - [x] 4.5 `sam validate -t infra/template.yaml` (unchanged template)
 - [x] 4.6 `openspec validate --all --strict`
 - [x] 4.7 Confirm with `git diff` that nothing changed in `cd.yml`, `lib/` or `vendor/greeter-core-api.md`, that `spec/support/greeter_pact.rb` changed only in `broker_opts` and `QuietLogger` (SC8), and that greeter-core is untouched
-- [ ] 4.8 After merge, and only with the maintainer's go-ahead: dispatch `ci.yml` on `main` and confirm that `contract-publish` runs, `contract` is skipped, and any pending failure appears as a warning annotation
+- [ ] 4.8 After merge, the maintainer dispatches `ci.yml` on `main` and reports the result. Expect `contract-publish` to run and `contract` to be skipped. The rest depends on whether the greeter-acceptance suite v0.4.1 has published its pact:
+  - v0.4.1 published: no pending-failure warning annotations, and the broker records the verification for the `main` sha as verified true
+  - v0.4.1 not published: the two warning annotations, one for "no greetings for ada" / "a new greeting for ada" and one for "ada has been greeted with key 0b0e3a52-6f1c-4b8e-9d2a-2f3c1e4d5a6b" / "a replay of the greeting for ada", and the job still passes

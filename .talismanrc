@@ -124,7 +124,7 @@ fileignoreconfig:
 - filename: openspec/changes/verify-pacts-on-every-main-run/specs/pact-provider-verification/spec.md
   checksum: 9538482c2225fc041554de067a0ea054f17069ceb63c1a8675adedaf2ad5ed38
 - filename: openspec/changes/verify-pacts-on-every-main-run/tasks.md
-  checksum: 20f924810e26cff0af0a65b8c46882e3fb17395de96ef919c87f274ab5b3b0e8
+  checksum: 48a7d54913ccdd40fcb23a653cd55d93a4e1555688643c4494ea6d8c4b33bc73
 - filename: openspec/changes/verify-pacts-on-every-main-run/design.md
   checksum: f9a2a9d26ef5a9ceb3cc03611b173fd145cc4846d20a393c8392b50ed728c838
 - filename: openspec/specs/api-description/spec.md
