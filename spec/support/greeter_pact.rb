@@ -91,6 +91,18 @@ module GreeterPact
     end
   end
 
+  # The logger for broker verification (verify-pacts-on-every-main-run, SC8).
+  # The pact gem hands its logger to the broker proxy, and rack-proxy calls
+  # Net::HTTP#set_debug_output with it, so the full wire traffic, including the
+  # forwarded Authorization header, is written with Logger#<<, which ignores
+  # the level. greeter-http's Actions logs are public. This logger drops every
+  # #<< write and keeps WARN, ERROR and FATAL messages.
+  class QuietLogger < Logger
+    def <<(_message)
+      nil
+    end
+  end
+
   # The gem's provider-setup server with the strict servlet. It binds to
   # 127.0.0.1, the gem default.
   class StrictProviderServerRunner < Pact::Provider::ProviderServerRunner
@@ -127,6 +139,8 @@ module GreeterPact
     check_broker_url!(url) unless url.empty?
 
     provider_opts.merge(
+      log_level: :warn,
+      logger: QuietLogger.new($stdout, level: :warn),
       consumer_version_selectors: CONSUMER_VERSION_SELECTORS,
       enable_pending: true,
       fail_if_no_pacts_found: true,

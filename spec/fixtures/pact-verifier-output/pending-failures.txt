@@ -1,0 +1,47 @@
+Verifying a pact between [1mgreeter-acceptance[0m and [1mgreeter-http[0m
+
+  a greeting for an empty name (1s 418ms loading, 8ms verification)
+     Given any state
+    returns a response which
+      has status code [1m422[0m ([32mOK[0m)
+      includes headers
+        "[1mContent-Type[0m" with value "[1mapplication/json[0m" ([32mOK[0m)
+      has a matching body ([32mOK[0m)
+
+  a new greeting for ada (1s 418ms loading, 7ms verification)
+     Given no greetings for ada
+    returns a response which
+      has status code [1m201[0m ([32mOK[0m)
+      includes headers
+        "[1mX-Greeter-Version[0m" with value "[1m1.0.0[0m" ([32mOK[0m)
+        "[1mX-Greeter-Core-Version[0m" with value "[1m1.0.0[0m" ([32mOK[0m)
+        "[1mContent-Type[0m" with value "[1mapplication/json[0m" ([32mOK[0m)
+      has a matching body ([31mFAILED[0m)
+
+  a replay of the greeting for ada (1s 418ms loading, 7ms verification)
+     Given ada has been greeted with key 0b0e3a52-6f1c-4b8e-9d2a-2f3c1e4d5a6b
+    returns a response which
+      has status code [1m200[0m ([32mOK[0m)
+      includes headers
+        "[1mX-Greeter-Core-Version[0m" with value "[1m1.0.0[0m" ([32mOK[0m)
+        "[1mX-Greeter-Version[0m" with value "[1m1.0.0[0m" ([32mOK[0m)
+D, [2026-11-29T20:54:30.820895 #2317] DEBUG -- : close: 127.0.0.1:37238
+        "[1mContent-Type[0m" with value "[1mapplication/json[0m" ([32mOK[0m)
+      has a matching body ([31mFAILED[0m)
+
+This pact is still in pending state for any version of greeter-http from branch 'main' as a successful verification result has not yet been published
+
+Pending Failures:
+
+1) Verifying a pact between greeter-acceptance and greeter-http Given no greetings for ada - a new greeting for ada
+    1.1) has a matching body
+           [1m$.greeted_at[0m -> Expected '2026-11-29T20:54:29Z' to match '(?i-mx:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)*(.\d{2}:\d{2})*)'
+
+2) Verifying a pact between greeter-acceptance and greeter-http Given ada has been greeted with key 0b0e3a52-6f1c-4b8e-9d2a-2f3c1e4d5a6b - a replay of the greeting for ada
+    2.1) has a matching body
+           [1m$.greeted_at[0m -> Expected '2026-11-29T20:54:29Z' to match '(?i-mx:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)*(.\d{2}:\d{2})*)'
+
+
+There were 2 non-fatal pact failures on pending pacts or interactions (see docs.pact.io/pending for more information)
+
+

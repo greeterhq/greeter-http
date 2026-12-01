@@ -42,8 +42,10 @@ name: CI
   pull_request:
     branches: ["**"]
   # Weekly run, so the published repo trace (see `functional` and `notify-docs`)
-  # stays fresh when nothing is pushed. It creates no release or deployment:
-  # `release` needs a v* tag ref and cd.yml only follows the deploy-release dispatch.
+  # stays fresh when nothing is pushed. It also verifies consumer pacts on main
+  # and publishes the result (`contract-publish`). It creates no release or
+  # deployment: `release` needs a v* tag ref and cd.yml only follows the
+  # deploy-release dispatch.
   schedule:
     - cron: '17 6 * * 1'
   # Fired by greeter-core's release workflow. Handled ONLY by the bump-core job
@@ -51,9 +53,10 @@ name: CI
   # bump PR; it does not run the test suite or release.
   repository_dispatch:
     types: [greeter-core-released]
-  # Manual run, e.g. to re-verify consumer pacts. Runs the same jobs as a push
-  # to the chosen ref, except that `contract-publish` (push to main only) and
-  # `release` (v* tags only) stay off.
+  # Manual run, e.g. to verify a newly published consumer pact straight away.
+  # Runs the same jobs as a push to the chosen ref, except `release` (v* tags
+  # only). On main it runs `contract-publish`, which publishes the verification
+  # result for can-i-deploy; on any other ref it runs the read-only `contract`.
   workflow_dispatch:
 
 # A superseded pull request run is cancelled so a fast-follow push doesn't queue.
@@ -284,20 +287,31 @@ jobs:
 # and matchingBranch selectors, pending pacts on (spec/support/greeter_pact.rb).
 #
 # Two jobs, split by token privilege:
-#   contract          every event except a push to main. Read-only token
-#                     (repository secret PACT_BROKER_READ_TOKEN), no
-#                     environment, never publishes. Fork pull requests get no
-#                     secrets and fail here (accepted).
-#   contract-publish  push to main only. Read/write PACT_BROKER_TOKEN from the
-#                     "pact-broker" environment (main-only branch policy);
-#                     publishes the verification result for the commit sha.
+#   contract          every event except a main run and repository_dispatch:
+#                     pull requests, non-main pushes, tags and dispatches on
+#                     other refs. Read-only token (repository secret
+#                     PACT_BROKER_READ_TOKEN), no environment, never publishes.
+#                     Fork pull requests get no secrets and fail here (accepted).
+#   contract-publish  a main run: a push, the scheduled run or a
+#                     workflow_dispatch on refs/heads/main. Read/write
+#                     PACT_BROKER_TOKEN from the "pact-broker" environment
+#                     (main-only branch policy); publishes the verification
+#                     result for the commit sha, so can-i-deploy has a result
+#                     for a new consumer pact without waiting for a push.
 # Tokens are set only on the verification step. PACT_DO_NOT_TRACK turns off
 # the Pact libraries' usage telemetry.
+#
+# Failures on pending pacts do not fail verification. Both jobs pipe the
+# verifier output through bin/pact-pending-warnings, which prints one
+# ::warning:: annotation per pending failure. pipefail keeps the step's exit
+# code the verifier's, and the script relays the output inside a
+# stop-commands block, so consumer text in the log cannot issue workflow
+# commands.
 # ═════════════════════════════════════════════════════════════════════════════
   contract:
     name: Contract Test
     needs: lint
-    if: github.event_name != 'repository_dispatch' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name != 'repository_dispatch' && !(github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -321,12 +335,14 @@ jobs:
           PACT_PROVIDER_BRANCH: ${{ github.head_ref || github.ref_name }}
           PACT_PUBLISH_VERIFICATION_RESULTS: "false"
           PACT_DO_NOT_TRACK: "true"
-        run: bundle exec rspec -t pact spec/pact/consumers
+        run: |
+          set -o pipefail
+          bundle exec rspec -t pact spec/pact/consumers 2>&1 | bin/pact-pending-warnings
 
   contract-publish:
     name: Contract Test (publish)
     needs: lint
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: pact-broker
     permissions:
@@ -351,7 +367,9 @@ jobs:
           PACT_PROVIDER_BRANCH: ${{ github.ref_name }}
           PACT_PUBLISH_VERIFICATION_RESULTS: "true"
           PACT_DO_NOT_TRACK: "true"
-        run: bundle exec rspec -t pact spec/pact/consumers
+        run: |
+          set -o pipefail
+          bundle exec rspec -t pact spec/pact/consumers 2>&1 | bin/pact-pending-warnings
 
 # ═════════════════════════════════════════════════════════════════════════════
 # notify-docs  (main pushes and the weekly run only, after a green `functional`)

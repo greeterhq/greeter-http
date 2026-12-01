@@ -1,0 +1,127 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Turns the Pact verifier's pending failures into GitHub warning annotations.
+# Used by the CI `contract` and `contract-publish` jobs:
+#
+#   set -o pipefail
+#   bundle exec rspec -t pact spec/pact/consumers 2>&1 | bin/pact-pending-warnings
+#
+# Failures on pending pacts do not fail verification, so without this they are
+# visible only in the log. The script:
+#
+# * copies its input through byte for byte, between ::stop-commands::<marker>
+#   and ::<marker>::, so the runner acts on no workflow command in the verifier
+#   output. That output carries text from consumer pacts, which this repo does
+#   not control (design SC1);
+# * parses an ANSI-stripped, scrubbed UTF-8 copy of each line, so invalid bytes
+#   cannot crash it (SC2);
+# * then prints one ::warning:: per entry under "Pending Failures:", naming the
+#   provider state and the interaction description, with %, CR and LF escaped;
+# * prints one fixed warning instead if parsing raises, and always exits 0. The
+#   step's exit code stays the verifier's, through pipefail.
+#
+# Standard library only.
+
+require 'securerandom'
+
+module PactPendingWarnings
+  TITLE = 'Pending pact failure'
+  PARSE_ERROR = 'could not parse verifier output; see the log'
+
+  # Collects the entries of the verifier's "Pending Failures:" block, one line
+  # at a time.
+  class Parser
+    ANSI = /\e\[[0-9;]*[A-Za-z]/
+    BLOCK_START = 'Pending Failures:'
+    BLOCK_END = /\AThere were \d+ non-fatal pact failures/
+    ENTRY = /\A\s*\d+\) Verifying a pact between (.+?) and (.+?)(?: Given (.+?))? - (.+)\z/
+
+    # @return [Array<Array(String, String, String, String)>] consumer, provider,
+    #   provider state (nil when the interaction has none) and description
+    attr_reader :entries
+
+    def initialize
+      @entries = []
+      @in_block = false
+    end
+
+    def feed(line)
+      text = clean(line)
+      if text == BLOCK_START
+        @in_block = true
+      elsif @in_block && BLOCK_END.match?(text)
+        @in_block = false
+      elsif @in_block && (entry = ENTRY.match(text))
+        @entries << entry.captures
+      end
+    end
+
+    private
+
+    def clean(line)
+      line.b.force_encoding(Encoding::UTF_8).scrub.gsub(ANSI, '').chomp
+    end
+  end
+
+  module_function
+
+  # Copies input to output inside a stop-commands block, then appends the
+  # warnings.
+  #
+  # @param parser [#feed, #entries]
+  # @return [Integer] the exit code, always 0
+  def run(input:, output:, parser: Parser.new)
+    marker = SecureRandom.hex(16)
+    output.write("::stop-commands::#{marker}\n")
+    begin
+      parsed = relay(input, output, parser)
+    ensure
+      output.write("::#{marker}::\n")
+    end
+    warnings(parsed && parser).each { |message| output.write("::warning title=#{TITLE}::#{message}\n".b) }
+    output.flush
+    0
+  end
+
+  # @return [Boolean] false when the parser raised. Every line is still copied.
+  def relay(input, output, parser)
+    parsed = true
+    input.each_line do |line|
+      output.write(line)
+      next unless parsed
+
+      begin
+        parser.feed(line)
+      rescue StandardError
+        parsed = false
+      end
+    end
+    parsed
+  end
+
+  def warnings(parser)
+    return [PARSE_ERROR] unless parser
+
+    parser.entries.map { |entry| escape(message(*entry)) }
+  rescue StandardError
+    [PARSE_ERROR]
+  end
+
+  def message(consumer, provider, state, description)
+    subject = state ? "Given #{state} - #{description}" : description
+    "#{consumer} -> #{provider}: #{subject}"
+  end
+
+  # GitHub workflow-command encoding for the message part.
+  def escape(text)
+    text.gsub('%', '%25').gsub("\r", '%0D').gsub("\n", '%0A')
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  $stdin.binmode
+  $stdout.binmode
+  $stdout.sync = true
+  exit PactPendingWarnings.run(input: $stdin, output: $stdout)
+end
