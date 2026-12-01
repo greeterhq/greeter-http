@@ -124,7 +124,7 @@ fileignoreconfig:
 - filename: openspec/changes/verify-pacts-on-every-main-run/specs/pact-provider-verification/spec.md
   checksum: 9538482c2225fc041554de067a0ea054f17069ceb63c1a8675adedaf2ad5ed38
 - filename: openspec/changes/verify-pacts-on-every-main-run/tasks.md
-  checksum: b5575aa57801fedfd671996e3d83f5e6f9fee0b44f115a614b7aee52c43c219f
+  checksum: a41816ab346243ff443c5eb4ef94522dcdcf655788fb3ebc7d0b1626e612f29c
 - filename: openspec/changes/verify-pacts-on-every-main-run/design.md
   checksum: f9a2a9d26ef5a9ceb3cc03611b173fd145cc4846d20a393c8392b50ed728c838
 - filename: openspec/specs/api-description/spec.md
@@ -192,7 +192,7 @@ fileignoreconfig:
 - filename: spec/integration/dynamo_greeting_counter_spec.rb
   checksum: c0f254d295ad8200a06afd6b1502c210fb4e3270e8a06ae7f22c30b5f98fe943
 - filename: spec/support/greeter_pact.rb
-  checksum: 23fd9edd5e2bdebe155bb1656f9c713c0ab3400772e9248ba1b49824a5ba29be
+  checksum: 0fd9ad1df17775bb6e412ad2e5833b31b9e02642fbdfb0f2abad269b01e1765b
 - filename: spec/tooling/cucumber_repo_trace_spec.rb
   checksum: 5c9448afe70728c47b48c04ff115e81c08a8834dac811536873d4b2c1baba535
 - filename: spec/tooling/repo_trace_document_spec.rb
