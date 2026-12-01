@@ -85,7 +85,7 @@ The pending-failures fixture is copied from run 46309071802's Contract Test (pub
 
 ### D6. Tests
 
-- `spec/bin/pact_pending_warnings_spec.rb` runs `bin/pact-pending-warnings` with `Open3` on the fixtures and on a small inline input containing `%`. It covers the five scenarios of the ADDED requirement "Pending pact failures are reported as warnings": "Pending pact fails verification", "Clean verification has no warning", "Warning text is escaped", "Workflow commands in verifier output are ignored" (SC1) and "Unparseable verifier output still passes" (SC2). These examples are tagged `requirement: 'pending-pact-failures-are-reported-as-warnings'`. Before running the script, each example checks that `bin/pact-pending-warnings` is executable, so the red run fails on an expectation and not on `Errno::ENOENT`.
+- `spec/bin/pact_pending_warnings_spec.rb` runs `bin/pact-pending-warnings` with `Open3` on the fixtures and on a small inline input containing `%`. It covers the scenarios of the ADDED requirement "Pending pact failures are reported as warnings": "Pending pact fails verification", "Clean verification has no warning", "Warning text is escaped", "Workflow commands in verifier output are ignored" (SC1) and "Unparseable verifier output still passes" (SC2). It also covers "Invalid UTF-8 is scrubbed and still reported", in its own example, separate from the parser-raises example. These examples are tagged `requirement: 'pending-pact-failures-are-reported-as-warnings'`. Before running the script, each example checks that `bin/pact-pending-warnings` is executable, so the red run fails on an expectation and not on `Errno::ENOENT`.
 - `spec/workflows/pact_ci_spec.rb` covers the MODIFIED requirement "Contract jobs in CI", with examples tagged `requirement: 'contract-jobs-in-ci'`. It rewrites `contract-job-triggers` and `main-push-triggers-the-publishing-job` to the D1 strings. It adds `dispatch-on-main-triggers-the-publishing-job` and `scheduled-run-triggers-the-publishing-job`, which check that `on:` has `workflow_dispatch` and `schedule` and then compare the D1 strings. It also adds `verification-step-keeps-the-verifier-s-exit-code`. That example runs each job's verification `run:` script with `bash` from the repo root, with `PATH` prefixed by a temp dir holding a stub `bundle`. The stub cats the pending fixture and exits 0 in the first run, and exits 1 in the second.
 
 The spec/ edits are approved by the maintainer and happen in the red commit before `ci.yml` changes, after the maintainer runs tests-open.
@@ -129,7 +129,32 @@ The message part of the warning is escaped (`%`, CR, LF), and the `title` proper
 
 Merging stderr into the pipe sends nothing new to the log, because both streams were already logged, and the script prints no environment values.
 
-Correction, found while capturing the fixture: the broker verification does not run at log level `warn`. Run 46309071802's log has DEBUG lines and Net::HTTP wire output, including the request header `Authorization: ***`. GitHub masked the token, but it was written to stdout, so masking is the only protection. This was true before this change, and `bin/pact-pending-warnings` neither adds to it nor parses those lines. Turning the wire debug off would be a change to `spec/support/greeter_pact.rb` or to the pact gem's logging, which is out of scope here. It is recorded as a follow-up.
+An earlier version of SC6 said the verifier runs at log level `warn`. That was wrong; see SC8, which fixes it in this change.
+
+### SC8. Broker verification writes HTTP wire output and the Authorization header to a public log (needs code)
+
+greeter-http is public, so its Actions logs are public. Run 46309071802's Contract Test (publish) log has DEBUG lines and Net::HTTP wire output from the broker proxy, including the forwarded `Authorization` header. GitHub masked the token as `***`, but only because it is a registered secret. On a developer machine the token is printed in clear.
+
+Mechanism, verified against the installed gems:
+
+- `GreeterPact.broker_opts` sets no `log_level`, so pact 2.1.2 uses `:info`. `log_level` only controls the FFI verifier's native logger.
+- `broker_opts` passes no `logger:`. `PactConfig` then gives `PactBrokerProxyRunner` a nil logger, and the runner falls back to `Logger.new($stdout)` at DEBUG. The proxy's WEBrick server logs its `DEBUG -- : accept/close` lines through it.
+- `PactBrokerProxy` hands that logger to rack-proxy 2.0.2, which calls `conn.set_debug_output(@logger)` whenever it has a logger. Net::HTTP writes the wire output with `Logger#<<`, which ignores the level.
+
+So `log_level: :warn` alone does not stop the leak. `tmp/sc8_experiment.rb` built `broker_opts` with `log_level: :warn`, proxied one GET with a fake `Authorization` header to a loopback broker, and still captured 9 wire lines, 6 DEBUG lines and the fake bearer value in clear.
+
+Fix, in `spec/support/greeter_pact.rb` (group 2, task 2.5):
+
+- `broker_opts` sets `log_level: :warn`.
+- `broker_opts` passes `logger:`, a `Logger` on `$stdout` at WARN whose `<<` discards its argument. `PactConfig` passes that logger to the broker proxy runner, to rack-proxy, to the provider setup server and to the verifier. No `set_debug_output` output can then reach stdout, and WARN, ERROR and FATAL messages still do.
+
+Trade-off: rack-proxy also writes its own errors with `<<` ("backend request failed", "refused by backend_allowed?"), and those are dropped too. The proxy still returns 502 for them, so the verification fails with a broker error and is not silently skipped. Accepted.
+
+Alternatives rejected:
+- Patching or subclassing rack-proxy or pact. That would change gem behaviour and is fragile across upgrades.
+- A logger that filters only wire-format lines. That depends on Net::HTTP's debug format.
+
+Covered by the scenario "Broker verification runs at warn" under "Broker verification logs no HTTP wire output", in `spec/pact/consumers/broker_logging_spec.rb`. That example runs only with `-t pact`, like every spec under `spec/pact/`, so it runs in the `contract` and `contract-publish` jobs.
 
 ### SC7. Supply chain (no code)
 

@@ -105,9 +105,9 @@ RSpec.describe 'bin/pact-pending-warnings' do
     expect(warning_lines(unfinished_after)).to eq(["#{warning_prefix}a -> b: Given s - d\n".b])
   end
 
-  it 'passes unparseable output through unchanged and still exits 0',
+  it 'scrubs invalid UTF-8 for parsing, passes the raw bytes through and still warns',
      requirement: 'pending-pact-failures-are-reported-as-warnings',
-     scenario: 'unparseable-verifier-output-still-passes' do
+     scenario: 'invalid-utf-8-is-scrubbed-and-still-reported' do
     broken = pending_output.b.sub('$.greeted_at'.b, "$.greeted_at \xFF\xFE".b)
     out, _err, status = run_script(broken)
     _marker, relayed, after = split_output(out)
@@ -115,12 +115,15 @@ RSpec.describe 'bin/pact-pending-warnings' do
     expect(relayed).to eq(broken)
     expect(warning_lines(after)).to eq(pending_warnings.map(&:b))
     expect(status.exitstatus).to eq(0)
+  end
 
-    # A parser that raises: the script keeps passing the input through and
-    # prints one fixed warning instead of the per-entry ones. The script's main
-    # code is guarded by `$PROGRAM_NAME == __FILE__`, so load only defines
-    # PactPendingWarnings.run(input:, output:, parser:), which feeds each line
-    # to parser.feed and returns the exit code.
+  it 'passes the input through and prints one fixed warning when the parser raises',
+     requirement: 'pending-pact-failures-are-reported-as-warnings',
+     scenario: 'unparseable-verifier-output-still-passes' do
+    # The script's main code is guarded by `$PROGRAM_NAME == __FILE__`, so load
+    # only defines PactPendingWarnings.run(input:, output:, parser:), which
+    # feeds each line to parser.feed and returns the exit code.
+    expect(File.executable?(script)).to be(true), "#{script} is missing or not executable"
     load script
     raising_parser = Class.new { def feed(_line) = raise('parser broke') }.new
     output = StringIO.new(+''.b)

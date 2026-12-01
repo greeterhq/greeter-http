@@ -62,6 +62,17 @@ The system SHALL run every `contract` job, which covers pull requests, non-main 
 - **WHEN** the verifier output contains lines such as `::error::` or `::add-mask::`
 - **THEN** they are passed through between `::stop-commands::<random token>` and `::<token>::`, so the runner acts on none of them, and the script's own warnings come after the resume line
 
+#### Scenario: Invalid UTF-8 is scrubbed and still reported
+- **WHEN** the verifier output contains an invalid UTF-8 byte sequence, such as `\xFF\xFE` in a mismatch line
+- **THEN** the raw bytes are passed through unchanged, a scrubbed copy is parsed, the per-entry `::warning` lines are printed, and the script exits 0
+
 #### Scenario: Unparseable verifier output still passes
-- **WHEN** the output contains invalid UTF-8 or the parser raises
-- **THEN** the raw bytes are passed through unchanged and the script exits 0; invalid UTF-8 alone still yields the per-entry warnings, and a parser error yields one fixed warning instead
+- **WHEN** the parser raises while the script reads the verifier output
+- **THEN** the input bytes are passed through unchanged, one fixed warning "could not parse verifier output; see the log" is printed instead of the per-entry warnings, and the script exits 0
+
+### Requirement: Broker verification logs no HTTP wire output
+Provider verification against the Pact Broker SHALL run with `log_level` `:warn` or quieter. It SHALL write no DEBUG log line, no Net::HTTP wire output and no `Authorization` header value to stdout, including for requests the verifier's broker proxy forwards. greeter-http's Actions logs are public.
+
+#### Scenario: Broker verification runs at warn
+- **WHEN** `GreeterPact.broker_opts` is built and a request carrying an `Authorization` header is proxied through the verifier's broker proxy to a loopback broker
+- **THEN** `log_level` is `:warn` or quieter, and stdout has no DEBUG line, no Net::HTTP wire line and no part of the `Authorization` value

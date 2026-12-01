@@ -122,11 +122,11 @@ fileignoreconfig:
 - filename: openspec/changes/verify-pacts-on-every-main-run/proposal.md
   checksum: f8f8174afa1f9819df69d4c1e278e9384b021757d074f1ae6beaf65b794b7f87
 - filename: openspec/changes/verify-pacts-on-every-main-run/specs/pact-provider-verification/spec.md
-  checksum: 71e1b2b8d4c72c74315f441bcfff9fb763b87b1fb6dec749901d266a8d4aaec9
+  checksum: 9538482c2225fc041554de067a0ea054f17069ceb63c1a8675adedaf2ad5ed38
 - filename: openspec/changes/verify-pacts-on-every-main-run/tasks.md
-  checksum: c9a63a8c2905895c5e2c72595aa27c7d4b990bfcbeb14b067f586f6bfe5fefda
+  checksum: 95adf35ba318b1c65926b993a00817653c54fe7c8b8d4a9d8ab20d895c3b1832
 - filename: openspec/changes/verify-pacts-on-every-main-run/design.md
-  checksum: b3bfdfb6839339f3ee8096df7a6c431368313f22bfe860815b64b108b7962bfd
+  checksum: f9a2a9d26ef5a9ceb3cc03611b173fd145cc4846d20a393c8392b50ed728c838
 - filename: openspec/specs/api-description/spec.md
   checksum: c5f82267423e0fd46eb6b27990c3cc7eb1eb00cc6273e0350990a0792dee86ca
 - filename: openspec/specs/live-docs-traceability/spec.md
@@ -207,6 +207,8 @@ fileignoreconfig:
   checksum: 5e101827e6cef158b0a7c1f7a529d080e52339ee4eed285b37319553bf1b9953
 - filename: spec/openapi_description_spec.rb
   checksum: d94eaa07a51b0d00fefd4d03b88671331e6eb498f16c8753e1ae15325a4a59d7
+- filename: spec/pact/consumers/broker_logging_spec.rb
+  checksum: f9aa61b587ccd9eb27e71b8868901ea66dca00e9de3c88e5050346b9d42e8312
 - filename: spec/pact/consumers/safe_endpoints_spec.rb
   checksum: cbbdd1e539132404d438e1fbee747a14f70fcbc792bd9fa271676506f10f39bf
 - filename: spec/pact/consumers/local_verification_spec.rb
