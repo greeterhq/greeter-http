@@ -119,13 +119,13 @@ fileignoreconfig:
   checksum: 3eaf093599f2b5fd2364f2d54e4a26d1bb01b6681634be796a5eee4a959d3ab4  
 - filename: openspec/config.yaml
   checksum: e3a1bcecd66c30e5fe2b977dca8604281de0ffc2b8133a1183a5aa6ba92790be
-- filename: openspec/changes/verify-pacts-on-every-main-run/proposal.md
+- filename: openspec/changes/archive/2026-12-01-verify-pacts-on-every-main-run/proposal.md
   checksum: 66b0b10ac8d71f809f1e2d69591e27113831335861ad8ccaa715662d005710ff
-- filename: openspec/changes/verify-pacts-on-every-main-run/specs/pact-provider-verification/spec.md
+- filename: openspec/changes/archive/2026-12-01-verify-pacts-on-every-main-run/specs/pact-provider-verification/spec.md
   checksum: 9538482c2225fc041554de067a0ea054f17069ceb63c1a8675adedaf2ad5ed38
-- filename: openspec/changes/verify-pacts-on-every-main-run/tasks.md
+- filename: openspec/changes/archive/2026-12-01-verify-pacts-on-every-main-run/tasks.md
   checksum: 48a7d54913ccdd40fcb23a653cd55d93a4e1555688643c4494ea6d8c4b33bc73
-- filename: openspec/changes/verify-pacts-on-every-main-run/design.md
+- filename: openspec/changes/archive/2026-12-01-verify-pacts-on-every-main-run/design.md
   checksum: f9a2a9d26ef5a9ceb3cc03611b173fd145cc4846d20a393c8392b50ed728c838
 - filename: openspec/specs/api-description/spec.md
   checksum: c5f82267423e0fd46eb6b27990c3cc7eb1eb00cc6273e0350990a0792dee86ca
@@ -136,7 +136,7 @@ fileignoreconfig:
 - filename: openspec/specs/greeting-counter/spec.md
   checksum: 6f96e629eca6fc135e9dd6ba0f1bf247ca52b07dee832acb1ec17a36bffcd4b9
 - filename: openspec/specs/pact-provider-verification/spec.md
-  checksum: e3d452661fc520106340aee1d622d120c9b73151514fa193e932d92eff545cfa
+  checksum: 4ecac394abdd217e35683c8e026b8995498a337d12ba9526062eea3778b1b1c3
 - filename: openspec/specs/version-headers/spec.md
   checksum: 89741717be026b623707137c25f68faf92a264e7cf73ff1ed981563e9f02a10c
 - filename: spec/workflows/smoke_prod_workflow_spec.rb
