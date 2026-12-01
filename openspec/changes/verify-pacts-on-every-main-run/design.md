@@ -81,11 +81,11 @@ The warnings are printed after the input, not inline, so they come after the ver
 
 ### D5. Fixtures come from the real log
 
-The pending-failures fixture is copied from run 46309071802's Contract Test (publish) job log (`gh run view 46309071802 --log --job <job id>`). The fixture keeps the verifier's ANSI codes, with GitHub's per-line job, step and timestamp prefix removed. It is the output of the verification step only. The clean fixture is the same output with the `Pending Failures:` block and the "non-fatal" line removed. Both live in `spec/fixtures/pact-verifier-output/`, not `spec/fixtures/pact/`, so the local verification specs never mistake them for pact files.
+The pending-failures fixture is copied from run 46309071802's Contract Test (publish) job log (job 141491179743), using `gh api --allow-escape-sequences repos/greeterhq/greeter-http/actions/jobs/141491179743/logs`. `gh run view --log` cannot be used, because it replaces each ESC byte with a literal `^[`. The fixture keeps the verifier's real ANSI codes, with GitHub's timestamp prefix removed. It is lines 1037 to 1083 of that log: the broker pact's verifier output, from "Verifying a pact between" to the "non-fatal" summary. The rest of the step's output is left out because it holds HTTP wire debug lines (`Authorization: ***`, masked by GitHub), broker URLs and a raw gzip body. The clean fixture is the same output with the `Pending Failures:` block and the "non-fatal" line removed. Both live in `spec/fixtures/pact-verifier-output/`, not `spec/fixtures/pact/`, so the local verification specs never mistake them for pact files.
 
 ### D6. Tests
 
-- `spec/tooling/pact_pending_warnings_spec.rb` runs `bin/pact-pending-warnings` with `Open3` on the fixtures and on a small inline input containing `%`. It covers the five scenarios of the ADDED requirement "Pending pact failures are reported as warnings": "Pending pact fails verification", "Clean verification has no warning", "Warning text is escaped", "Workflow commands in verifier output are ignored" (SC1) and "Unparseable verifier output still passes" (SC2). These examples are tagged `requirement: 'pending-pact-failures-are-reported-as-warnings'`. Before running the script, each example checks that `bin/pact-pending-warnings` is executable, so the red run fails on an expectation and not on `Errno::ENOENT`.
+- `spec/bin/pact_pending_warnings_spec.rb` runs `bin/pact-pending-warnings` with `Open3` on the fixtures and on a small inline input containing `%`. It covers the five scenarios of the ADDED requirement "Pending pact failures are reported as warnings": "Pending pact fails verification", "Clean verification has no warning", "Warning text is escaped", "Workflow commands in verifier output are ignored" (SC1) and "Unparseable verifier output still passes" (SC2). These examples are tagged `requirement: 'pending-pact-failures-are-reported-as-warnings'`. Before running the script, each example checks that `bin/pact-pending-warnings` is executable, so the red run fails on an expectation and not on `Errno::ENOENT`.
 - `spec/workflows/pact_ci_spec.rb` covers the MODIFIED requirement "Contract jobs in CI", with examples tagged `requirement: 'contract-jobs-in-ci'`. It rewrites `contract-job-triggers` and `main-push-triggers-the-publishing-job` to the D1 strings. It adds `dispatch-on-main-triggers-the-publishing-job` and `scheduled-run-triggers-the-publishing-job`, which check that `on:` has `workflow_dispatch` and `schedule` and then compare the D1 strings. It also adds `verification-step-keeps-the-verifier-s-exit-code`. That example runs each job's verification `run:` script with `bash` from the repo root, with `PATH` prefixed by a temp dir holding a stub `bundle`. The stub cats the pending fixture and exits 0 in the first run, and exits 1 in the second.
 
 The spec/ edits are approved by the maintainer and happen in the red commit before `ci.yml` changes, after the maintainer runs tests-open.
@@ -125,9 +125,11 @@ A mismatch value with an embedded newline can print a line that looks like `Pend
 
 The message part of the warning is escaped (`%`, CR, LF), and the `title` property is a fixed string, so consumer text never reaches a property. Covered by the scenario "Warning text is escaped" under "Pending pact failures are reported as warnings".
 
-### SC6. `2>&1` and secrets (no code)
+### SC6. `2>&1` and secrets (no code in this change)
 
-Merging stderr into the pipe sends nothing new to the log, because both streams were already logged. GitHub masks registered secrets in the log, the verifier runs at log level `warn`, and the script prints no environment values.
+Merging stderr into the pipe sends nothing new to the log, because both streams were already logged, and the script prints no environment values.
+
+Correction, found while capturing the fixture: the broker verification does not run at log level `warn`. Run 46309071802's log has DEBUG lines and Net::HTTP wire output, including the request header `Authorization: ***`. GitHub masked the token, but it was written to stdout, so masking is the only protection. This was true before this change, and `bin/pact-pending-warnings` neither adds to it nor parses those lines. Turning the wire debug off would be a change to `spec/support/greeter_pact.rb` or to the pact gem's logging, which is out of scope here. It is recorded as a follow-up.
 
 ### SC7. Supply chain (no code)
 

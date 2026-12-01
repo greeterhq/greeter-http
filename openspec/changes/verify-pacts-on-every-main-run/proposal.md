@@ -24,7 +24,7 @@ None.
 ## Impact
 
 - Repos touched: greeter-http only. greeter-core is not affected and must not be changed.
-- Files: `.github/workflows/ci.yml`, `bin/pact-pending-warnings` (new), `spec/tooling/pact_pending_warnings_spec.rb` (new), `spec/workflows/pact_ci_spec.rb`, fixtures under `spec/fixtures/pact-verifier-output/` (new), and the README if it describes when the contract jobs run.
+- Files: `.github/workflows/ci.yml`, `bin/pact-pending-warnings` (new), `spec/bin/pact_pending_warnings_spec.rb` (new), `spec/workflows/pact_ci_spec.rb`, fixtures under `spec/fixtures/pact-verifier-output/` (new), and the README if it describes when the contract jobs run.
 - The weekly run and manual dispatches on `main` now use the `pact-broker` environment and its read/write token, and publish results for the `main` commit sha. A dispatch and a push for the same sha can both publish, and the broker records both.
 
 ## Non-goals
