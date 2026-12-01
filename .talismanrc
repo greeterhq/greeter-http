@@ -4,7 +4,7 @@ fileignoreconfig:
 - filename: .github/workflows/cd.yml
   checksum: 8a14a6dad11ee7b54eb45524441a44874c2aa77d95351a490f320b9cca617ffd
 - filename: .github/workflows/ci.yml
-  checksum: 59694f68f21853d163d83d4a7d49886acb35648fad986b915474a1c9fca6e62e
+  checksum: f5d9b8e80926ae611cd61f57d4a173dd646fdea727c1a5a347823b89dede793d
 - filename: .github/workflows/smoke-prod.yml
   checksum: 9a00829b44539bfa1813e02a2e90da6aa6e0246d6d7254d82995f41ec23169c3
 - filename: spec/security/http_security_spec.rb
@@ -124,7 +124,7 @@ fileignoreconfig:
 - filename: openspec/changes/verify-pacts-on-every-main-run/specs/pact-provider-verification/spec.md
   checksum: 9538482c2225fc041554de067a0ea054f17069ceb63c1a8675adedaf2ad5ed38
 - filename: openspec/changes/verify-pacts-on-every-main-run/tasks.md
-  checksum: a41816ab346243ff443c5eb4ef94522dcdcf655788fb3ebc7d0b1626e612f29c
+  checksum: 2e58fd22f232ded18ce6e8a1d0f7698d333894484e2205fcb2572962bd70a79c
 - filename: openspec/changes/verify-pacts-on-every-main-run/design.md
   checksum: f9a2a9d26ef5a9ceb3cc03611b173fd145cc4846d20a393c8392b50ed728c838
 - filename: openspec/specs/api-description/spec.md

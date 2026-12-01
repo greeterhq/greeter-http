@@ -32,10 +32,10 @@ Each example is tagged with RSpec metadata `requirement: '<slug>', scenario: '<s
 
 ## 3. CI
 
-- [ ] 3.1 Set the `contract-publish` and `contract` `if:` values to the design D1 strings. Keep `environment: pact-broker`, the tokens, the step-level `env:` and the publish flags unchanged
-- [ ] 3.2 Change both verification steps' `run:` to `set -o pipefail` followed by `bundle exec rspec -t pact spec/pact/consumers 2>&1 | bin/pact-pending-warnings` (design D3)
-- [ ] 3.3 Update the `ci.yml` comments: the `workflow_dispatch` and `schedule` trigger comments, and the CONTRACT TESTS block (which job runs for which event, and the pending warning)
-- [ ] 3.4 Run `spec/workflows/` green, including `pact_token_scope_spec.rb` and `ci_workflow_spec.rb`, unchanged
+- [x] 3.1 Set the `contract-publish` and `contract` `if:` values to the design D1 strings. Keep `environment: pact-broker`, the tokens, the step-level `env:` and the publish flags unchanged
+- [x] 3.2 Change both verification steps' `run:` to `set -o pipefail` followed by `bundle exec rspec -t pact spec/pact/consumers 2>&1 | bin/pact-pending-warnings` (design D3)
+- [x] 3.3 Update the `ci.yml` comments: the `workflow_dispatch` and `schedule` trigger comments, and the CONTRACT TESTS block (which job runs for which event, and the pending warning)
+- [x] 3.4 Run `spec/workflows/` green, including `pact_token_scope_spec.rb` and `ci_workflow_spec.rb`, unchanged
 
 ## 4. Verify and docs
 
