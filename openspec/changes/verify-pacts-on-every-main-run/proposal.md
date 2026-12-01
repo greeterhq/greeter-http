@@ -24,7 +24,7 @@ None.
 ## Impact
 
 - Repos touched: greeter-http only. greeter-core is not affected and must not be changed.
-- Files: `.github/workflows/ci.yml`, `bin/pact-pending-warnings` (new), `spec/bin/pact_pending_warnings_spec.rb` (new), `spec/workflows/pact_ci_spec.rb`, fixtures under `spec/fixtures/pact-verifier-output/` (new), and the README if it describes when the contract jobs run.
+- Files: `.github/workflows/ci.yml`, `spec/support/greeter_pact.rb` (SC8), `spec/pact/consumers/broker_logging_spec.rb` (new), `bin/pact-pending-warnings` (new), `spec/bin/pact_pending_warnings_spec.rb` (new), `spec/workflows/pact_ci_spec.rb`, fixtures under `spec/fixtures/pact-verifier-output/` (new), and the README if it describes when the contract jobs run.
 - The weekly run and manual dispatches on `main` now use the `pact-broker` environment and its read/write token, and publish results for the `main` commit sha. A dispatch and a push for the same sha can both publish, and the broker records both.
 
 ## Non-goals
@@ -32,6 +32,6 @@ None.
 - No change to `cd.yml`, `can-i-deploy` or the record jobs.
 - No change to greeter-core, `vendor/greeter-core-api.md`, `lib/` or the HTTP contract.
 - No change to the cron schedule (`17 6 * * 1` stays weekly).
-- No change to the consumer version selectors, pending or WIP settings, or `spec/support/greeter_pact.rb`.
+- No change to the consumer version selectors or the pending or WIP settings. `spec/support/greeter_pact.rb` changes only to quiet the broker verification logging (design SC8).
 - Pending failures do not fail the job.
 - No Pact Broker webhook that triggers CI when a consumer publishes.

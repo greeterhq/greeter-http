@@ -39,11 +39,11 @@ Each example is tagged with RSpec metadata `requirement: '<slug>', scenario: '<s
 
 ## 4. Verify and docs
 
-- [ ] 4.1 Update the README's contract-job description if it says publishing happens only on a push to `main`, and mention the pending warning
-- [ ] 4.2 `bundle exec rspec` and `bundle exec rspec -t pact spec/pact/consumers`
-- [ ] 4.3 `bundle exec cucumber`
-- [ ] 4.4 `bundle exec rubocop`
-- [ ] 4.5 `sam validate -t infra/template.yaml` (unchanged template)
-- [ ] 4.6 `openspec validate --all --strict`
-- [ ] 4.7 Confirm with `git diff` that nothing changed in `cd.yml`, `lib/`, `vendor/greeter-core-api.md` or `spec/support/greeter_pact.rb`, and that greeter-core is untouched
+- [x] 4.1 Update the README's contract-job description if it says publishing happens only on a push to `main`, and mention the pending warning
+- [x] 4.2 `bundle exec rspec` and `bundle exec rspec -t pact spec/pact/consumers`
+- [x] 4.3 `bundle exec cucumber`
+- [x] 4.4 `bundle exec rubocop`
+- [x] 4.5 `sam validate -t infra/template.yaml` (unchanged template)
+- [x] 4.6 `openspec validate --all --strict`
+- [x] 4.7 Confirm with `git diff` that nothing changed in `cd.yml`, `lib/` or `vendor/greeter-core-api.md`, that `spec/support/greeter_pact.rb` changed only in `broker_opts` and `QuietLogger` (SC8), and that greeter-core is untouched
 - [ ] 4.8 After merge, and only with the maintainer's go-ahead: dispatch `ci.yml` on `main` and confirm that `contract-publish` runs, `contract` is skipped, and any pending failure appears as a warning annotation

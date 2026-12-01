@@ -222,15 +222,24 @@ under `spec/pact/` as `:pact`).
 - `PACT_BROKER_BASE_URL` must be `https://`. `http://` is accepted only for
   a loopback host.
 - Results are published only when `PACT_PUBLISH_VERIFICATION_RESULTS=true`.
-  CI sets it only for a push to `main`. Don't set it locally.
+  CI sets it only in `contract-publish`, which runs for a push, the weekly
+  scheduled run and a manual `workflow_dispatch` on `main`. To verify a newly
+  published consumer pact without waiting for a push, dispatch CI on `main`.
+  Don't set it locally.
+- Failures on pending pacts don't fail the job. Both contract jobs pipe the
+  verifier output through `bin/pact-pending-warnings`, which adds one warning
+  annotation per pending failure to the run.
+- Broker verification runs at log level `warn`, with a logger that drops the
+  broker proxy's HTTP wire output, so request headers such as `Authorization`
+  never reach the (public) Actions log.
 
 CI and CD configuration (already in place in GitHub):
 
 | Setting | Kind | Used by |
 |---|---|---|
 | `PACT_BROKER_BASE_URL` | repository variable | all pact jobs |
-| `PACT_BROKER_READ_TOKEN` | repository secret, **read-only** broker token | `contract` (pull requests, non-main pushes, manual runs) |
-| `PACT_BROKER_TOKEN` | secret in the `pact-broker` environment, read/write | `contract-publish`, `can-i-deploy-*`, `record-*` |
+| `PACT_BROKER_READ_TOKEN` | repository secret, **read-only** broker token | `contract` (pull requests, non-main pushes, tags, manual runs on other refs) |
+| `PACT_BROKER_TOKEN` | secret in the `pact-broker` environment, read/write | `contract-publish` (push, scheduled run and manual run on `main`), `can-i-deploy-*`, `record-*` |
 
 The `pact-broker` environment must keep a **main-only deployment branch
 policy and no required reviewers**:

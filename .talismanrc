@@ -64,7 +64,7 @@ fileignoreconfig:
 - filename: Gemfile.lock
   checksum: fa3dcb2a175539f8361bb5d7d1e2a46a54ad0b758dafba71d37a8bf30c5dafbb
 - filename: README.md
-  checksum: c6d59c1403c6004ee185d92440c05d7d981e989a174a42585231ab90b1e9ff48
+  checksum: befb6ba7414aa5424c5c6b14074ca066db747def2d837b0dcfa7c5ab3ec0487e
 - filename: env.json.example
   checksum: c47854a93d461be8ceeb4f99d185ec7523b61623326e4d0742eed1d65d4100a5
 - filename: bin/iam-check
@@ -120,11 +120,11 @@ fileignoreconfig:
 - filename: openspec/config.yaml
   checksum: e3a1bcecd66c30e5fe2b977dca8604281de0ffc2b8133a1183a5aa6ba92790be
 - filename: openspec/changes/verify-pacts-on-every-main-run/proposal.md
-  checksum: f8f8174afa1f9819df69d4c1e278e9384b021757d074f1ae6beaf65b794b7f87
+  checksum: 66b0b10ac8d71f809f1e2d69591e27113831335861ad8ccaa715662d005710ff
 - filename: openspec/changes/verify-pacts-on-every-main-run/specs/pact-provider-verification/spec.md
   checksum: 9538482c2225fc041554de067a0ea054f17069ceb63c1a8675adedaf2ad5ed38
 - filename: openspec/changes/verify-pacts-on-every-main-run/tasks.md
-  checksum: 2e58fd22f232ded18ce6e8a1d0f7698d333894484e2205fcb2572962bd70a79c
+  checksum: 20f924810e26cff0af0a65b8c46882e3fb17395de96ef919c87f274ab5b3b0e8
 - filename: openspec/changes/verify-pacts-on-every-main-run/design.md
   checksum: f9a2a9d26ef5a9ceb3cc03611b173fd145cc4846d20a393c8392b50ed728c838
 - filename: openspec/specs/api-description/spec.md
