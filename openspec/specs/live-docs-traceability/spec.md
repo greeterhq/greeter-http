@@ -75,14 +75,19 @@ contain guest names.
 - **THEN** neither written file contains `Alice Smith`, and each result has exactly the keys `requirement`, `scenario`, `status`, `source`, `location`
 
 ### Requirement: The RSpec and Cucumber traces merge into one trace
-`bin/merge-repo-trace` SHALL merge the RSpec and Cucumber trace files into one
-`greeterhq.repo-trace.v1` file that contains every result from both. It SHALL
-fail and write nothing when the inputs differ in `schema`, `repo`, `sha` or
-`run_id`, or when the same result appears in both.
+`bin/merge-repo-trace` SHALL merge the RSpec and Cucumber trace files, and any
+further trace files given to it (at least two inputs in all), into one
+`greeterhq.repo-trace.v1` file that contains every result from all of them. It
+SHALL fail and write nothing when the inputs differ in `schema`, `repo`, `sha`
+or `run_id`, or when the same result appears in more than one input.
 
 #### Scenario: Merge combines both traces
 - **WHEN** an RSpec trace and a Cucumber trace with the same schema, repo, sha and run_id and disjoint results are merged
 - **THEN** the output has the same schema, repo, sha and `run_id`, the later of the two `recorded_at` values, and all results from both files
+
+#### Scenario: Merge combines more than two traces
+- **WHEN** three traces with the same schema, repo, sha and run_id and disjoint results are merged, and separately the first and third trace share a result
+- **THEN** the first merge writes the same schema, repo, sha and `run_id`, the latest of the three `recorded_at` values, and all results from all three files, and the second exits non-zero naming that requirement and location and writes no output file
 
 #### Scenario: Merge rejects mismatched inputs
 - **WHEN** the two files differ in `schema`, `repo`, `sha` or `run_id` (including one `null` and one non-null `run_id`)
@@ -97,16 +102,33 @@ fail and write nothing when the inputs differ in `schema`, `repo`, `sha` or
 - **THEN** the merge exits non-zero with a message naming that requirement and location and writes no output file
 
 ### Requirement: CI publishes the trace on main and weekly
-CI SHALL run RSpec with the formatter and then Cucumber in the `functional`
-job on every push and pull request, and merge the two traces. Only on push to
-`main` and on the weekly schedule SHALL CI upload the merged trace as artifact
-`repo-trace` and send `repository_dispatch` `docs-refresh` to
-`greeterhq/greeter-docs`. A failed `functional` job SHALL publish no trace and
-send no dispatch.
+CI SHALL run RSpec with the formatter, then the local pact examples with the
+formatter, and then Cucumber in the `functional` job on every push and pull
+request, and merge the three traces. The local pact step SHALL fail the job on
+any failure. Only on push to `main` and on the weekly schedule SHALL CI upload
+the merged trace as artifact `repo-trace` and send `repository_dispatch`
+`docs-refresh` to `greeterhq/greeter-docs`. A failed `functional` job SHALL
+publish no trace and send no dispatch.
 
 #### Scenario: Functional job writes and merges both traces
 - **WHEN** `.github/workflows/ci.yml` is parsed
-- **THEN** `functional` runs rspec with `--format RepoTraceFormatter` and `REPO_TRACE_PATH=tmp/repo-trace-spec.json`, runs cucumber with `REPO_TRACE_PATH=tmp/repo-trace-bdd.json`, and then runs `bin/merge-repo-trace tmp/repo-trace.json` on both files, on every event that runs `functional`
+- **THEN** `functional` runs rspec with `--format RepoTraceFormatter` and `REPO_TRACE_PATH=tmp/repo-trace-spec.json`, runs cucumber with `REPO_TRACE_PATH=tmp/repo-trace-bdd.json`, and then runs `bin/merge-repo-trace tmp/repo-trace.json` on both files and on `tmp/repo-trace-pact.json`, on every event that runs `functional`
+
+#### Scenario: The trace includes the local pact examples
+- **WHEN** `.github/workflows/ci.yml` is parsed
+- **THEN** `functional` has a step after the RSpec step and before "Merge repo traces" that runs `bundle exec rspec -t pact` on the local pact files with `--format progress --format RepoTraceFormatter` and `REPO_TRACE_PATH=tmp/repo-trace-pact.json`, the step sets neither `continue-on-error` nor `if` and its `run:` has no `|| true`, and the "Merge repo traces" command lists `tmp/repo-trace-pact.json`
+
+#### Scenario: The trace step has no broker settings
+- **WHEN** `.github/workflows/ci.yml` is parsed
+- **THEN** no `env` key starting with `PACT_` exists at workflow level, at `functional` job level or on the local pact step, the step and the `functional` job reference no `secrets.` and the job has no `environment`, and the step names its spec files one by one, with no glob character, no `spec/pact/consumers/greeter_acceptance_spec.rb` and no bare directory `spec/pact/consumers`
+
+#### Scenario: The local pact trace holds no environment values
+- **WHEN** the local pact step's command is run with sentinel values in `PACT_BROKER_TOKEN`, `AWS_SECRET_ACCESS_KEY` and `GITHUB_TOKEN`
+- **THEN** `tmp/repo-trace-pact.json` contains none of the sentinel values, has only the top-level keys of the v1 schema, and each result has exactly the keys `requirement`, `scenario`, `status`, `source`, `location`
+
+#### Scenario: Every local pact spec is traced except the broker spec
+- **WHEN** the files in `spec/pact/consumers/` are listed and `.github/workflows/ci.yml` is parsed
+- **THEN** every file in that directory except `greeter_acceptance_spec.rb` is named in the local pact step, and the step names no file that is not in the directory
 
 #### Scenario: Trace is uploaded only on main and weekly
 - **WHEN** `.github/workflows/ci.yml` is parsed

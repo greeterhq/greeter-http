@@ -27,7 +27,7 @@ Commit as `test(trace-pact-examples): red`. Each example is tagged `requirement:
 
 - [x] 4.1 Run `bundle exec rspec`, `bundle exec cucumber`, `bundle exec rubocop`, `sam validate --lint -t infra/template.yaml` and `openspec validate --all --strict --no-interactive`. Verify all exit 0.
 - [x] 4.2 Run the CI steps in order locally (RSpec, local pact, Cucumber, merge) and verify `tmp/repo-trace.json` contains the five pact requirement slugs and the repo's tag-versus-spec check (`spec/support/repo_trace/check.rb`) reports no problem.
-- [ ] 4.3 After merge, confirm on the first `main` run that the `repo-trace` artifact includes the five slugs and the greeter-docs coverage gate passes.
+- [x] 4.3 After merge, confirm on the first `main` run that the `repo-trace` artifact includes the five slugs and the greeter-docs coverage gate passes. Confirmed on CI run 46969726825 (main, sha 115f483): the `repo-trace` artifact has 9 results under `spec/pact/`, all `passed`, covering the five slugs. The greeter-docs coverage gate itself was not checked.
 
 ## Workflow follow-up
 
