@@ -12,7 +12,8 @@
 #                can-i-deploy in cd.yml guards deploys)
 #
 #   lint        – RuboCop. Runs first; nothing else starts until it is green.
-#   functional  – RSpec (unit + security specs), Cucumber BDD, integration vs
+#   functional  – RSpec (unit + security specs), local pact examples, Cucumber
+#                 BDD, integration vs
 #                 DynamoDB Local.            needs: lint
 #   spec-gate   – openspec validate.         needs: lint
 #   perf        – in-process benchmark (p99 budget + regression).
@@ -199,7 +200,8 @@ jobs:
 # FUNCTIONAL TESTS
 #
 # The behavioural suite in one job: RSpec (unit + security specs; :integration
-# is excluded until DYNAMODB_ENDPOINT is set), Cucumber BDD, then the
+# is excluded until DYNAMODB_ENDPOINT is set), the local pact examples (own
+# step, for their repo trace), Cucumber BDD, then the
 # integration specs against a DynamoDB Local container (-sharedDb so
 # credential/region namespacing doesn't hide the table; the suite creates and
 # tears down its own table per run).
@@ -226,6 +228,15 @@ jobs:
           REPO_TRACE_PATH: tmp/repo-trace-spec.json
         run: bundle exec rspec --format progress --format html --out coverage/rspec.html --format RepoTraceFormatter
 
+      # pact tags every example under spec/pact/ with `pact: true`, which a plain
+      # rspec run leaves out, so the local pact examples are traced here. The
+      # broker spec (greeter_acceptance_spec.rb) is not named: this step has no
+      # PACT_* settings and no secrets. Name a new local pact file here.
+      - name: RSpec (local pact examples)
+        env:
+          REPO_TRACE_PATH: tmp/repo-trace-pact.json
+        run: bundle exec rspec -t pact spec/pact/consumers/local_verification_spec.rb spec/pact/consumers/safe_endpoints_spec.rb spec/pact/consumers/broker_logging_spec.rb --format progress --format RepoTraceFormatter
+
       # @smoke scenarios are skipped automatically (GREETER_BASE_URL unset).
       - name: Cucumber BDD
         env:
@@ -234,7 +245,7 @@ jobs:
 
       # Runs on every event, so a malformed trace fails pull requests too.
       - name: Merge repo traces
-        run: bin/merge-repo-trace tmp/repo-trace.json tmp/repo-trace-spec.json tmp/repo-trace-bdd.json
+        run: bin/merge-repo-trace tmp/repo-trace.json tmp/repo-trace-spec.json tmp/repo-trace-bdd.json tmp/repo-trace-pact.json
 
       - name: Start DynamoDB Local (-sharedDb)
         run: |

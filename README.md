@@ -161,11 +161,15 @@ DYNAMODB_ENDPOINT=http://localhost:8000 bundle exec rspec spec/integration
 Every RSpec example and Cucumber scenario tagged `@requirement-<slug>` is
 recorded in a trace file. RSpec writes it through `RepoTraceFormatter`
 (`--format RepoTraceFormatter`; `.rspec` loads the formatter) and Cucumber
-through `RepoTraceCucumber`. Each run writes its own file, then
-`bin/merge-repo-trace` combines them:
+through `RepoTraceCucumber`. pact tags its examples `pact: true`, so a plain
+`rspec` run leaves out `spec/pact/`; CI runs the local pact files in a step of
+their own (`bundle exec rspec -t pact spec/pact/consumers/<file>...` with
+`REPO_TRACE_PATH=tmp/repo-trace-pact.json`, no broker settings, never
+`greeter_acceptance_spec.rb`). Each run writes its own file, then
+`bin/merge-repo-trace` combines two or more of them:
 
 ```bash
-bin/merge-repo-trace tmp/repo-trace.json tmp/repo-trace-spec.json tmp/repo-trace-bdd.json
+bin/merge-repo-trace tmp/repo-trace.json tmp/repo-trace-spec.json tmp/repo-trace-bdd.json tmp/repo-trace-pact.json
 ```
 
 CI uploads the merged `repo-trace.json` as the `repo-trace` artifact. The files
