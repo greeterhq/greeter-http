@@ -62,7 +62,7 @@ RSpec.describe 'bin/merge-repo-trace with more than two inputs' do
 
       expect([status.success?, err]).to eq([true, ''])
       expect(JSON.parse(File.read(out_path)))
-        .to eq(document([cucumber_result, pact_result, rspec_result], recorded_at: '2026-11-18T10:07:00Z'))
+        .to eq(document([cucumber_result, rspec_result, pact_result], recorded_at: '2026-11-18T10:07:00Z'))
 
       FileUtils.rm_f(out_path)
       write_trace(pact_path, document([pact_result, rspec_result]))
