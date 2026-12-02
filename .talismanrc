@@ -70,7 +70,7 @@ fileignoreconfig:
 - filename: bin/iam-check
   checksum: 70c512b3f9e7a95e95c20ab0b0bf5c3d1b3eb61809e290fcbe1c809ad1a2f941
 - filename: bin/merge-repo-trace
-  checksum: ef8b10551906a443bfd904dac317ea4c0d7e492ba09c992276a66c6b4ecede04
+  checksum: 7432b0842882fdfff5aa212a6196dc6b2a283c8fd6c7bc42804ef91634d40a1f
 - filename: bin/smoke
   checksum: 276fcff752b4c39b7365f8e360f03fd76f239f830745c40e96fe0dabe9aaa327
 - filename: docs/observability.md
@@ -122,7 +122,7 @@ fileignoreconfig:
 - filename: openspec/changes/trace-pact-examples/proposal.md
   checksum: 4dda705a74bda9bcd624a6ebc78ad1a1f270b1de2f532ca9b9577f59e870ca12
 - filename: openspec/changes/trace-pact-examples/tasks.md
-  checksum: 1ebf3df4072e6b2b3632ce841f3b44946196e49e545401f17dec6205c8ecadc1
+  checksum: 366845769e05de60df7847bad8d6ec9e904f96565afd82832548bad66d77b705
 - filename: openspec/changes/trace-pact-examples/specs/live-docs-traceability/spec.md
   checksum: 053dc8d1795f79506e3c023091cb29275e6d53976c1500815b0f7dd9b5078557
 - filename: openspec/changes/trace-pact-examples/design.md

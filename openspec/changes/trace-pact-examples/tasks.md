@@ -16,17 +16,17 @@ Commit as `test(trace-pact-examples): red`. Each example is tagged `requirement:
 
 ## 2. Merge accepts more than two traces
 
-- [ ] 2.1 Change `bin/merge-repo-trace` to `MergeRepoTrace.call(out_path, *input_paths)` per design D3. Keep the check that at least two inputs are given, the usage line `OUT IN_A IN_B [IN_C...]`, the shared-field and duplicate checks across every input, and error messages that name the file and field without echoing values. Verify `spec/bin/` (new and existing merge specs) passes.
+- [x] 2.1 Change `bin/merge-repo-trace` to `MergeRepoTrace.call(out_path, *input_paths)` per design D3. Keep the check that at least two inputs are given, the usage line `OUT IN_A IN_B [IN_C...]`, the shared-field and duplicate checks across every input, and error messages that name the file and field without echoing values. Verify `spec/bin/` (new and existing merge specs) passes.
 
 ## 3. Functional job traces the local pact examples
 
-- [ ] 3.1 Add the step "RSpec (local pact examples)" to `functional` in `.github/workflows/ci.yml` after the RSpec step, with `env.REPO_TRACE_PATH` only, and add `tmp/repo-trace-pact.json` as the last input of the "Merge repo traces" command, per design D2. Leave `contract` and `contract-publish` unchanged. Verify `spec/workflows/` passes, and `git diff` shows no change inside those two jobs.
-- [ ] 3.2 Update the `functional` comment block and header comment in `ci.yml` (RSpec, local pact examples, Cucumber), the header of `bin/merge-repo-trace`, and the merge example in `README.md` (around line 165). Verify `bundle exec rspec spec/workflows` still passes and the README command runs as written.
+- [x] 3.1 Add the step "RSpec (local pact examples)" to `functional` in `.github/workflows/ci.yml` after the RSpec step, with `env.REPO_TRACE_PATH` only, and add `tmp/repo-trace-pact.json` as the last input of the "Merge repo traces" command, per design D2. Leave `contract` and `contract-publish` unchanged. Verify `spec/workflows/` passes, and `git diff` shows no change inside those two jobs.
+- [x] 3.2 Update the `functional` comment block and header comment in `ci.yml` (RSpec, local pact examples, Cucumber), the header of `bin/merge-repo-trace`, and the merge example in `README.md` (around line 165). Verify `bundle exec rspec spec/workflows` still passes and the README command runs as written.
 
 ## 4. Verify and docs
 
-- [ ] 4.1 Run `bundle exec rspec`, `bundle exec cucumber`, `bundle exec rubocop`, `sam validate --lint -t infra/template.yaml` and `openspec validate --all --strict --no-interactive`. Verify all exit 0.
-- [ ] 4.2 Run the CI steps in order locally (RSpec, local pact, Cucumber, merge) and verify `tmp/repo-trace.json` contains the five pact requirement slugs and the repo's tag-versus-spec check (`spec/support/repo_trace/check.rb`) reports no problem.
+- [x] 4.1 Run `bundle exec rspec`, `bundle exec cucumber`, `bundle exec rubocop`, `sam validate --lint -t infra/template.yaml` and `openspec validate --all --strict --no-interactive`. Verify all exit 0.
+- [x] 4.2 Run the CI steps in order locally (RSpec, local pact, Cucumber, merge) and verify `tmp/repo-trace.json` contains the five pact requirement slugs and the repo's tag-versus-spec check (`spec/support/repo_trace/check.rb`) reports no problem.
 - [ ] 4.3 After merge, confirm on the first `main` run that the `repo-trace` artifact includes the five slugs and the greeter-docs coverage gate passes.
 
 ## Workflow follow-up
