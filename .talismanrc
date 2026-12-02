@@ -122,7 +122,7 @@ fileignoreconfig:
 - filename: openspec/changes/trace-pact-examples/proposal.md
   checksum: 4dda705a74bda9bcd624a6ebc78ad1a1f270b1de2f532ca9b9577f59e870ca12
 - filename: openspec/changes/trace-pact-examples/tasks.md
-  checksum: 80dcd3a3c97689bab768319915945b988ee1946549c126aea74b85fad8ce1a52
+  checksum: 1ebf3df4072e6b2b3632ce841f3b44946196e49e545401f17dec6205c8ecadc1
 - filename: openspec/changes/trace-pact-examples/specs/live-docs-traceability/spec.md
   checksum: 053dc8d1795f79506e3c023091cb29275e6d53976c1500815b0f7dd9b5078557
 - filename: openspec/changes/trace-pact-examples/design.md
@@ -165,6 +165,8 @@ fileignoreconfig:
   checksum: c4dd0264812c3f0004715d0442f1623bce5053c617c5e731b1ba2eadbed6bd9a  
 - filename: spec/application/greet_and_count_spec.rb
   checksum: 102b966612b5a81eab9934b57b9d939932c87e77e9170a32bc70a555a9f5422e
+- filename: spec/bin/merge_repo_trace_inputs_spec.rb
+  checksum: 0c596b495ed6dc196db6c924690373e76bb3a516078935f0ee720de1fb5dd386
 - filename: spec/fixtures/events/missing_name.json
   checksum: d4f1b9778242104214617a0f240969d7d93fee7cc71148eb16c667d9fad093f9
 - filename: spec/fixtures/events/happy_path.json
@@ -227,6 +229,8 @@ fileignoreconfig:
   checksum: 2578fb1c2960483759351a72c7a621e27fa1a441dee76062d27d9b061ddf1252
 - filename: spec/workflows/pact_cd_spec.rb
   checksum: 74b22f14c2a4f642e8c96df88db7834797b12c9addcfa3545b385394dab8e9e5
+- filename: spec/workflows/ci_pact_trace_spec.rb
+  checksum: cf8fb284bd96e7dab23f1da25587c3b35064806e9257d49d51580208427d0b62
 - filename: spec/workflows/pact_ci_spec.rb
   checksum: a4adfaa6ab717be9cfe5d35df25ac1af8a056b04bf5da982569cb8c7655218ae
 - filename: spec/workflows/pact_token_scope_spec.rb
