@@ -119,6 +119,14 @@ fileignoreconfig:
   checksum: 3eaf093599f2b5fd2364f2d54e4a26d1bb01b6681634be796a5eee4a959d3ab4  
 - filename: openspec/config.yaml
   checksum: e3a1bcecd66c30e5fe2b977dca8604281de0ffc2b8133a1183a5aa6ba92790be
+- filename: openspec/changes/trace-pact-examples/proposal.md
+  checksum: 4dda705a74bda9bcd624a6ebc78ad1a1f270b1de2f532ca9b9577f59e870ca12
+- filename: openspec/changes/trace-pact-examples/tasks.md
+  checksum: 80dcd3a3c97689bab768319915945b988ee1946549c126aea74b85fad8ce1a52
+- filename: openspec/changes/trace-pact-examples/specs/live-docs-traceability/spec.md
+  checksum: 053dc8d1795f79506e3c023091cb29275e6d53976c1500815b0f7dd9b5078557
+- filename: openspec/changes/trace-pact-examples/design.md
+  checksum: a8aa55c469ced722db2e5c9b2857618a422ccdd61893757147a9598c6c650f17
 - filename: openspec/changes/archive/2026-12-01-verify-pacts-on-every-main-run/proposal.md
   checksum: 66b0b10ac8d71f809f1e2d69591e27113831335861ad8ccaa715662d005710ff
 - filename: openspec/changes/archive/2026-12-01-verify-pacts-on-every-main-run/specs/pact-provider-verification/spec.md
