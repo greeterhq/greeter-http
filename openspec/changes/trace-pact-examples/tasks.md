@@ -12,7 +12,7 @@ Commit as `test(trace-pact-examples): red`. Each example is tagged `requirement:
   Verify all fail on an expectation, not an exception.
 - [x] 1.3 Write the example in `spec/workflows/ci_pact_trace_spec.rb` (not a separate file, since only two new files were allowed), tagged `the-local-pact-trace-holds-no-environment-values`. It runs the step's command in a subprocess with sentinel values in `PACT_BROKER_TOKEN`, `AWS_SECRET_ACCESS_KEY` and `GITHUB_TOKEN`, and a temporary `REPO_TRACE_PATH`, then asserts the trace has none of the sentinels, only the v1 top-level keys and the five result keys (security S3). Verify it fails because the command is not in `ci.yml`, not on a syntax error.
 - [x] 1.4 Run `spec/workflows/ci_workflow_spec.rb` and `spec/bin/merge_repo_trace_spec.rb` unchanged and confirm they pass before the implementation, and that the examples listed in design.md "Existing examples that touch the changed behavior" are the only ones that read the merge command or the `functional` steps. If another example asserts the two-file merge, stop and report it.
-- [ ] 1.5 Run the exact CI command locally with `GITHUB_SHA` unset and no `PACT_*` env, then read `tmp/repo-trace-pact.json`. Verify it has results for the five requirement slugs named in the proposal. If any slug is missing, stop and report which example lacks a scenario tag.
+- [x] 1.5 Run the exact CI command locally with `GITHUB_SHA` unset and no `PACT_*` env, then read `tmp/repo-trace-pact.json`. Verify it has results for the five requirement slugs named in the proposal. If any slug is missing, stop and report which example lacks a scenario tag.
 
 ## 2. Merge accepts more than two traces
 
