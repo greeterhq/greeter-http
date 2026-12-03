@@ -8,7 +8,7 @@
       "matcher": "lib/greeter_http/.*\\.rb$",
       "action": {
         "type": "command",
-        "command": "bundle exec rspec --fail-fast --format progress"
+        "command": "source \"$HOME/.rvm/environments/ruby-3.3.13\" && bundle exec rspec --fail-fast --format progress"
       },
       "timeout": 120
     },
@@ -16,21 +16,27 @@
       "name": "rubocop-on-save",
       "trigger": "PostFileSave",
       "matcher": "\\.rb$",
-      "action": { "type": "command", "command": "bundle exec rubocop --fail-level E" }
+      "action": {
+        "type": "command",
+        "command": "source \"$HOME/.rvm/environments/ruby-3.3.13\" && bundle exec rubocop --fail-level E"
+      }
     },
     {
       "name": "protect-tests-during-apply",
       "description": "Block agent writes to spec/, features/, this hook and its script unless the user has created tmp/allow-test-edits (user-only; every decision is logged to tmp/guard.log)",
       "trigger": "PreToolUse",
       "matcher": "fs_write|str_replace|fs_append|delete_file|smart_relocate|semantic_rename|execute_bash|run_command",
-      "action": { "type": "command", "command": "bin/guard-test-edits" }
+      "action": {
+        "type": "command",
+        "command": "source \"$HOME/.rvm/environments/ruby-3.3.13\" && bin/guard-test-edits"
+      }
     },
     {
       "name": "full-suite-when-agent-stops",
       "trigger": "Stop",
       "action": {
         "type": "command",
-        "command": "bundle exec rspec && bundle exec cucumber && openspec validate --all --strict --no-interactive"
+        "command": "source \"$HOME/.rvm/environments/ruby-3.3.13\" && bundle exec rspec && bundle exec cucumber && openspec validate --all --strict --no-interactive"
       },
       "timeout": 300
     }
