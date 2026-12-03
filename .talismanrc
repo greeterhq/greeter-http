@@ -119,6 +119,12 @@ fileignoreconfig:
   checksum: 3eaf093599f2b5fd2364f2d54e4a26d1bb01b6681634be796a5eee4a959d3ab4  
 - filename: openspec/config.yaml
   checksum: e3a1bcecd66c30e5fe2b977dca8604281de0ffc2b8133a1183a5aa6ba92790be
+- filename: openspec/changes/add-opentelemetry/specs/request-telemetry/spec.md
+  checksum: c544c99f7ba92d746aeb1b0c97194f03c6ff47a196aa3e29194a1591ccd5b871
+- filename: openspec/changes/add-opentelemetry/tasks.md
+  checksum: e061577d4b67c722f9241d05c01c94950f96325c02028a47e93594448cf66794
+- filename: openspec/changes/add-opentelemetry/design.md
+  checksum: 72ae1ec0a57c21d2fd5a547ab6845fcdf584827672f7943532f7155813720960
 - filename: openspec/changes/trace-pact-examples/proposal.md
   checksum: 4dda705a74bda9bcd624a6ebc78ad1a1f270b1de2f532ca9b9577f59e870ca12
 - filename: openspec/changes/trace-pact-examples/tasks.md
