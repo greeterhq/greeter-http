@@ -62,7 +62,7 @@ fileignoreconfig:
 - filename: .rubocop.yml
   checksum: 105232f388caae629d30c624ba681ad5f6001e6e93ac558d39fb172da43989d5
 - filename: Gemfile.lock
-  checksum: fa3dcb2a175539f8361bb5d7d1e2a46a54ad0b758dafba71d37a8bf30c5dafbb
+  checksum: 9fefa17b3e7041a73b7eee46f76831724490742112357733afe53e7198a4f158
 - filename: README.md
   checksum: befb6ba7414aa5424c5c6b14074ca066db747def2d837b0dcfa7c5ab3ec0487e
 - filename: env.json.example

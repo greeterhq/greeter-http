@@ -33,3 +33,7 @@ end
 gem "openapi_first", "~> 4.4", group: :test
 
 gem "pact", "~> 2.1", group: :test
+
+gem "opentelemetry-sdk", "~> 1.13"
+gem "opentelemetry-exporter-otlp", "~> 0.37.1"
+gem "opentelemetry-propagator-xray", "~> 0.27.0"
