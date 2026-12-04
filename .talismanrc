@@ -2,9 +2,11 @@ fileignoreconfig:
 - filename: .github/actionlint.yaml
   checksum: d1b5ff1f231f742e1825e63723c4858614a343aafcec95567b92676794e2af34
 - filename: .github/workflows/cd.yml
-  checksum: 8a14a6dad11ee7b54eb45524441a44874c2aa77d95351a490f320b9cca617ffd
+  checksum: e0ae8799184e25a500c859fbf8e247165e1cecd6a150fc6d824f4b304f1914af
 - filename: .github/workflows/ci.yml
   checksum: f5d9b8e80926ae611cd61f57d4a173dd646fdea727c1a5a347823b89dede793d
+- filename: .github/workflows/slo-report.yml
+  checksum: a9602183c8039d540d6e83004423e80e64ef2146d1ec44a622171f73b5511925
 - filename: .github/workflows/smoke-prod.yml
   checksum: 9a00829b44539bfa1813e02a2e90da6aa6e0246d6d7254d82995f41ec23169c3
 - filename: spec/security/http_security_spec.rb
@@ -62,7 +64,7 @@ fileignoreconfig:
 - filename: .rubocop.yml
   checksum: 105232f388caae629d30c624ba681ad5f6001e6e93ac558d39fb172da43989d5
 - filename: Gemfile.lock
-  checksum: 9aa978c45fb8566ef22a32e1f89f786d1fdab23199b1015520c7c316b094eb6e
+  checksum: fd50f014980f7661080861fb865126247b6b1518092f2bdbe3414f23c9df8bdb
 - filename: README.md
   checksum: befb6ba7414aa5424c5c6b14074ca066db747def2d837b0dcfa7c5ab3ec0487e
 - filename: env.json.example
@@ -71,6 +73,8 @@ fileignoreconfig:
   checksum: 0b5d54770f77ff7cdbc21be6f555fc4a46bb07d9ce55e4e24d81deb113e17e9a
 - filename: bin/iam-check
   checksum: 70c512b3f9e7a95e95c20ab0b0bf5c3d1b3eb61809e290fcbe1c809ad1a2f941
+- filename: bin/slo-export
+  checksum: 3aa2c5406f930ee3d3ba33496ebe8dc5bf7ace9c824eff2236637c84eae88bd8
 - filename: bin/merge-repo-trace
   checksum: 7432b0842882fdfff5aa212a6196dc6b2a283c8fd6c7bc42804ef91634d40a1f
 - filename: bin/smoke
@@ -101,6 +105,8 @@ fileignoreconfig:
   checksum: efa78eca5bbac2f24c4f0741105015e71f1c1f2a00349b6566a400161c880059
 - filename: lib/greeter_http/adapters/version_headers.rb
   checksum: fd348eb0497efbc0390953f8e8b34c0989dcbd0b1bd2a2c3b8516829c5129218
+- filename: lib/greeter_http/application/build_slo_report.rb
+  checksum: d3831e9f99a2093795ae64102e4daf586bec6377b56d620e721b2d5f9c9ff180
 - filename: lib/greeter_http/application/greet_and_count.rb
   checksum: ce59f4ce5ab061f5493bad0e1b1524bd602594ec5aeb1ea93dc317e181823df3
 - filename: lib/greeter_http/application/greeted_guest.rb
@@ -113,7 +119,6 @@ fileignoreconfig:
   checksum: b6cab31a5f53dcb0b04a36526d7bdcf8ac769ae4b0359f6d1ce5749ef5d83ea2
 - filename: lib/greeter_http/ports/telemetry.rb
   checksum: 4068c85cd54baa1ef2cba4af6f35567443b718db1f91bb0367db79216546cc94
-
 - filename: openapi.yaml
   checksum: e50267284e5741739dd306610ef1202a667eb284c8bd92b2384c5e30f279e71a
 - filename: spec/adapters/version_headers_spec.rb
@@ -134,6 +139,16 @@ fileignoreconfig:
   checksum: f5a6adf66507560dc62eea83261766c8fcee5c6fbda2297c0520cdc45134d03e
 - filename: openspec/changes/add-opentelemetry/design.md
   checksum: 7499aa1b4576d4eab9ac93c7125819a6d08b920557e88c982c8d8d7577005371
+- filename: openspec/changes/add-slos/design.md
+  checksum: 292ee69ef434f0579a3d7f80c07a376df85251a7eefa54b7b100daedd8248934
+- filename: openspec/changes/add-slos/specs/acceptance-gated-release/spec.md
+  checksum: 94076fa98a253c7473a045b2c7792c962a4f11fbd7f98191f00a9ffca4ac1ccb
+- filename: openspec/changes/add-slos/specs/slo-report/spec.md
+  checksum: 9e33524c85d5006727452aa8245ad6c6f86f6f4021de1a390ccb72de57453ee5
+- filename: openspec/changes/add-slos/specs/pact-provider-verification/spec.md
+  checksum: 97ccf6febda20ba087a2ac7afba2f8822b463f7a21a061f5589529924d0fff43
+- filename: openspec/changes/add-slos/tasks.md
+  checksum: e7a0312094263e73f54a57e229d69bbb16807550de98e15a881a287672391ffd
 - filename: openspec/changes/trace-pact-examples/proposal.md
   checksum: 4dda705a74bda9bcd624a6ebc78ad1a1f270b1de2f532ca9b9577f59e870ca12
 - filename: openspec/changes/trace-pact-examples/tasks.md
@@ -168,6 +183,8 @@ fileignoreconfig:
   checksum: c31391ef090c541c925c7ca072324bbabfbf70d08bceeba3dbc78e5dfe87f8ea
 - filename: perf/http_bench.rb
   checksum: fb6fe61e814be384a6d52c6d22e2b99eb692053d80343d45b4608013785af93a
+- filename: perf/k6/slo.js
+  checksum: 560055f571fa58ad5a4ff37aff8090661d7dbd84a2f8ebfaaf12de8d8e90cfa8
 - filename: perf/load.rb
   checksum: ad4eab6dbb516c7a821a7d01969afe4ec213d303abf4dad0eefaf3bdf15248e2
 - filename: perf/profile_paths.rb
@@ -228,6 +245,19 @@ fileignoreconfig:
   checksum: fcd6025463343f4c3cb5530d5d2bcf5bbcdda52ea3bea38e14a4e34a553f1feb
 - filename: spec/integration/dynamo_greeting_counter_spec.rb
   checksum: c0f254d295ad8200a06afd6b1502c210fb4e3270e8a06ae7f22c30b5f98fe943
+- filename: spec/slo/k6_script_spec.rb
+  checksum: 0744f18de3628b97b25d095540e7d2944b07390602c653e5fb127bae49b7cacb
+- filename: spec/infra/slo_iam_spec.rb
+  checksum: 94523fb7631dfb2839b56236ca456d9d7c6bfab751aadabfe275b009b8edd122
+- filename: spec/application/build_slo_report_spec.rb
+  checksum: db71402b62109fb332128b709e194bc21985ce34244907c534d8a965f2e9c4fc
+- filename: spec/slo/slos_yaml_spec.rb
+  checksum: d0fb784ba07a1b6183e68af2f9eb51b3c345108a028e064bd3301369aba19f18
+- filename: spec/support/slo_iam_check.rb
+  checksum: a2c6cba0a6e75117ea6fe9b929fa48bbc1065d439b827e8cbf56cb77d8294030
+- filename: spec/workflows/slo_report_workflow_spec.rb
+  checksum: 297c02e7e1c3d99b75c8d2b26224d07f6a173bd7d11dcb0ea3cf5388ef30e96f
+
 - filename: spec/support/greeter_pact.rb
   checksum: 0fd9ad1df17775bb6e412ad2e5833b31b9e02642fbdfb0f2abad269b01e1765b
 - filename: spec/tooling/cucumber_repo_trace_spec.rb
@@ -252,6 +282,8 @@ fileignoreconfig:
   checksum: c30640b1f67cb8d24b0f56b2471c70c2a961f63b6675113b3896c720c7e1dbd2
 - filename: spec/tooling/openapi_contract_spec.rb
   checksum: 527675d61547ae7c659d1ca0bcc50e4b361f92316d58fc3ef307ecc1445a7a4c
+- filename: spec/workflows/cd_k6_spec.rb
+  checksum: 705bfcb9fbb2c7ee0a7eba9bc5795245bbf9f954a0f53cd5d31ebe4c69d45f45
 - filename: spec/workflows/ci_workflow_spec.rb
   checksum: 2578fb1c2960483759351a72c7a621e27fa1a441dee76062d27d9b061ddf1252
 - filename: spec/workflows/pact_cd_spec.rb

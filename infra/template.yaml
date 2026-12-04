@@ -17,7 +17,7 @@ Parameters:
     Default: 25
   Latencyp95ThresholdMs:
     Type: Number
-    Default: 1000
+    Default: 300
   DynamoDbEndpoint:
     Type: String
     Default: ''
@@ -166,6 +166,7 @@ Resources:
           GREETER_TABLE_NAME: !Ref GreetingsTable
           GREETER_IDEMPOTENCY_TTL_SECONDS: !Ref IdempotencyTtlSeconds
           GREETER_DYNAMODB_ENDPOINT: !Ref DynamoDbEndpoint
+          GREETER_STACK_NAME: !Ref AWS::StackName
           OPENTELEMETRY_COLLECTOR_CONFIG_URI: /var/task/collector.yaml
           OTEL_SERVICE_NAME: greeter-http
           OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
@@ -309,6 +310,198 @@ Resources:
         - !Ref PagingTopic
       OKActions:
         - !Ref PagingTopic
+
+  # --- SLO burn-rate alarms (docs/slos.yaml; spec/slo checks every number) ---
+  # Each window alarm reads this stack's own series (Stack dimension) and has no
+  # actions; the two composites below notify once, when a long and a short window
+  # both burn.
+  FastBurn1hAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Availability error budget burning at 14.4x over 1 hour.
+      Metrics:
+        - Id: ratio
+          Label: error ratio
+          Expression: IF(total > 0, FILL(errors, 0) / total, 0)
+          ReturnData: true
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref AWS::StackName }
+                - { Name: Synthetic, Value: 'false' }
+                - { Name: Outcome, Value: server_error }
+            Period: 3600
+            Stat: Sum
+        - Id: total
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref AWS::StackName }
+                - { Name: Synthetic, Value: 'false' }
+            Period: 3600
+            Stat: Sum
+      Threshold: 0.0144
+      ComparisonOperator: GreaterThanThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      TreatMissingData: notBreaching
+
+  FastBurn5mAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Availability error budget burning at 14.4x over 5 minutes.
+      Metrics:
+        - Id: ratio
+          Label: error ratio
+          Expression: IF(total > 0, FILL(errors, 0) / total, 0)
+          ReturnData: true
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref AWS::StackName }
+                - { Name: Synthetic, Value: 'false' }
+                - { Name: Outcome, Value: server_error }
+            Period: 300
+            Stat: Sum
+        - Id: total
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref AWS::StackName }
+                - { Name: Synthetic, Value: 'false' }
+            Period: 300
+            Stat: Sum
+      Threshold: 0.0144
+      ComparisonOperator: GreaterThanThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      TreatMissingData: notBreaching
+
+  SlowBurn6hAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Availability error budget burning at 6x over 6 hours.
+      Metrics:
+        - Id: ratio
+          Label: error ratio
+          Expression: IF(total > 0, FILL(errors, 0) / total, 0)
+          ReturnData: true
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref AWS::StackName }
+                - { Name: Synthetic, Value: 'false' }
+                - { Name: Outcome, Value: server_error }
+            Period: 21600
+            Stat: Sum
+        - Id: total
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref AWS::StackName }
+                - { Name: Synthetic, Value: 'false' }
+            Period: 21600
+            Stat: Sum
+      Threshold: 0.006
+      ComparisonOperator: GreaterThanThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      TreatMissingData: notBreaching
+
+  SlowBurn30mAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Availability error budget burning at 6x over 30 minutes.
+      Metrics:
+        - Id: ratio
+          Label: error ratio
+          Expression: IF(total > 0, FILL(errors, 0) / total, 0)
+          ReturnData: true
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref AWS::StackName }
+                - { Name: Synthetic, Value: 'false' }
+                - { Name: Outcome, Value: server_error }
+            Period: 1800
+            Stat: Sum
+        - Id: total
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref AWS::StackName }
+                - { Name: Synthetic, Value: 'false' }
+            Period: 1800
+            Stat: Sum
+      Threshold: 0.006
+      ComparisonOperator: GreaterThanThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      TreatMissingData: notBreaching
+
+  FastBurnPageAlarm:
+    Type: AWS::CloudWatch::CompositeAlarm
+    Properties:
+      AlarmDescription: PAGE - availability error budget burning at 14.4x (1h and 5m).
+      AlarmRule: !Sub 'ALARM("${FastBurn1hAlarm}") AND ALARM("${FastBurn5mAlarm}")'
+      AlarmActions:
+        - !Ref PagingTopic
+      OKActions:
+        - !Ref PagingTopic
+
+  SlowBurnTicketAlarm:
+    Type: AWS::CloudWatch::CompositeAlarm
+    Properties:
+      AlarmDescription: TICKET - availability error budget burning at 6x (6h and 30m).
+      AlarmRule: !Sub 'ALARM("${SlowBurn6hAlarm}") AND ALARM("${SlowBurn30mAlarm}")'
+      AlarmActions:
+        - !Ref PagingTopic
+      OKActions:
+        - !Ref PagingTopic
+
+  # Widget values 0.001 (error budget) and 300 (latency objective) are literals:
+  # a template cannot read docs/slos.yaml, so spec/slo compares them instead.
+  SloDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub ${AWS::StackName}-slo
+      DashboardBody: !Sub '{"start":"-P28D","widgets":[{"type":"metric","x":0,"y":0,"width":6,"height":6,"properties":{"title":"Availability SLI (28d)","view":"singleValue","stat":"Sum","period":2419200,"setPeriodToTimeRange":true,"region":"${AWS::Region}","metrics":[[{"expression":"1 - FILL(m1, 0) / m2","label":"SLI","id":"e1"}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false","Outcome","server_error",{"id":"m1","visible":false}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false",{"id":"m2","visible":false}]]}},{"type":"metric","x":6,"y":0,"width":6,"height":6,"properties":{"title":"Error budget remaining (28d)","view":"singleValue","stat":"Sum","period":2419200,"setPeriodToTimeRange":true,"region":"${AWS::Region}","metrics":[[{"expression":"100 * (1 - (FILL(m1, 0) / m2) / 0.001)","label":"Budget remaining %","id":"e1"}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false","Outcome","server_error",{"id":"m1","visible":false}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false",{"id":"m2","visible":false}]]}},{"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Burn rate","view":"timeSeries","stat":"Sum","period":3600,"region":"${AWS::Region}","metrics":[[{"expression":"(FILL(m1, 0) / m2) / 0.001","label":"Burn rate (1h)","id":"e1"}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false","Outcome","server_error",{"id":"m1","visible":false,"period":3600}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false",{"id":"m2","visible":false,"period":3600}],[{"expression":"(FILL(m3, 0) / m4) / 0.001","label":"Burn rate (6h)","id":"e2"}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false","Outcome","server_error",{"id":"m3","visible":false,"period":21600}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false",{"id":"m4","visible":false,"period":21600}]],"annotations":{"horizontal":[{"label":"Page (14.4x)","value":14.4},{"label":"Ticket (6x)","value":6}]}}},{"type":"metric","x":0,"y":6,"width":24,"height":6,"properties":{"title":"Latency p95","view":"timeSeries","period":60,"region":"${AWS::Region}","metrics":[["AWS/ApiGateway","Latency","ApiId","${HttpApi}",{"stat":"p95","label":"p95 (ms)"}]],"annotations":{"horizontal":[{"label":"Objective (300 ms)","value":300}]}}}]}'
 
   # --- Synthetics canary: runs the same checks as bin/smoke every 5 min -----
   CanaryArtifactsBucket:

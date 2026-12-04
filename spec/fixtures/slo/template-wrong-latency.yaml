@@ -1,0 +1,206 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  Latencyp95ThresholdMs:
+    Type: Number
+    Default: 1000
+Resources:
+  PagingTopic:
+    Type: AWS::SNS::Topic
+  HttpLatencyP95Alarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/ApiGateway
+      MetricName: Latency
+      ExtendedStatistic: p95
+      Period: 60
+      EvaluationPeriods: 5
+      Threshold: !Ref Latencyp95ThresholdMs
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions:
+        - !Ref PagingTopic
+  FastBurn1hAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: burn-rate window
+      ComparisonOperator: GreaterThanThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 0.0144
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: ratio
+          Label: error ratio
+          Expression: IF(total > 0, FILL(errors, 0) / total, 0)
+          ReturnData: true
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref 'AWS::StackName' }
+                - { Name: Synthetic, Value: 'false' }
+                - { Name: Outcome, Value: server_error }
+            Period: 3600
+            Stat: Sum
+        - Id: total
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref 'AWS::StackName' }
+                - { Name: Synthetic, Value: 'false' }
+            Period: 3600
+            Stat: Sum
+  FastBurn5mAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: burn-rate window
+      ComparisonOperator: GreaterThanThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 0.0144
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: ratio
+          Label: error ratio
+          Expression: IF(total > 0, FILL(errors, 0) / total, 0)
+          ReturnData: true
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref 'AWS::StackName' }
+                - { Name: Synthetic, Value: 'false' }
+                - { Name: Outcome, Value: server_error }
+            Period: 300
+            Stat: Sum
+        - Id: total
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref 'AWS::StackName' }
+                - { Name: Synthetic, Value: 'false' }
+            Period: 300
+            Stat: Sum
+  SlowBurn6hAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: burn-rate window
+      ComparisonOperator: GreaterThanThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 0.006
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: ratio
+          Label: error ratio
+          Expression: IF(total > 0, FILL(errors, 0) / total, 0)
+          ReturnData: true
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref 'AWS::StackName' }
+                - { Name: Synthetic, Value: 'false' }
+                - { Name: Outcome, Value: server_error }
+            Period: 21600
+            Stat: Sum
+        - Id: total
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref 'AWS::StackName' }
+                - { Name: Synthetic, Value: 'false' }
+            Period: 21600
+            Stat: Sum
+  SlowBurn30mAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: burn-rate window
+      ComparisonOperator: GreaterThanThreshold
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: 0.006
+      TreatMissingData: notBreaching
+      Metrics:
+        - Id: ratio
+          Label: error ratio
+          Expression: IF(total > 0, FILL(errors, 0) / total, 0)
+          ReturnData: true
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref 'AWS::StackName' }
+                - { Name: Synthetic, Value: 'false' }
+                - { Name: Outcome, Value: server_error }
+            Period: 1800
+            Stat: Sum
+        - Id: total
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: greeterHQ/greeter-http
+              MetricName: Requests
+              Dimensions:
+                - { Name: Service, Value: greeter-http }
+                - { Name: Stack, Value: !Ref 'AWS::StackName' }
+                - { Name: Synthetic, Value: 'false' }
+            Period: 1800
+            Stat: Sum
+  FastBurnPageAlarm:
+    Type: AWS::CloudWatch::CompositeAlarm
+    Properties:
+      AlarmDescription: 'PAGE: fast budget burn'
+      AlarmRule: !Sub 'ALARM("${FastBurn1hAlarm}") AND ALARM("${FastBurn5mAlarm}")'
+      AlarmActions:
+        - !Ref PagingTopic
+      OKActions:
+        - !Ref PagingTopic
+  SlowBurnTicketAlarm:
+    Type: AWS::CloudWatch::CompositeAlarm
+    Properties:
+      AlarmDescription: 'TICKET: slow budget burn'
+      AlarmRule: !Sub 'ALARM("${SlowBurn6hAlarm}") AND ALARM("${SlowBurn30mAlarm}")'
+      AlarmActions:
+        - !Ref PagingTopic
+      OKActions:
+        - !Ref PagingTopic
+  SloDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub '${AWS::StackName}-slo'
+      DashboardBody: !Sub |
+        {"widgets":[
+         {"type":"metric","properties":{"title":"Availability SLI (28d)","view":"singleValue","region":"${AWS::Region}","period":2419200,"setPeriodToTimeRange":true,"metrics":[["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false","Outcome","server_error",{"id":"errors","visible":false}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false",{"id":"total","visible":false}],[{"expression":"1 - FILL(errors,0)/total","label":"SLI","id":"sli"}]]}},
+         {"type":"metric","properties":{"title":"Error budget remaining (28d)","view":"singleValue","region":"${AWS::Region}","period":2419200,"setPeriodToTimeRange":true,"metrics":[["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false","Outcome","server_error",{"id":"errors","visible":false}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false",{"id":"total","visible":false}],[{"expression":"100 * (1 - (FILL(errors,0)/total) / 0.001)","label":"Budget %","id":"budget"}]]}},
+         {"type":"metric","properties":{"title":"Burn rate","view":"timeSeries","region":"${AWS::Region}","period":3600,"metrics":[["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false","Outcome","server_error",{"id":"errors","visible":false}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false",{"id":"total","visible":false}],[{"expression":"(FILL(errors,0)/total) / 0.001","label":"Burn rate 1h","id":"burn"}]]}},
+         {"type":"metric","properties":{"title":"Latency p95","view":"timeSeries","region":"${AWS::Region}","period":300,"stat":"p95","metrics":[["AWS/ApiGateway","Latency","ApiId","${HttpApi}"]],"annotations":{"horizontal":[{"label":"objective","value":300}]}}}
+        ]}

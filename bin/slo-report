@@ -1,0 +1,58 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# slo-report: reads the SLO figures of one stack from CloudWatch and writes
+# tmp/slo-report.json.
+#
+#   SLO_STACK_NAME=greeter-http-prod SLO_API_ID=<http api id> bundle exec bin/slo-report
+#
+# SLO_STACK_NAME  the stack whose requests are counted (the Stack dimension)
+# SLO_API_ID      the HTTP API id of that stack, for the API Gateway latency SLO
+#
+# Run by .github/workflows/slo-report.yml with a read-only role (GetMetricData).
+# The report file is written only on success. Errors go to stderr and never carry
+# an SDK class name or message.
+
+require 'fileutils'
+require 'json'
+require 'yaml'
+
+$LOAD_PATH.unshift(File.expand_path('../lib', __dir__)) unless $LOAD_PATH.include?(File.expand_path('../lib', __dir__))
+
+require 'aws-sdk-cloudwatch'
+require 'greeter_http/application/build_slo_report'
+require 'greeter_http/adapters/cloudwatch_metrics_reader'
+require 'greeter_http/adapters/system_clock'
+
+def fail_with(message)
+  warn "bin/slo-report: #{message}"
+  exit 1
+end
+
+root = File.expand_path('..', __dir__)
+stack = ENV.fetch('SLO_STACK_NAME', '').strip
+api_id = ENV.fetch('SLO_API_ID', '').strip
+fail_with('SLO_STACK_NAME is not set (the stack to report on)') if stack.empty?
+fail_with('SLO_API_ID is not set (the HTTP API id, for the latency SLO)') if api_id.empty?
+
+begin
+  slos = YAML.safe_load_file(File.join(root, 'docs', 'slos.yaml')).fetch('slos')
+  report = GreeterHttp::Application::BuildSloReport.new(
+    slos: slos, stack: stack, api_id: api_id,
+    metrics_reader: GreeterHttp::Adapters::CloudWatchMetricsReader.new(client: Aws::CloudWatch::Client.new),
+    clock: GreeterHttp::Adapters::SystemClock.new
+  ).call
+rescue GreeterHttp::Ports::MetricsReader::MetricsUnavailable => e
+  fail_with(e.message)
+rescue StandardError => e
+  fail_with("could not build the report (#{e.class.name.split('::').last})")
+end
+
+latency = report['slos'].find { |slo| slo['name'] == 'latency_p95' }
+if latency && latency['sli'].nil?
+  fail_with('the latency query returned no datapoints; check that SLO_API_ID is the API id of the stack')
+end
+
+FileUtils.mkdir_p(File.join(root, 'tmp'))
+File.write(File.join(root, 'tmp', 'slo-report.json'), "#{JSON.pretty_generate(report)}\n")
+puts 'bin/slo-report: wrote tmp/slo-report.json'

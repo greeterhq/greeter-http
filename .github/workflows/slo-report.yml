@@ -1,0 +1,63 @@
+# .github/workflows/slo-report.yml
+#
+# Weekly SLO report for prod: runs bin/slo-report with a read-only AWS role and
+# uploads tmp/slo-report.json as the artifact slo-report.
+#
+# Triggers: Mondays 06:23 UTC (an hour after the weekly CI run starts) and on
+# demand.
+#
+# AUTH: GitHub OIDC -> the role in vars.AWS_SLO_REPORT_ROLE_ARN
+# (greeter-http-slo-report, GetMetricData only; see infra/slo-report-role.md).
+# Its trust policy fixes the subject to this repository's main branch, so the job
+# uses NO GitHub environment (an environment changes the subject) and a run from
+# another branch is refused by AWS.
+#
+# Required repository variables: AWS_REGION, AWS_SLO_REPORT_ROLE_ARN,
+# PROD_STACK_NAME, PROD_API_ID (the prod HTTP API id; it keeps the role off
+# CloudFormation). The job uses no secret.
+#
+# Every action is pinned by commit SHA, resolved from the GitHub API for the
+# version in the comment next to it.
+name: SLO report
+"on":
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+# No permissions by default; the job declares what it needs.
+permissions: {}
+
+jobs:
+  report:
+    name: SLO report (prod)
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write          # OIDC -> AWS
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7    # v1.348.0
+        with:
+          bundler-cache: true
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a   # v4.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_SLO_REPORT_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 3600
+
+      - name: Build the SLO report
+        env:
+          SLO_STACK_NAME: ${{ vars.PROD_STACK_NAME }}
+          SLO_API_ID: ${{ vars.PROD_API_ID }}
+        run: bundle exec bin/slo-report
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f   # v6.0.0
+        with:
+          name: slo-report
+          path: tmp/slo-report.json
+          if-no-files-found: error

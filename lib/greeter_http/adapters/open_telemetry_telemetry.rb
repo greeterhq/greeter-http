@@ -24,7 +24,8 @@ module GreeterHttp
     class OpenTelemetryTelemetry < Ports::Telemetry
       SERVICE_NAME = 'greeter-http'
       NAMESPACE = 'greeterHQ/greeter-http'
-      DIMENSIONS = [%w[Service Synthetic], %w[Service Synthetic Outcome]].freeze
+      DIMENSIONS = [%w[Service Stack Synthetic], %w[Service Stack Synthetic Outcome]].freeze
+      UNKNOWN_STACK = 'unknown'
       UNITS = { 'Requests' => 'Count', 'Duration' => 'Milliseconds' }.freeze
       DEFAULT_ENDPOINT = 'http://localhost:4318'
       TRACER_NAME = 'greeter-http'
@@ -96,6 +97,7 @@ module GreeterHttp
         @clock = clock
         @logger = logger
         @env = env
+        @stack = stack_name(env)
         @failure_logged = false
         @propagator = OpenTelemetry::Propagator::XRay::TextMapPropagator.new
         silence_sdk
@@ -185,6 +187,13 @@ module GreeterHttp
         report(e)
       end
 
+      # The stack this function runs in (GREETER_STACK_NAME), so each stack's
+      # alarms read only its own series.
+      def stack_name(env)
+        name = env['GREETER_STACK_NAME'].to_s.strip
+        name.empty? ? UNKNOWN_STACK : name
+      end
+
       def metric_line(metric, value, attributes)
         {
           '_aws' => {
@@ -195,7 +204,8 @@ module GreeterHttp
               'Metrics' => [{ 'Name' => metric, 'Unit' => UNITS.fetch(metric, 'None') }]
             }]
           },
-          'Service' => SERVICE_NAME
+          'Service' => SERVICE_NAME,
+          'Stack' => @stack
         }.merge(attributes.transform_keys(&:to_s)).merge(metric => value)
       end
 

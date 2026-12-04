@@ -202,6 +202,7 @@ RSpec.describe 'GreeterHttp::Adapters::OpenTelemetryTelemetry' do
 
     it 'writes one JSON line per metric with the _aws.CloudWatchMetrics block',
        requirement: 'metrics-are-emitted-as-cloudwatch-emf-lines', scenario: 'emf-line-shape' do
+      env['GREETER_STACK_NAME'] = 'greeter-http-dev'
       telemetry.count('Requests', attributes: attributes)
       telemetry.record('Duration', value: 25.5, attributes: attributes)
 
@@ -210,8 +211,9 @@ RSpec.describe 'GreeterHttp::Adapters::OpenTelemetryTelemetry' do
       lines.each do |line|
         block = line.dig('_aws', 'CloudWatchMetrics', 0)
         expect(block).to include('Namespace' => 'greeterHQ/greeter-http',
-                                 'Dimensions' => [%w[Service Synthetic], %w[Service Synthetic Outcome]])
-        expect(line).to include('Service' => 'greeter-http', 'Synthetic' => 'false', 'Outcome' => 'created')
+                                 'Dimensions' => [%w[Service Stack Synthetic], %w[Service Stack Synthetic Outcome]])
+        expect(line).to include('Service' => 'greeter-http', 'Stack' => 'greeter-http-dev',
+                                'Synthetic' => 'false', 'Outcome' => 'created')
         expect(line['_aws']['Timestamp']).to eq((clock.now.to_f * 1000).round)
       end
       expect(lines[0]).to include('Requests' => 1)
@@ -220,6 +222,29 @@ RSpec.describe 'GreeterHttp::Adapters::OpenTelemetryTelemetry' do
       expect(lines[1]).to include('Duration' => 25.5)
       expect(lines[1].dig('_aws', 'CloudWatchMetrics', 0, 'Metrics'))
         .to eq([{ 'Name' => 'Duration', 'Unit' => 'Milliseconds' }])
+    end
+
+    it 'takes the Stack dimension from GREETER_STACK_NAME',
+       requirement: 'metrics-are-emitted-as-cloudwatch-emf-lines', scenario: 'stack-comes-from-the-environment' do
+      env['GREETER_STACK_NAME'] = 'greeter-http-dev'
+      telemetry.count('Requests', attributes: attributes)
+      line = emf_lines.first
+
+      expect(line['Stack']).to eq('greeter-http-dev')
+      expect(line.dig('_aws', 'CloudWatchMetrics', 0, 'Dimensions'))
+        .to eq([%w[Service Stack Synthetic], %w[Service Stack Synthetic Outcome]])
+    end
+
+    it 'reports Stack as unknown when GREETER_STACK_NAME is unset or empty',
+       requirement: 'metrics-are-emitted-as-cloudwatch-emf-lines',
+       scenario: 'a-missing-stack-name-is-reported-as-unknown' do
+      unset = adapter_class.new(span_exporter: exporter, io: io, clock: clock, logger: logger, env: {})
+      empty = adapter_class.new(span_exporter: exporter, io: io, clock: clock, logger: logger,
+                                env: { 'GREETER_STACK_NAME' => '' })
+      unset.count('Requests', attributes: attributes)
+      empty.count('Requests', attributes: attributes)
+
+      expect(emf_lines.map { |line| line['Stack'] }).to eq(%w[unknown unknown])
     end
 
     it 'writes only EMF JSON and nothing from the SDK while the collector is unreachable',

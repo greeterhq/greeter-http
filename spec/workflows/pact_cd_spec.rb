@@ -86,12 +86,21 @@ RSpec.describe 'CD pact broker jobs' do
        scenario: 'prod-can-i-deploy-says-no' do
       step = pact_step('can-i-deploy-prod', 'can-i-deploy')
 
-      expect(needs('can-i-deploy-prod')).to include('resolve', 'gate')
+      expect(needs('can-i-deploy-prod')).to include('resolve', 'gate', 'k6')
       expect(step['run']).to include('--pacticipant greeter-http', '--version', '--to-environment prod')
       expect(env_values(step)).to include(resolve_sha)
       expect(needs('deploy-prod')).to include('can-i-deploy-prod')
       expect(overrides_failed_needs?('deploy-prod')).to be(false)
       expect(jobs.select { |_, j| j['environment'] == 'prod' }.keys).to eq(['deploy-prod'])
+    end
+
+    it 'does not check prod, ask for approval or deploy when the k6 job failed',
+       requirement: 'broker-gates-deployment',
+       scenario: 'prod-can-i-deploy-waits-for-the-slo-load-test' do
+      expect(needs('can-i-deploy-prod')).to include('k6')
+      expect(overrides_failed_needs?('can-i-deploy-prod')).to be(false)
+      expect(needs_closure('deploy-prod')).to include('k6', 'can-i-deploy-prod')
+      expect(overrides_failed_needs?('deploy-prod')).to be(false)
     end
   end
 
@@ -101,10 +110,18 @@ RSpec.describe 'CD pact broker jobs' do
        scenario: 'gate-passes' do
       step = pact_step('record-stage', 'record-deployment')
 
-      expect(needs('record-stage')).to include('resolve', 'gate')
+      expect(needs('record-stage')).to include('resolve', 'gate', 'k6')
       expect(overrides_failed_needs?('record-stage')).to be(false)
       expect(step['run']).to include('--pacticipant greeter-http', '--version', '--environment stage')
       expect(env_values(step)).to include(resolve_sha)
+    end
+
+    it 'records nothing in stage when the gate passed and the k6 job failed',
+       requirement: 'broker-records-stage-and-prod-deployments',
+       scenario: 'slo-load-test-fails' do
+      expect(needs('record-stage')).to include('gate', 'k6')
+      expect(overrides_failed_needs?('record-stage')).to be(false)
+      expect(job('record-stage')).not_to have_key('continue-on-error')
     end
 
     it 'records the release in prod after the prod deployment and smoke',
@@ -148,6 +165,18 @@ RSpec.describe 'CD pact broker jobs' do
       expect(needs('record-restore')).to include('restore-dev')
       expect(condition(job('record-restore')['if'])).to eq(record_restore_if)
       expect(step['run']).to include('--pacticipant greeter-http', '--version', '--environment stage')
+      expect(env_values(step)).to include(restored_sha)
+    end
+
+    it 'records the restored sha in stage when restore-dev ran because the k6 job failed',
+       requirement: 'broker-records-the-restored-dev-version',
+       scenario: 'dev-restored-after-a-failed-slo-load-test' do
+      step = pact_step('record-restore', 'record-deployment')
+
+      expect(needs('restore-dev')).to include('k6')
+      expect(condition(job('restore-dev')['if'])).to include("needs.k6.result == 'failure'")
+      expect(needs('record-restore')).to include('restore-dev')
+      expect(condition(job('record-restore')['if'])).to eq(record_restore_if)
       expect(env_values(step)).to include(restored_sha)
     end
 

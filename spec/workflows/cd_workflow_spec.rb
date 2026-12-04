@@ -21,7 +21,8 @@ RSpec.describe 'CD workflow structure' do
   let(:jobs) { cd.fetch('jobs') }
 
   GATE_USES = 'greeterhq/greeter-acceptance/.github/workflows/gate.yml@v0.2.2'
-  RESTORE_IF = "always() && needs.deploy-dev.result == 'success' && needs.gate.result == 'failure'"
+  RESTORE_IF = "always() && needs.deploy-dev.result == 'success' && " \
+               "(needs.gate.result == 'failure' || needs.k6.result == 'failure')"
   NEW_JOBS = %w[resolve gate restore-dev announce-stage announce-prod].freeze
 
   def job(name)
@@ -165,10 +166,20 @@ RSpec.describe 'CD workflow structure' do
        scenario: 'gate-failure-blocks-prod' do
       prod = job('deploy-prod')
 
-      expect(needs('deploy-prod')).to include('resolve', 'gate')
+      expect(needs('deploy-prod')).to include('resolve', 'gate', 'k6')
       expect(prod['if'].to_s).not_to match(/always\(\)|failure\(\)|cancelled\(\)/)
       %w[announce-stage announce-prod].each do |name|
         expect(needs_closure(name)).to include('gate'), "#{name} can run without the gate passing"
+      end
+      expect(needs_closure('deploy-prod')).not_to include('restore-dev')
+    end
+
+    it 'cannot start, ask for approval or announce when the k6 job failed',
+       requirement: 'a-failed-gate-stops-promotion-to-prod',
+       scenario: 'slo-load-test-failure-blocks-prod' do
+      %w[can-i-deploy-prod deploy-prod announce-stage record-stage].each do |name|
+        expect(needs_closure(name)).to include('k6'), "#{name} can run without the k6 job passing"
+        expect(job(name)['if'].to_s).not_to match(/always\(\)|failure\(\)|cancelled\(\)/)
       end
       expect(needs_closure('deploy-prod')).not_to include('restore-dev')
     end
@@ -180,7 +191,7 @@ RSpec.describe 'CD workflow structure' do
 
       expect(prod['environment']).to eq('prod')
       expect(prod).not_to have_key('if')
-      expect(needs('deploy-prod')).to include('gate')
+      expect(needs('deploy-prod')).to include('gate', 'k6')
       expect(YAML.dump(prod)).to include('needs.resolve.outputs.tag')
       expect(YAML.dump(prod)).not_to include('client_payload')
     end
@@ -198,13 +209,26 @@ RSpec.describe 'CD workflow structure' do
       deploy = index_of_step('restore-dev') { |s| s['run'].to_s.include?('sam deploy') }
       smoke = index_of_step('restore-dev') { |s| s['run'].to_s.include?('bin/smoke') }
 
-      expect(needs('restore-dev')).to contain_exactly('resolve', 'deploy-dev', 'gate')
+      expect(needs('restore-dev')).to contain_exactly('resolve', 'deploy-dev', 'gate', 'k6')
       expect(restore['environment']).to eq('dev')
       expect(restore['permissions']).to eq({ 'id-token' => 'write', 'contents' => 'read' })
       expect(runs('restore-dev').join("\n")).to include('gh release download')
       expect(runs('restore-dev').join("\n")).to include('vars.DEV_STACK_NAME')
       expect(ledger).to be < credentials # every refusal happens before AWS can be touched
       expect(credentials).to be < deploy
+      expect(deploy).to be < smoke
+    end
+
+    it 'restores the ledger version when the gate passed and the k6 job failed',
+       requirement: 'a-failed-gate-restores-dev-to-the-last-recorded-release',
+       scenario: 'dev-is-restored-after-an-slo-load-test-failure' do
+      deploy = index_of_step('restore-dev') { |s| s['run'].to_s.include?('sam deploy') }
+      smoke = index_of_step('restore-dev') { |s| s['run'].to_s.include?('bin/smoke') }
+
+      expect(needs('restore-dev')).to include('k6')
+      expect(condition(job('restore-dev')['if'])).to include("needs.k6.result == 'failure'")
+      expect(condition(job('restore-dev')['if'])).to include("needs.deploy-dev.result == 'success'")
+      expect(runs('restore-dev').join("\n")).to include('bin/last-good-release').and include('gh release download')
       expect(deploy).to be < smoke
     end
 
@@ -237,6 +261,16 @@ RSpec.describe 'CD workflow structure' do
     end
   end
 
+  describe 'the k6 job credentials' do
+    it 'has no AWS credentials step and no id-token permission',
+       requirement: 'a-k6-job-gates-promotion-to-prod',
+       scenario: 'the-k6-job-has-no-aws-credentials' do
+      expect(steps('k6').none? { |s| s['uses'].to_s.start_with?('aws-actions/configure-aws-credentials') }).to be(true)
+      expect(job('k6').fetch('permissions', {})).not_to have_key('id-token')
+      expect(job('k6')).not_to have_key('environment')
+    end
+  end
+
   describe 'announcements' do
     def dispatch_step(name)
       steps(name).find { |s| s['run'].to_s.include?('repos/greeterhq/greeter-acceptance/dispatches') } ||
@@ -252,7 +286,7 @@ RSpec.describe 'CD workflow structure' do
        scenario: 'stage-is-announced-after-the-gate-passes' do
       step = dispatch_step('announce-stage')
 
-      expect(needs('announce-stage')).to include('resolve', 'gate')
+      expect(needs('announce-stage')).to include('resolve', 'gate', 'k6')
       expect(job('announce-stage')).not_to have_key('if')
       expect(step['run']).to include('event_type=channel-released')
       expect(step['run']).to include('client_payload[channel]=http')
@@ -280,7 +314,7 @@ RSpec.describe 'CD workflow structure' do
         expect(job(name)['if'].to_s).not_to match(/always\(\)|failure\(\)|cancelled\(\)/)
         expect(job(name)).not_to have_key('continue-on-error')
       end
-      expect(needs('announce-stage')).to include('gate')
+      expect(needs('announce-stage')).to include('gate', 'k6')
       expect(needs('announce-prod')).to include('deploy-prod')
       expect(job('gate')).not_to have_key('continue-on-error')
       expect(job('deploy-prod')).not_to have_key('continue-on-error')

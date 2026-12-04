@@ -86,6 +86,27 @@ execution role decrypt them on cold start without editing the key policy.
 Without these the key is created but the function create fails with a KMS
 `AccessDenied` (first on `Encrypt`, then on `CreateGrant`).
 
+## SLO alarms and dashboards (add-slos)
+
+Three changes, pinned by `spec/infra/slo_iam_spec.rb`:
+
+- **`CloudWatchAlarms` gains `cloudwatch:PutCompositeAlarm`.** The burn-rate
+  pages come from composite alarms. AWS documents that the action takes `*`
+  as its resource, as the other alarm actions here do.
+- **`CloudWatchSloDashboard`** (`PutDashboard`, `GetDashboard`,
+  `DeleteDashboards`) on the two dashboard ARNs `greeter-http-dev-slo` and
+  `greeter-http-prod-slo`. Dashboard ARNs carry no region. The names come from
+  `DashboardName: !Sub ${AWS::StackName}-slo`, so they hold only while the stacks
+  are named `greeter-http-dev` and `greeter-http-prod`.
+- **`CloudWatchListDashboards`** (`ListDashboards`) on `*`: the action has no
+  resource type, so `*` is the narrowest scope.
+
+Re-attach the policy (command above) **before the first deploy of this
+change**: without it the deploy fails with `AccessDenied` on
+`cloudwatch:PutCompositeAlarm` or `cloudwatch:PutDashboard`. The `k6` job holds
+no AWS credentials, so it needs nothing here. The read-only report role has its
+own files, described in `infra/slo-report-role.md`.
+
 ## Caveats
 
 - **Not yet proven by a real deploy.** This policy was derived from the resource
