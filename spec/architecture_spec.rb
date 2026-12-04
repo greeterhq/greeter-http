@@ -30,6 +30,7 @@ RSpec.describe 'architecture boundaries' do
     LambdaHandler
     InMemoryTelemetry
     OpenTelemetryTelemetry
+    CloudWatchMetricsReader
   ].freeze
 
   describe 'only app.rb references concrete adapters' do

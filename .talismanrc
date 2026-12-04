@@ -113,7 +113,6 @@ fileignoreconfig:
   checksum: b6cab31a5f53dcb0b04a36526d7bdcf8ac769ae4b0359f6d1ce5749ef5d83ea2
 - filename: lib/greeter_http/ports/telemetry.rb
   checksum: 4068c85cd54baa1ef2cba4af6f35567443b718db1f91bb0367db79216546cc94
-
 - filename: openapi.yaml
   checksum: e50267284e5741739dd306610ef1202a667eb284c8bd92b2384c5e30f279e71a
 - filename: spec/adapters/version_headers_spec.rb
@@ -143,7 +142,7 @@ fileignoreconfig:
 - filename: openspec/changes/add-slos/specs/pact-provider-verification/spec.md
   checksum: 97ccf6febda20ba087a2ac7afba2f8822b463f7a21a061f5589529924d0fff43
 - filename: openspec/changes/add-slos/tasks.md
-  checksum: 984842a35880bdbf291ecc11096d190def50a3115f2409b3ff43d80763110ebf
+  checksum: 81b6a1c45c85504ee9dac6695f7a1975075287d37c5af06e5b986b8c786c9e4d
 - filename: openspec/changes/trace-pact-examples/proposal.md
   checksum: 4dda705a74bda9bcd624a6ebc78ad1a1f270b1de2f532ca9b9577f59e870ca12
 - filename: openspec/changes/trace-pact-examples/tasks.md
@@ -238,6 +237,19 @@ fileignoreconfig:
   checksum: fcd6025463343f4c3cb5530d5d2bcf5bbcdda52ea3bea38e14a4e34a553f1feb
 - filename: spec/integration/dynamo_greeting_counter_spec.rb
   checksum: c0f254d295ad8200a06afd6b1502c210fb4e3270e8a06ae7f22c30b5f98fe943
+- filename: spec/slo/k6_script_spec.rb
+  checksum: 0744f18de3628b97b25d095540e7d2944b07390602c653e5fb127bae49b7cacb
+- filename: spec/infra/slo_iam_spec.rb
+  checksum: 94523fb7631dfb2839b56236ca456d9d7c6bfab751aadabfe275b009b8edd122
+- filename: spec/application/build_slo_report_spec.rb
+  checksum: db71402b62109fb332128b709e194bc21985ce34244907c534d8a965f2e9c4fc
+- filename: spec/slo/slos_yaml_spec.rb
+  checksum: d0fb784ba07a1b6183e68af2f9eb51b3c345108a028e064bd3301369aba19f18
+- filename: spec/support/slo_iam_check.rb
+  checksum: a2c6cba0a6e75117ea6fe9b929fa48bbc1065d439b827e8cbf56cb77d8294030
+- filename: spec/workflows/slo_report_workflow_spec.rb
+  checksum: 297c02e7e1c3d99b75c8d2b26224d07f6a173bd7d11dcb0ea3cf5388ef30e96f
+
 - filename: spec/support/greeter_pact.rb
   checksum: 0fd9ad1df17775bb6e412ad2e5833b31b9e02642fbdfb0f2abad269b01e1765b
 - filename: spec/tooling/cucumber_repo_trace_spec.rb
@@ -262,6 +274,8 @@ fileignoreconfig:
   checksum: c30640b1f67cb8d24b0f56b2471c70c2a961f63b6675113b3896c720c7e1dbd2
 - filename: spec/tooling/openapi_contract_spec.rb
   checksum: 527675d61547ae7c659d1ca0bcc50e4b361f92316d58fc3ef307ecc1445a7a4c
+- filename: spec/workflows/cd_k6_spec.rb
+  checksum: 705bfcb9fbb2c7ee0a7eba9bc5795245bbf9f954a0f53cd5d31ebe4c69d45f45
 - filename: spec/workflows/ci_workflow_spec.rb
   checksum: 2578fb1c2960483759351a72c7a621e27fa1a441dee76062d27d9b061ddf1252
 - filename: spec/workflows/pact_cd_spec.rb
