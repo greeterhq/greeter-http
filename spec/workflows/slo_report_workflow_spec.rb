@@ -73,4 +73,24 @@ RSpec.describe 'slo-report workflow' do
     expect(credentials.dig('with', 'role-to-assume')).to eq('${{ vars.AWS_SLO_REPORT_ROLE_ARN }}')
     expect(env).to include('SLO_STACK_NAME' => '${{ vars.PROD_STACK_NAME }}', 'SLO_API_ID' => '${{ vars.PROD_API_ID }}')
   end
+
+  it "keeps no credentials in the report job's checkout",
+     requirement: 'a-weekly-workflow-runs-the-report-with-read-only-oidc',
+     scenario: 'the-report-job-s-checkout-keeps-no-credentials' do
+    checkouts = job.fetch('steps').select { |s| s['uses'].to_s.start_with?('actions/checkout@') }
+
+    expect(checkouts).not_to be_empty, 'the job has no actions/checkout step'
+    checkouts.each do |checkout|
+      expect(checkout.dig('with', 'persist-credentials')).to be(false)
+    end
+  end
+
+  it 'takes the Ruby version from .ruby-version',
+     requirement: 'a-weekly-workflow-runs-the-report-with-read-only-oidc',
+     scenario: 'ruby-comes-from-ruby-version' do
+    setup = step_using('ruby/setup-ruby')
+
+    expect(setup.fetch('with', {})).not_to have_key('ruby-version')
+    expect(File).to exist(File.expand_path('../../.ruby-version', __dir__))
+  end
 end

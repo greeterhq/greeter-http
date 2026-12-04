@@ -114,4 +114,15 @@ RSpec.describe 'CD k6 job' do
     expect(step_using('k6', 'grafana/setup-k6-action').dig('with', 'k6-version')).to eq('2.4.0')
     expect(job('k6').fetch('env', {})['K6_NO_USAGE_REPORT']).to eq('true')
   end
+
+  it "keeps no credentials in the k6 job's checkout",
+     requirement: 'a-k6-job-gates-promotion-to-prod',
+     scenario: 'the-k6-job-s-checkout-keeps-no-credentials' do
+    checkouts = steps('k6').select { |s| s['uses'].to_s.start_with?('actions/checkout@') }
+
+    expect(checkouts).not_to be_empty, 'the k6 job has no actions/checkout step'
+    checkouts.each do |checkout|
+      expect(checkout.dig('with', 'persist-credentials')).to be(false)
+    end
+  end
 end
