@@ -122,9 +122,9 @@ fileignoreconfig:
 - filename: openspec/changes/add-opentelemetry/specs/request-telemetry/spec.md
   checksum: c544c99f7ba92d746aeb1b0c97194f03c6ff47a196aa3e29194a1591ccd5b871
 - filename: openspec/changes/add-opentelemetry/tasks.md
-  checksum: e061577d4b67c722f9241d05c01c94950f96325c02028a47e93594448cf66794
+  checksum: f2f45d4dd048d82880ca589a4178758368c1b7d52e4a1407b341ff123815c7b0
 - filename: openspec/changes/add-opentelemetry/design.md
-  checksum: 72ae1ec0a57c21d2fd5a547ab6845fcdf584827672f7943532f7155813720960
+  checksum: 7499aa1b4576d4eab9ac93c7125819a6d08b920557e88c982c8d8d7577005371
 - filename: openspec/changes/trace-pact-examples/proposal.md
   checksum: 4dda705a74bda9bcd624a6ebc78ad1a1f270b1de2f532ca9b9577f59e870ca12
 - filename: openspec/changes/trace-pact-examples/tasks.md
@@ -162,11 +162,21 @@ fileignoreconfig:
 - filename: perf/profile_paths.rb
   checksum: 9893c741495f264f9121e5995b88b7a02791861f8d01513ae847e28c6adc9cf4 
 - filename: spec/adapters/disabled_greeting_counter_spec.rb
-  checksum: 30cb0b537200b54f688b2f8de17fa4804d31537804428ef629667e8c93654226 
+  checksum: 30cb0b537200b54f688b2f8de17fa4804d31537804428ef629667e8c93654226
+- filename: spec/adapters/in_memory_telemetry_spec.rb
+  checksum: 61a794e76907f90ab40ed40ac0e3b1f35bc1c0ea2a99769aad79392f522e4809
+- filename: spec/adapters/open_telemetry_telemetry_spec.rb
+  checksum: 87e67e1a20679bb06464237aa1bd5012a3d295a4326a9932229a60ad55d3baf9
+- filename: spec/composition/telemetry_composition_spec.rb
+  checksum: b9651e44d1e1573d879b953d8c56d88e6f56c5d9b066cf83db049a6b912dec3b
+- filename: spec/contracts/telemetry_contract.rb
+  checksum: 14d7111ea4714da93c46fc2183917804119c456caaff069d3353d487bab665d1      
 - filename: spec/adapters/in_memory_greeting_counter_spec.rb
   checksum: 94a5dbccc4b4ddf52571b9fcdb5e91a6c566d0f389c44db22ebb1d28b1f56b7a
 - filename: spec/adapters/rack_app_logging_spec.rb
   checksum: bf522eed124c876bc134b9d1e3e61bb4e28beda5d6a78fa81ddc436db41911f4
+- filename: spec/adapters/rack_app_telemetry_spec.rb
+  checksum: 1596c34304593ddf65b9d51b49f4856f63f3959e9c7a6775cb15b22695193ca4
 - filename: spec/app_spec.rb
   checksum: c4dd0264812c3f0004715d0442f1623bce5053c617c5e731b1ba2eadbed6bd9a  
 - filename: spec/application/greet_and_count_spec.rb

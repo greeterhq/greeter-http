@@ -281,23 +281,25 @@ authentication.
 
 ### Requirement: Cold start is gated on the mean Init Duration
 
-The release SHALL be gated on the mean Lambda Init Duration of `greeter-http-dev`
-over 7 days (`WINDOW_MINUTES=10080`, at least 50 cold starts before and after).
-The baseline mean is 670.1 ms, so the after-mean SHALL be at most 720.1 ms.
-Above that, the release SHALL stop for the owner's decision and SHALL NOT pass
-or fail silently.
+The script `bin/cold-start-gate BEFORE AFTER` SHALL compare the mean Init Duration
+in two `perf/cloudwatch_init_duration.rb` reports of `greeter-http-dev` (7 days,
+`WINDOW_MINUTES=10080`). It reads the `cold starts` and `init mean` lines of each
+report. The release SHALL NOT go beyond dev unless the script exits 0, and an
+above-gate result SHALL stop for the owner's decision, either to accept the
+regression (recorded in `docs/adr/0003-telemetry-port-and-backends.md`) or to
+change the design.
 
-#### Scenario: After-mean within the gate
+#### Scenario: After-mean within 50 ms of the baseline
 
-- **WHEN** the after measurement has at least 50 cold starts and a mean of 720.1 ms or less
-- **THEN** the figures are recorded in `design.md` and the release proceeds
+- **WHEN** `bin/cold-start-gate` runs on a before report (91 cold starts, mean 670.1 ms) and an after report (60 cold starts, mean 720.1 ms)
+- **THEN** it prints `PASS` and exits 0
 
-#### Scenario: After-mean above the gate
+#### Scenario: After-mean more than 50 ms above the baseline
 
-- **WHEN** the after measurement has a mean above 720.1 ms
-- **THEN** the release stops and waits for the owner to either accept the regression, with the reason recorded in `docs/adr/0003-telemetry-port-and-backends.md`, or change the design
+- **WHEN** `bin/cold-start-gate` runs on a before report (mean 670.1 ms) and an after report (60 cold starts, mean 720.2 ms)
+- **THEN** it prints `STOP` with both means (670.1 and 720.2) and exits 1
 
-#### Scenario: Too few cold starts to decide
+#### Scenario: Fewer than 50 cold starts in either report
 
-- **WHEN** the after measurement has fewer than 50 cold starts
-- **THEN** the measurement is not used and is repeated after more cold starts have occurred
+- **WHEN** `bin/cold-start-gate` runs on a before report and an after report with 49 cold starts (mean 650.0 ms)
+- **THEN** it prints `INSUFFICIENT` and exits 2, whatever the means are

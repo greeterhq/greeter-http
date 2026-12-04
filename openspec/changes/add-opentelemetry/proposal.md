@@ -29,8 +29,8 @@ leaking guest names and without changing the HTTP contract.
   these actions support no resource types. `bin/iam-check` gets one exact exception.
 - Add ADR `docs/adr/0003-telemetry-port-and-backends.md`.
 - Gate the release on the mean Init Duration of `greeter-http-dev` over 7 days
-  (baseline 670.1 ms, gate 720.1 ms, at least 50 cold starts). Above the gate the
-  release stops for the owner's decision. Baseline and after figures live in `design.md`.
+  (baseline 670.1 ms, gate 720.1 ms, at least 50 cold starts) with a new script,
+  `bin/cold-start-gate`. Above the gate the release stops for the owner's decision. Baseline and after figures live in `design.md`.
 - No **BREAKING** changes. Status codes, headers and bodies are unchanged.
 
 ## Capabilities

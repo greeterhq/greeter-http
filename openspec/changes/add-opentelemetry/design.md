@@ -234,10 +234,21 @@ Baseline, measured 2026-12-03 with the script:
 | greeter-http-dev | 24 h | 15 | not given | 658.4 | not given | Too few samples, kept for the record |
 | greeter-http-prod | 24 h | 22 | not given | 749.8 | not given | Too few samples, kept for the record |
 
-Gate: after-mean on `greeter-http-dev` over 7 days (`WINDOW_MINUTES=10080`) with
-at least 50 cold starts must be at most **720.1 ms** (670.1 + 50). If it is
-higher, the release stops for the owner's decision. Either accept it and record
-why in `docs/adr/0003-telemetry-port-and-backends.md`, or change the design.
+Gate: `bin/cold-start-gate BEFORE AFTER` (new, standard-library Ruby) reads the
+`cold starts` and `init mean` lines of two reports of `greeter-http-dev` over 7
+days (`WINDOW_MINUTES=10080`). The baseline report is
+`tmp/cold-start-before-dev.txt` (a copy is the fixture
+`spec/fixtures/cold_start/before-dev.txt`). Exit codes:
+
+| Exit | Output | When |
+|---|---|---|
+| 0 | `PASS` | after-mean <= before-mean + 50 ms (at 0.1 ms precision: with this baseline, 720.1 passes and 720.2 stops) |
+| 1 | `STOP` with both means | after-mean is more than 50 ms above before-mean |
+| 2 | `INSUFFICIENT` | either report has fewer than 50 cold starts |
+
+On `STOP` the release does not go beyond dev until the owner decides: accept it
+and record why in `docs/adr/0003-telemetry-port-and-backends.md`, or change the
+design. The script is a manual post-release step, not part of CD.
 
 The ADOT collector runs as a Lambda extension, so its start-up counts toward
 Init Duration. That is the main expected cost, together with requiring the OTel gems.
@@ -245,19 +256,19 @@ Init Duration. That is the main expected cost, together with requiring the OTel 
 After measurement: at least 4 days after the release reaches dev, run
 
 ```
-STACK=greeter-http-dev WINDOW_MINUTES=10080 bundle exec ruby perf/cloudwatch_init_duration.rb
+STACK=greeter-http-dev WINDOW_MINUTES=10080 bundle exec ruby perf/cloudwatch_init_duration.rb > tmp/cold-start-after-dev.txt
+bin/cold-start-gate tmp/cold-start-before-dev.txt tmp/cold-start-after-dev.txt
 ```
 
-and fill in:
+and record the result here and in ADR 0003:
 
-| Measurement | Cold starts | Mean (ms) | p95 (ms) | Date | Gate (<= 720.1) |
+| Measurement | Cold starts | Mean (ms) | p95 (ms) | Date | Gate result |
 |---|---|---|---|---|---|
-| After | TBD | TBD | TBD | TBD | TBD |
+| After | TBD | TBD | TBD | TBD | TBD (PASS, STOP or INSUFFICIENT) |
 
-Holding the release means not promoting to prod. The gate is a manual decision,
-and no CD workflow change is part of this change (assumption).
-If the mean is above the gate, or fewer than 50 cold starts exist, nothing
-passes automatically.
+Holding the release means not promoting to prod. No CD workflow change is part
+of this change (assumption). Nothing passes automatically: a `STOP` or
+`INSUFFICIENT` result waits for the owner.
 
 Fallback designs if over the gate: build the tracer provider lazily on the
 first `in_span`, require the OTel gems lazily, or trim collector config.
