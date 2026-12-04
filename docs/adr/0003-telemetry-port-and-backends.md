@@ -74,6 +74,10 @@ more than 50 ms above the baseline (670.1 ms, so at most 720.1 ms), `STOP` with
 both means when it is higher, and `INSUFFICIENT` when either report has fewer
 than 50 cold starts. On `STOP` the release waits for the owner, who either
 accepts the regression, recording the reason in this ADR, or changes the design.
+The After measurement counts only cold starts after the deploy: `WINDOW_MINUTES`
+is the number of minutes since Deploy dev finished (2026-12-04T12:30:56Z), and
+the script is run no earlier than 2026-12-08T12:31Z. If `bin/cold-start-gate`
+exits 2, it is run again a day later. Status: pending, earliest 2026-12-08T12:31Z.
 The measured result is recorded in the After row of the change's `design.md`.
 
 ## Consequences

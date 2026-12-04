@@ -76,7 +76,7 @@ fileignoreconfig:
 - filename: bin/smoke
   checksum: 276fcff752b4c39b7365f8e360f03fd76f239f830745c40e96fe0dabe9aaa327
 - filename: docs/adr/0003-telemetry-port-and-backends.md
-  checksum: 75d5783da6cb16f25d20faab8eeda6cb8d2bfe942384d8eebbc10cbbb8691b7d
+  checksum: 91c4161dd69640dd288cf8af6eafc2d7997a12f9e50aa60736bc16aadafaa713
 - filename: docs/observability.md
   checksum: 7565e46da649dd12581daf951ad625147e71c035a436189ebd0388a123fb54cb  
 - filename: features/step_definitions/smoke_steps.rb
@@ -160,6 +160,8 @@ fileignoreconfig:
   checksum: 6f96e629eca6fc135e9dd6ba0f1bf247ca52b07dee832acb1ec17a36bffcd4b9
 - filename: openspec/specs/pact-provider-verification/spec.md
   checksum: 4ecac394abdd217e35683c8e026b8995498a337d12ba9526062eea3778b1b1c3
+- filename: openspec/specs/request-telemetry/spec.md
+  checksum: 48d1b39dd7567e094032bfe17cf8b3268135affaf2bd2ddb49b7c556cfc7619b
 - filename: openspec/specs/version-headers/spec.md
   checksum: 89741717be026b623707137c25f68faf92a264e7cf73ff1ed981563e9f02a10c
 - filename: spec/workflows/smoke_prod_workflow_spec.rb

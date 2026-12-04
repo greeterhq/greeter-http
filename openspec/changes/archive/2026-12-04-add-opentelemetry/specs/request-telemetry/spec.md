@@ -1,3 +1,11 @@
+## Purpose
+
+Defines the telemetry greeter-http emits for each request: the greeting.create
+span and the Requests and Duration metrics, how they reach X-Ray and
+CloudWatch, and the guarantees around them: no raw guest name or idempotency
+key in any signal, no request failed by telemetry, and a gate on cold-start
+cost.
+
 ## ADDED Requirements
 
 ### Requirement: Telemetry is an outbound port with interchangeable adapters
