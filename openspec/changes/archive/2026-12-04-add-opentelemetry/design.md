@@ -235,8 +235,9 @@ Baseline, measured 2026-12-03 with the script:
 | greeter-http-prod | 24 h | 22 | not given | 749.8 | not given | Too few samples, kept for the record |
 
 Gate: `bin/cold-start-gate BEFORE AFTER` (new, standard-library Ruby) reads the
-`cold starts` and `init mean` lines of two reports of `greeter-http-dev` over 7
-days (`WINDOW_MINUTES=10080`). The baseline report is
+`cold starts` and `init mean` lines of two reports of `greeter-http-dev`. The
+baseline covers 7 days (`WINDOW_MINUTES=10080`); the after report covers only
+the time since the deploy (see "After measurement"). The baseline report is
 `tmp/cold-start-before-dev.txt` (a copy is the fixture
 `spec/fixtures/cold_start/before-dev.txt`). Exit codes:
 
@@ -245,6 +246,7 @@ days (`WINDOW_MINUTES=10080`). The baseline report is
 | 0 | `PASS` | after-mean <= before-mean + 50 ms (at 0.1 ms precision: with this baseline, 720.1 passes and 720.2 stops) |
 | 1 | `STOP` with both means | after-mean is more than 50 ms above before-mean |
 | 2 | `INSUFFICIENT` | either report has fewer than 50 cold starts |
+| 3 | `ERROR` (stderr) | wrong number of arguments, a report that cannot be read, or a report with no `cold starts` or `init mean` line |
 
 On `STOP` the release does not go beyond dev until the owner decides: accept it
 and record why in `docs/adr/0003-telemetry-port-and-backends.md`, or change the
@@ -253,10 +255,13 @@ design. The script is a manual post-release step, not part of CD.
 The ADOT collector runs as a Lambda extension, so its start-up counts toward
 Init Duration. That is the main expected cost, together with requiring the OTel gems.
 
-After measurement: at least 4 days after the release reaches dev, run
+After measurement: only cold starts after the deploy count. `WINDOW_MINUTES` is
+the number of minutes since Deploy dev finished (2026-12-04T12:30:56Z). Run no
+earlier than 2026-12-08T12:31Z. If `bin/cold-start-gate` exits 2, run it again a
+day later.
 
 ```
-STACK=greeter-http-dev WINDOW_MINUTES=10080 bundle exec ruby perf/cloudwatch_init_duration.rb > tmp/cold-start-after-dev.txt
+STACK=greeter-http-dev WINDOW_MINUTES=<minutes since 2026-12-04T12:30:56Z> bundle exec ruby perf/cloudwatch_init_duration.rb > tmp/cold-start-after-dev.txt
 bin/cold-start-gate tmp/cold-start-before-dev.txt tmp/cold-start-after-dev.txt
 ```
 
@@ -264,7 +269,7 @@ and record the result here and in ADR 0003:
 
 | Measurement | Cold starts | Mean (ms) | p95 (ms) | Date | Gate result |
 |---|---|---|---|---|---|
-| After | TBD | TBD | TBD | TBD | TBD (PASS, STOP or INSUFFICIENT) |
+| After | pending | pending | pending | pending: earliest 2026-12-08T12:31Z | pending (PASS, STOP or INSUFFICIENT) |
 
 Holding the release means not promoting to prod. No CD workflow change is part
 of this change (assumption). Nothing passes automatically: a `STOP` or
@@ -345,3 +350,13 @@ Out of scope for this change, listed so they are not lost:
 - `name_hash` is an unsalted SHA-256 of a low-entropy value, so common names can be guessed from it.
 - The existing log field `error` writes `err.message` of unexpected errors, which could carry data from a storage error.
 - The existing `correlation_id` log field writes the raw `X-Amzn-Trace-Id` value, unbounded in length.
+
+## Release evidence
+
+- Released as v0.5.24 at commit df0d285, CD run 47334609723.
+- Deploy dev finished 2026-12-04T12:30:56Z. Deploy prod finished 2026-12-04T12:39:01Z. Prod was approved by adambonsu.
+- The log group `aws/spans` holds `greeting.create` spans with `outcome` and `greeter_core_version` 0.1.3.
+- A Logs Insights search in `aws/spans` for the test name "otel check" found 0 hits.
+- In both functions the collector loads `/var/task/collector.yaml` and listens on 127.0.0.1:4318, with no export errors.
+- X-Ray trace summaries were empty. Transaction Search indexes only a sample of spans by default, so empty summaries do not show that spans are missing.
+- The cold-start After measurement is pending (earliest 2026-12-08T12:31Z); see Decision 8.
