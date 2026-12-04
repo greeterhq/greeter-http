@@ -28,6 +28,8 @@ RSpec.describe 'architecture boundaries' do
     JsonPresenter
     RackApp
     LambdaHandler
+    InMemoryTelemetry
+    OpenTelemetryTelemetry
   ].freeze
 
   describe 'only app.rb references concrete adapters' do

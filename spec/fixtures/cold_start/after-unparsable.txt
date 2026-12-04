@@ -1,0 +1,7 @@
+================================================================
+CloudWatch Init Duration (cold starts) — greeter-http-dev-GreeterFunction-1InZLkwnskyH
+window: last 10080 min   region: eu-west-2   profile: adambonsu
+================================================================
+  no cold starts recorded in the window (function stayed warm, or no
+  invocations). Trigger a cold start by deploying or waiting for the
+  execution environment to recycle, then re-run.

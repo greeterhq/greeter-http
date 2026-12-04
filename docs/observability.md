@@ -97,6 +97,39 @@ fields @timestamp, outcome, status, duration_ms, greeter_core_version
 | sort @timestamp asc
 ```
 
+## Traces and metrics (OpenTelemetry and EMF)
+
+Design and reasons: `docs/adr/0003-telemetry-port-and-backends.md`.
+
+**Spans.** Each `POST /greetings` request has a span named `greeting.create`,
+a child of the Lambda X-Ray trace (the parent comes from `_X_AMZN_TRACE_ID`, else
+the `X-Amzn-Trace-Id` header). Spans go to X-Ray through the ADOT collector layer.
+
+| Span attribute | Meaning |
+| --- | --- |
+| `outcome` | Same values as the log field `outcome`. |
+| `greeter_core_version` | The composed `Greeter::Core::VERSION`. |
+| `name_hash` | `sha256:<hex>` of the guest name, never the name. |
+| `synthetic` | `true` for monitoring traffic. |
+| `error.type` | Set with status ERROR on `unavailable` and `internal_error` (the outcome code). |
+
+**Metrics.** Every request writes two CloudWatch EMF lines to stdout, in the
+namespace `greeterHQ/greeter-http`. Dimension sets: `[Service, Synthetic]` and
+`[Service, Synthetic, Outcome]`, with `Service` = `greeter-http`.
+
+| Metric | Unit | Meaning |
+| --- | --- | --- |
+| `Requests` | Count | One per request. |
+| `Duration` | Milliseconds | Server-side request duration. |
+
+`Synthetic` is `true` or `false` (from `X-Greeter-Synthetic`). `Outcome` is
+`created` (201), `replayed` (200), `client_error` (other 4xx) or `server_error`
+(5xx).
+
+If the collector is unreachable the request still succeeds. The adapter logs one
+line per invocation with `error_class` and the message `telemetry export failed`,
+nothing else.
+
 ## Paging alarms
 
 Three CloudWatch alarms notify the **paging SNS topic** (`PagingTopicArn`

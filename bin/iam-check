@@ -8,7 +8,8 @@
 # concern from "what may the Lambda do".
 #
 # Fails (exit 1) if the function's inline policy:
-#   * uses a "*" wildcard in any Action or Resource, OR
+#   * uses a "*" wildcard in any Action or Resource (the one exception is the
+#     X-Ray write statement, see XRAY_ACTIONS below), OR
 #   * grants an action outside the allowed set, OR
 #   * grants a resource outside the allowed set (GreetingsTable / EncryptionKey).
 #
@@ -35,6 +36,41 @@ ALLOWED = {
   'kms:Decrypt' => 'EncryptionKey'
 }.freeze
 
+# The ONE permitted "*" Resource: the X-Ray write statement the OpenTelemetry
+# collector needs. These actions support no resource types, so "*" is the
+# narrowest Resource possible (accepted finding, docs/adr/0003). A statement is
+# exempt only if its actions are exactly these three AND its Resource is "*".
+# The same statement with an extra action, or any other statement with a "*"
+# Resource, is checked like everything else and fails.
+XRAY_ACTIONS = %w[xray:PutTraceSegments xray:PutSpans xray:PutSpansForIndexing].freeze
+
+def xray_statement?(chunk)
+  code = chunk.map(&:first).reject { |line| line.lstrip.start_with?('#') }
+  actions = code.join.scan(/[a-z0-9-]+:[A-Za-z*]+/).reject { |token| token.include?('::') }.uniq
+  resources = code.map(&:strip).select { |line| line.start_with?('Resource:') }
+  actions.sort == XRAY_ACTIONS.sort && resources == ["Resource: '*'"]
+end
+
+# Drops the lines of every exempt statement. A statement starts at "- Effect:"
+# and runs to the next one; lines before the first statement are kept.
+def without_xray_statements(policy_lines)
+  kept = []
+  current = nil
+  finish = -> { kept.concat(current) if current && !xray_statement?(current) }
+  policy_lines.each do |entry|
+    if entry.first.strip.start_with?('- Effect:')
+      finish.call
+      current = [entry]
+    elsif current
+      current << entry
+    else
+      kept << entry
+    end
+  end
+  finish.call
+  kept
+end
+
 def fail_with(messages)
   warn 'iam-check: FAIL'
   messages.each { |m| warn "  - #{m}" }
@@ -59,6 +95,8 @@ lines[(start + 1)..].each_with_index do |line, i|
 
   policy_lines << [line, start + 2 + i]
 end
+
+policy_lines = without_xray_statements(policy_lines)
 
 problems = []
 
@@ -95,4 +133,5 @@ problems << 'no IAM Resource line found in the function policy' if resource_line
 fail_with(problems) unless problems.empty?
 
 puts 'iam-check: PASS — function policy is least-privilege ' \
-     '(GetItem/PutItem/UpdateItem on GreetingsTable, Decrypt on EncryptionKey, no wildcards).'
+     '(GetItem/PutItem/UpdateItem on GreetingsTable, Decrypt on EncryptionKey, ' \
+     'the X-Ray write statement, no other wildcards).'

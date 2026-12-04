@@ -5,6 +5,8 @@ require 'digest'
 require 'rack'
 require 'greeter/core'
 require 'greeter_http/ports/greeting_counter'
+require 'greeter_http/adapters/in_memory_telemetry'
+require 'greeter_http/adapters/request_telemetry'
 
 module GreeterHttp
   module Adapters
@@ -63,14 +65,21 @@ module GreeterHttp
       # @param logger [#info] structured logger; defaults to a stderr JSON logger
       # @param monotonic [#call] returns a monotonic seconds Float; injectable
       #   for deterministic duration in tests
+      # @param telemetry [Ports::Telemetry] spans and metrics; defaults to an
+      #   in-memory adapter (the composition root supplies the real one)
+      # rubocop:disable-next Metrics/ParameterLists -- keyword collaborators, all injected
       def initialize(use_case:, presenter:, max_body_bytes: MAX_BODY_BYTES,
-                     logger: StderrJsonLogger.new, monotonic: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
+                     logger: StderrJsonLogger.new, monotonic: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) },
+                     telemetry: InMemoryTelemetry.new)
         @use_case = use_case
         @presenter = presenter
         @max_body_bytes = max_body_bytes
         @logger = logger
         @monotonic = monotonic
+        @telemetry = telemetry
+        @request_telemetry = RequestTelemetry.new(telemetry)
       end
+      attr_reader :telemetry
 
       def call(env)
         started = @monotonic.call
@@ -79,13 +88,15 @@ module GreeterHttp
 
         status, headers, body =
           if greetings_post?(request)
-            handle_greeting(request, ctx)
+            @request_telemetry.traced_greeting(ctx) { handle_greeting(request, ctx) }
           else
             ctx[:outcome] = 'not_found'
             error(404, 'not_found', 'Not found.')
           end
 
-        emit_log(ctx, status, started)
+        duration_ms = ((@monotonic.call - started) * 1000.0).round(2)
+        emit_log(ctx, status, duration_ms)
+        @request_telemetry.emit_metrics(ctx, status, duration_ms)
         [status, headers, body]
       end
 
@@ -167,8 +178,7 @@ module GreeterHttp
       end
 
       # Emit the one-per-request structured log line.
-      def emit_log(ctx, status, started)
-        duration_ms = ((@monotonic.call - started) * 1000.0).round(2)
+      def emit_log(ctx, status, duration_ms)
         entry = {
           'outcome' => ctx[:outcome],
           'status' => status,

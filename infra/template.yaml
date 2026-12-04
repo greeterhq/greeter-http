@@ -155,11 +155,20 @@ Resources:
       # vars hold no secrets (table name, TTL, optional local endpoint), but a
       # CMK is cheap here and satisfies the control.
       KmsKeyArn: !GetAtt EncryptionKey.Arn
+      # AWS Distro for OpenTelemetry collector, run as a Lambda extension. It
+      # receives spans on localhost:4318 and sends them to X-Ray; collector.yaml
+      # (packaged at /var/task) configures it. The layer is the amd64 build, so
+      # the function stays on the default x86_64 architecture.
+      Layers:
+        - !Sub arn:aws:lambda:${AWS::Region}:901920570463:layer:aws-otel-collector-amd64-ver-0-156-0:4
       Environment:
         Variables:
           GREETER_TABLE_NAME: !Ref GreetingsTable
           GREETER_IDEMPOTENCY_TTL_SECONDS: !Ref IdempotencyTtlSeconds
           GREETER_DYNAMODB_ENDPOINT: !Ref DynamoDbEndpoint
+          OPENTELEMETRY_COLLECTOR_CONFIG_URI: /var/task/collector.yaml
+          OTEL_SERVICE_NAME: greeter-http
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
       # Least-privilege: read + the transactional conditional write only, scoped
       # to this one table's ARN. No wildcard table or action.
       #
@@ -183,6 +192,20 @@ Resources:
               Action:
                 - kms:Decrypt
               Resource: !GetAtt EncryptionKey.Arn
+        # The collector signs trace writes with this role. These three X-Ray
+        # actions support no resource types, so "*" is the narrowest Resource
+        # possible, and they always write to the caller's own account, so a
+        # condition would restrict nothing. Accepted finding, recorded in
+        # docs/adr/0003-telemetry-port-and-backends.md; bin/iam-check allows
+        # exactly this statement and no other wildcard.
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - xray:PutTraceSegments
+                - xray:PutSpans
+                - xray:PutSpansForIndexing
+              Resource: '*'
       Events:
         PostGreeting:
           Type: HttpApi

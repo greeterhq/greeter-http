@@ -4,6 +4,7 @@ require 'json'
 require 'stringio'
 require 'uri'
 require 'rack'
+require 'greeter_http/adapters/in_memory_telemetry'
 
 module GreeterHttp
   module Adapters
@@ -11,20 +12,29 @@ module GreeterHttp
     # format 2.0) event into a Rack env, calls the Rack app, and translates the
     # Rack response back into the API Gateway response shape. No business logic.
     class LambdaHandler
-      def initialize(app:)
+      # @param app [#call] the composed Rack app
+      # @param telemetry [Ports::Telemetry] wraps each invocation (trace parent
+      #   and flush); defaults to an in-memory adapter, the composition root
+      #   supplies the real one
+      def initialize(app:, telemetry: InMemoryTelemetry.new)
         @app = app
+        @telemetry = telemetry
       end
 
-      def call(event:, context: nil)
-        env = rack_env(event)
-        status, headers, body = @app.call(env)
+      attr_reader :telemetry
 
-        {
-          'statusCode' => status,
-          'headers' => stringify(headers),
-          'body' => join_body(body),
-          'isBase64Encoded' => false
-        }
+      def call(event:, context: nil)
+        @telemetry.invocation(carrier: event['headers'] || {}) do
+          env = rack_env(event)
+          status, headers, body = @app.call(env)
+
+          {
+            'statusCode' => status,
+            'headers' => stringify(headers),
+            'body' => join_body(body),
+            'isBase64Encoded' => false
+          }
+        end
       end
 
       private

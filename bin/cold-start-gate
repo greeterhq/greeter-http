@@ -1,0 +1,76 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# cold-start-gate — compares the mean Lambda Init Duration of two reports written
+# by perf/cloudwatch_init_duration.rb (the "cold starts" and "init mean" lines).
+#
+#   bin/cold-start-gate BEFORE AFTER
+#
+# Exit status and output:
+#   0  PASS          after-mean <= before-mean + 50 ms
+#   1  STOP          after-mean is more than 50 ms above before-mean (both
+#                    means are printed); the release waits for the owner
+#   2  INSUFFICIENT  either report has fewer than 50 cold starts
+#   3  ERROR         wrong number of arguments, a report that cannot be read, or
+#                    a report with no "cold starts" / "init mean" line; the
+#                    message "ERROR: ..." goes to stderr
+#
+# Exit 1 only ever means STOP.
+#
+# Means are compared at the 0.1 ms precision the reports print, so a mean exactly
+# 50 ms above the baseline passes and one 0.1 ms more stops.
+
+MIN_COLD_STARTS = 50
+ALLOWED_INCREASE_TENTHS = 500 # 50.0 ms in tenths of a millisecond
+
+Report = Struct.new(:cold_starts, :mean_tenths) do
+  def mean
+    mean_tenths / 10.0
+  end
+end
+
+def error_exit(message)
+  warn "ERROR: #{message}"
+  exit 3
+end
+
+def read_report(path)
+  text = File.read(path)
+  cold_starts = text[/^\s*cold starts\s*:\s*(\d+)/, 1]
+  mean = text[/^\s*init mean\s*:\s*([\d.]+)\s*ms/, 1]
+  error_exit "#{path} has no 'cold starts' and 'init mean' lines" unless cold_starts && mean
+
+  Report.new(Integer(cold_starts), (Float(mean) * 10).round)
+rescue SystemCallError => e
+  error_exit "cannot read #{path}: #{e.class}"
+rescue ArgumentError
+  error_exit "#{path} has an 'init mean' that is not a number"
+end
+
+def exit_with(code, message)
+  puts message
+  exit code
+end
+
+before_path, after_path = ARGV
+error_exit 'usage: bin/cold-start-gate BEFORE AFTER' unless ARGV.size == 2
+
+before = read_report(before_path)
+after = read_report(after_path)
+
+if [before, after].any? { |report| report.cold_starts < MIN_COLD_STARTS }
+  exit_with 2, "INSUFFICIENT: before has #{before.cold_starts} cold starts, after has #{after.cold_starts}; " \
+               "each report needs at least #{MIN_COLD_STARTS}"
+end
+
+limit_tenths = before.mean_tenths + ALLOWED_INCREASE_TENTHS
+limit = format('%.1f', limit_tenths / 10.0)
+before_mean = format('%.1f', before.mean)
+after_mean = format('%.1f', after.mean)
+
+if after.mean_tenths <= limit_tenths
+  exit_with 0, "PASS: after mean #{after_mean} ms is within 50 ms of before mean #{before_mean} ms (limit #{limit} ms)"
+end
+
+exit_with 1, "STOP: after mean #{after_mean} ms is more than 50 ms above before mean #{before_mean} ms " \
+             "(limit #{limit} ms); the release waits for the owner to accept it (ADR 0003) or change the design"

@@ -162,7 +162,9 @@ RSpec.describe 'bin/guard-test-edits' do
     it 'runs the guard script on PreToolUse' do
       expect(guard_hook).not_to be_nil
       expect(guard_hook['trigger']).to eq('PreToolUse')
-      expect(guard_hook.dig('action', 'command')).to eq('bin/guard-test-edits')
+      ruby_version = File.read(File.join(GUARD_REPO_ROOT, '.ruby-version')).strip
+      expect(guard_hook.dig('action', 'command'))
+        .to eq("source \"$HOME/.rvm/environments/ruby-#{ruby_version}\" && bin/guard-test-edits")
     end
 
     it 'matches every tool the script can block' do

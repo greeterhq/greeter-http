@@ -1,0 +1,8 @@
+================================================================
+CloudWatch Init Duration (cold starts) — greeter-http-dev-GreeterFunction-1InZLkwnskyH
+window: last 10080 min   region: eu-west-2   profile: adambonsu
+================================================================
+  cold starts     : 60
+  init min / max  : 470.2 ms / 1488.0 ms
+  init mean       : 720.1 ms
+  init p95        : 1301.5 ms

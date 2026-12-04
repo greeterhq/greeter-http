@@ -35,6 +35,9 @@ module GreeterHttp
         }.freeze
       end
 
+      # The wrapped Rack app.
+      attr_reader :app
+
       def call(env)
         status, headers, body = @app.call(env)
         [status, stamp(headers), body]

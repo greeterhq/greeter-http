@@ -62,17 +62,21 @@ fileignoreconfig:
 - filename: .rubocop.yml
   checksum: 105232f388caae629d30c624ba681ad5f6001e6e93ac558d39fb172da43989d5
 - filename: Gemfile.lock
-  checksum: fa3dcb2a175539f8361bb5d7d1e2a46a54ad0b758dafba71d37a8bf30c5dafbb
+  checksum: 9aa978c45fb8566ef22a32e1f89f786d1fdab23199b1015520c7c316b094eb6e
 - filename: README.md
   checksum: befb6ba7414aa5424c5c6b14074ca066db747def2d837b0dcfa7c5ab3ec0487e
 - filename: env.json.example
   checksum: c47854a93d461be8ceeb4f99d185ec7523b61623326e4d0742eed1d65d4100a5
+- filename: bin/cold-start-gate
+  checksum: 0b5d54770f77ff7cdbc21be6f555fc4a46bb07d9ce55e4e24d81deb113e17e9a
 - filename: bin/iam-check
   checksum: 70c512b3f9e7a95e95c20ab0b0bf5c3d1b3eb61809e290fcbe1c809ad1a2f941
 - filename: bin/merge-repo-trace
   checksum: 7432b0842882fdfff5aa212a6196dc6b2a283c8fd6c7bc42804ef91634d40a1f
 - filename: bin/smoke
   checksum: 276fcff752b4c39b7365f8e360f03fd76f239f830745c40e96fe0dabe9aaa327
+- filename: docs/adr/0003-telemetry-port-and-backends.md
+  checksum: 75d5783da6cb16f25d20faab8eeda6cb8d2bfe942384d8eebbc10cbbb8691b7d
 - filename: docs/observability.md
   checksum: 7565e46da649dd12581daf951ad625147e71c035a436189ebd0388a123fb54cb  
 - filename: features/step_definitions/smoke_steps.rb
@@ -89,8 +93,10 @@ fileignoreconfig:
   checksum: d670ba36887c3e5062a0d09a7a16725051bd579190a980a7fdf2fc79c82ee70a
 - filename: lib/greeter_http/adapters/in_memory_greeting_counter.rb
   checksum: 2cc1388fc8dcb53d2829da15779c9f4379c1fef0f16462aa1517fd2f9740be86
+- filename: lib/greeter_http/adapters/open_telemetry_telemetry.rb
+  checksum: 7b6bb7445786e50c4bd85e80a535a974fcc03d7f01e18ccba067ce6a913accd7
 - filename: lib/greeter_http/adapters/rack_app.rb
-  checksum: 6b38d9bebf16ffc0ea22e5b17933e4811749d261039b02e0166e303e9dfe5b72  
+  checksum: 37809560955ddc4a3c60b9f2e348b23a53b5fbf1fd79a16ea0f80af1ea613005  
 - filename: lib/greeter_http/adapters/lambda_handler.rb
   checksum: efa78eca5bbac2f24c4f0741105015e71f1c1f2a00349b6566a400161c880059
 - filename: lib/greeter_http/adapters/version_headers.rb
@@ -105,6 +111,9 @@ fileignoreconfig:
   checksum: b9119581f91b32b76e2e77b89f82c747baf828acc785ba61e6cdd98982dc9717
 - filename: lib/greeter_http/adapters/dynamodb_greeting_counter.rb
   checksum: b6cab31a5f53dcb0b04a36526d7bdcf8ac769ae4b0359f6d1ce5749ef5d83ea2
+- filename: lib/greeter_http/ports/telemetry.rb
+  checksum: 4068c85cd54baa1ef2cba4af6f35567443b718db1f91bb0367db79216546cc94
+
 - filename: openapi.yaml
   checksum: e50267284e5741739dd306610ef1202a667eb284c8bd92b2384c5e30f279e71a
 - filename: spec/adapters/version_headers_spec.rb
@@ -119,6 +128,12 @@ fileignoreconfig:
   checksum: 3eaf093599f2b5fd2364f2d54e4a26d1bb01b6681634be796a5eee4a959d3ab4  
 - filename: openspec/config.yaml
   checksum: e3a1bcecd66c30e5fe2b977dca8604281de0ffc2b8133a1183a5aa6ba92790be
+- filename: openspec/changes/add-opentelemetry/specs/request-telemetry/spec.md
+  checksum: c544c99f7ba92d746aeb1b0c97194f03c6ff47a196aa3e29194a1591ccd5b871
+- filename: openspec/changes/add-opentelemetry/tasks.md
+  checksum: f5a6adf66507560dc62eea83261766c8fcee5c6fbda2297c0520cdc45134d03e
+- filename: openspec/changes/add-opentelemetry/design.md
+  checksum: 7499aa1b4576d4eab9ac93c7125819a6d08b920557e88c982c8d8d7577005371
 - filename: openspec/changes/trace-pact-examples/proposal.md
   checksum: 4dda705a74bda9bcd624a6ebc78ad1a1f270b1de2f532ca9b9577f59e870ca12
 - filename: openspec/changes/trace-pact-examples/tasks.md
@@ -156,11 +171,21 @@ fileignoreconfig:
 - filename: perf/profile_paths.rb
   checksum: 9893c741495f264f9121e5995b88b7a02791861f8d01513ae847e28c6adc9cf4 
 - filename: spec/adapters/disabled_greeting_counter_spec.rb
-  checksum: 30cb0b537200b54f688b2f8de17fa4804d31537804428ef629667e8c93654226 
+  checksum: 30cb0b537200b54f688b2f8de17fa4804d31537804428ef629667e8c93654226
+- filename: spec/adapters/in_memory_telemetry_spec.rb
+  checksum: 61a794e76907f90ab40ed40ac0e3b1f35bc1c0ea2a99769aad79392f522e4809
+- filename: spec/adapters/open_telemetry_telemetry_spec.rb
+  checksum: 87e67e1a20679bb06464237aa1bd5012a3d295a4326a9932229a60ad55d3baf9
+- filename: spec/composition/telemetry_composition_spec.rb
+  checksum: b9651e44d1e1573d879b953d8c56d88e6f56c5d9b066cf83db049a6b912dec3b
+- filename: spec/contracts/telemetry_contract.rb
+  checksum: 14d7111ea4714da93c46fc2183917804119c456caaff069d3353d487bab665d1      
 - filename: spec/adapters/in_memory_greeting_counter_spec.rb
   checksum: 94a5dbccc4b4ddf52571b9fcdb5e91a6c566d0f389c44db22ebb1d28b1f56b7a
 - filename: spec/adapters/rack_app_logging_spec.rb
   checksum: bf522eed124c876bc134b9d1e3e61bb4e28beda5d6a78fa81ddc436db41911f4
+- filename: spec/adapters/rack_app_telemetry_spec.rb
+  checksum: 1596c34304593ddf65b9d51b49f4856f63f3959e9c7a6775cb15b22695193ca4
 - filename: spec/app_spec.rb
   checksum: c4dd0264812c3f0004715d0442f1623bce5053c617c5e731b1ba2eadbed6bd9a  
 - filename: spec/application/greet_and_count_spec.rb

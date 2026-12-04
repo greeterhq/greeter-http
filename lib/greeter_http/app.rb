@@ -5,6 +5,8 @@ require 'aws-sdk-dynamodb'
 
 require 'greeter_http/application/greet_and_count'
 require 'greeter_http/adapters/in_memory_greeting_counter'
+require 'greeter_http/adapters/in_memory_telemetry'
+require 'greeter_http/adapters/open_telemetry_telemetry'
 require 'greeter_http/adapters/dynamodb_greeting_counter'
 require 'greeter_http/adapters/disabled_greeting_counter'
 require 'greeter_http/adapters/system_clock'
@@ -28,14 +30,18 @@ module GreeterHttp
     #   — this is the low-level composer's fallback. Prefer build_handler /
     #   build_from_env (which honor GREETER_BACKEND) over relying on this.
     # @param clock [#now] clock port; defaults to the system clock.
-    def build(greeting_counter: nil, clock: Adapters::SystemClock.new)
+    # @param telemetry [Ports::Telemetry] spans and metrics; defaults to the
+    #   in-memory adapter so local runs and tests need no collector.
+    def build(greeting_counter: nil, clock: Adapters::SystemClock.new,
+              telemetry: Adapters::InMemoryTelemetry.new)
       counter = greeting_counter || dynamodb_counter(clock)
       service = Greeter::Core::Domain::GreetingService.new(clock: clock)
       use_case = Application::GreetAndCount.new(
         greeting_service: service,
         greeting_counter: counter
       )
-      rack_app = Adapters::RackApp.new(use_case: use_case, presenter: Adapters::JsonPresenter.new)
+      rack_app = Adapters::RackApp.new(use_case: use_case, presenter: Adapters::JsonPresenter.new,
+                                       telemetry: telemetry)
       # Outermost wrapper: stamps the version headers on every response so no
       # route or error path can forget them.
       Adapters::VersionHeaders.new(app: rack_app)
@@ -49,9 +55,15 @@ module GreeterHttp
     # by entry point: Lambda defaults to 'dynamodb' (a serverless function needs
     # durable, shared state), while config.ru defaults to 'memory' (zero-setup
     # local dev). Set GREETER_BACKEND to swap stores in either runtime.
-    def build_handler(greeting_counter: nil, clock: Adapters::SystemClock.new)
+    #
+    # One OpenTelemetryTelemetry (spans via OTLP to the collector layer, metrics
+    # as EMF on stdout) is shared by the Rack app and the handler, which wraps
+    # each invocation in it and flushes before returning.
+    def build_handler(greeting_counter: nil, clock: Adapters::SystemClock.new,
+                      telemetry: Adapters::OpenTelemetryTelemetry.new(clock: clock))
       counter = greeting_counter || counter_from_env(default: 'dynamodb', clock: clock)
-      Adapters::LambdaHandler.new(app: build(greeting_counter: counter, clock: clock))
+      app = build(greeting_counter: counter, clock: clock, telemetry: telemetry)
+      Adapters::LambdaHandler.new(app: app, telemetry: telemetry)
     end
 
     # Build the Rack app choosing a counter backend from the environment. Used
