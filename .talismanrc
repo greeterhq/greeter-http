@@ -2,9 +2,11 @@ fileignoreconfig:
 - filename: .github/actionlint.yaml
   checksum: d1b5ff1f231f742e1825e63723c4858614a343aafcec95567b92676794e2af34
 - filename: .github/workflows/cd.yml
-  checksum: 8a14a6dad11ee7b54eb45524441a44874c2aa77d95351a490f320b9cca617ffd
+  checksum: e0ae8799184e25a500c859fbf8e247165e1cecd6a150fc6d824f4b304f1914af
 - filename: .github/workflows/ci.yml
   checksum: f5d9b8e80926ae611cd61f57d4a173dd646fdea727c1a5a347823b89dede793d
+- filename: .github/workflows/slo-report.yml
+  checksum: a9602183c8039d540d6e83004423e80e64ef2146d1ec44a622171f73b5511925
 - filename: .github/workflows/smoke-prod.yml
   checksum: 9a00829b44539bfa1813e02a2e90da6aa6e0246d6d7254d82995f41ec23169c3
 - filename: spec/security/http_security_spec.rb
@@ -71,6 +73,8 @@ fileignoreconfig:
   checksum: 0b5d54770f77ff7cdbc21be6f555fc4a46bb07d9ce55e4e24d81deb113e17e9a
 - filename: bin/iam-check
   checksum: 70c512b3f9e7a95e95c20ab0b0bf5c3d1b3eb61809e290fcbe1c809ad1a2f941
+- filename: bin/slo-export
+  checksum: 3aa2c5406f930ee3d3ba33496ebe8dc5bf7ace9c824eff2236637c84eae88bd8
 - filename: bin/merge-repo-trace
   checksum: 7432b0842882fdfff5aa212a6196dc6b2a283c8fd6c7bc42804ef91634d40a1f
 - filename: bin/smoke
@@ -101,6 +105,8 @@ fileignoreconfig:
   checksum: efa78eca5bbac2f24c4f0741105015e71f1c1f2a00349b6566a400161c880059
 - filename: lib/greeter_http/adapters/version_headers.rb
   checksum: fd348eb0497efbc0390953f8e8b34c0989dcbd0b1bd2a2c3b8516829c5129218
+- filename: lib/greeter_http/application/build_slo_report.rb
+  checksum: d3831e9f99a2093795ae64102e4daf586bec6377b56d620e721b2d5f9c9ff180
 - filename: lib/greeter_http/application/greet_and_count.rb
   checksum: ce59f4ce5ab061f5493bad0e1b1524bd602594ec5aeb1ea93dc317e181823df3
 - filename: lib/greeter_http/application/greeted_guest.rb
@@ -142,7 +148,7 @@ fileignoreconfig:
 - filename: openspec/changes/add-slos/specs/pact-provider-verification/spec.md
   checksum: 97ccf6febda20ba087a2ac7afba2f8822b463f7a21a061f5589529924d0fff43
 - filename: openspec/changes/add-slos/tasks.md
-  checksum: 81b6a1c45c85504ee9dac6695f7a1975075287d37c5af06e5b986b8c786c9e4d
+  checksum: e7a0312094263e73f54a57e229d69bbb16807550de98e15a881a287672391ffd
 - filename: openspec/changes/trace-pact-examples/proposal.md
   checksum: 4dda705a74bda9bcd624a6ebc78ad1a1f270b1de2f532ca9b9577f59e870ca12
 - filename: openspec/changes/trace-pact-examples/tasks.md
@@ -177,6 +183,8 @@ fileignoreconfig:
   checksum: c31391ef090c541c925c7ca072324bbabfbf70d08bceeba3dbc78e5dfe87f8ea
 - filename: perf/http_bench.rb
   checksum: fb6fe61e814be384a6d52c6d22e2b99eb692053d80343d45b4608013785af93a
+- filename: perf/k6/slo.js
+  checksum: 560055f571fa58ad5a4ff37aff8090661d7dbd84a2f8ebfaaf12de8d8e90cfa8
 - filename: perf/load.rb
   checksum: ad4eab6dbb516c7a821a7d01969afe4ec213d303abf4dad0eefaf3bdf15248e2
 - filename: perf/profile_paths.rb

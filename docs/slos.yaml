@@ -1,0 +1,33 @@
+# The service level objectives of greeter-http. This file is the single source of
+# truth: infra/template.yaml holds the numbers as literals and spec/slo fails when
+# they disagree; perf/k6/slos.json is generated from it by bin/slo-export.
+# $STACK stands for the CloudFormation stack an alarm lives in or a report is run for.
+schema: greeterhq.slos.v1
+service: greeter-http
+slos:
+  - name: availability
+    description: Non-synthetic POST /greetings requests that do not return 5xx; 4xx counts as available. One stack at a time ($STACK is the stack an alarm lives in or a report is run for).
+    objective: 0.999
+    window_days: 28
+    sli:
+      namespace: greeterHQ/greeter-http
+      metric: Requests
+      total:
+        dimensions: { Service: greeter-http, Stack: $STACK, Synthetic: "false" }
+      bad:
+        dimensions: { Service: greeter-http, Stack: $STACK, Synthetic: "false", Outcome: server_error }
+    alarms:
+      - { name: fast-burn, severity: page,   burn_rate: 14.4, long_window_minutes: 60,  short_window_minutes: 5 }
+      - { name: slow-burn, severity: ticket, burn_rate: 6,    long_window_minutes: 360, short_window_minutes: 30 }
+  - name: latency_p95
+    description: p95 latency over all requests, measured at API Gateway. API Gateway cannot tell synthetic or failed requests apart, so this SLO includes them.
+    objective: 300
+    unit: ms
+    percentile: 95
+    window_days: 28
+    sli:
+      namespace: AWS/ApiGateway
+      metric: Latency
+      statistic: p95
+    alarm:
+      threshold_ms: 300

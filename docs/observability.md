@@ -114,13 +114,20 @@ the `X-Amzn-Trace-Id` header). Spans go to X-Ray through the ADOT collector laye
 | `error.type` | Set with status ERROR on `unavailable` and `internal_error` (the outcome code). |
 
 **Metrics.** Every request writes two CloudWatch EMF lines to stdout, in the
-namespace `greeterHQ/greeter-http`. Dimension sets: `[Service, Synthetic]` and
-`[Service, Synthetic, Outcome]`, with `Service` = `greeter-http`.
+namespace `greeterHQ/greeter-http`. Dimension sets: `[Service, Stack, Synthetic]`
+and `[Service, Stack, Synthetic, Outcome]`, with `Service` = `greeter-http`.
 
 | Metric | Unit | Meaning |
 | --- | --- | --- |
 | `Requests` | Count | One per request. |
 | `Duration` | Milliseconds | Server-side request duration. |
+
+`Stack` is the CloudFormation stack the function runs in (`GREETER_STACK_NAME`,
+set by the template from `AWS::StackName`), so dev and prod, which share an
+account and region, write separate series. It is `unknown` when the variable is
+unset or empty; a stack whose alarms see no data may be running without it.
+Lines written before the `Stack` dimension existed have no such series, and the
+SLO alarms cannot see them.
 
 `Synthetic` is `true` or `false` (from `X-Greeter-Synthetic`). `Outcome` is
 `created` (201), `replayed` (200), `client_error` (other 4xx) or `server_error`
@@ -139,11 +146,71 @@ by wiring the topic to PagerDuty/Slack.
 | Alarm | Fires when | Why it matters |
 | --- | --- | --- |
 | **Http5xxAlarm** | API Gateway 5xx rate > 5% for 5 min | Users are getting server errors. |
-| **HttpLatencyP95Alarm** | API Gateway p95 latency > `Latencyp95ThresholdMs` (default 1000 ms) for 5 min | The service is slow for most users. |
+| **HttpLatencyP95Alarm** | API Gateway p95 latency > `Latencyp95ThresholdMs` (default 300 ms, the latency SLO) for 5 min | The service is slow for most users. |
 | **CanarySuccessAlarm** | The health canary's `SuccessPercent` < 100% (one run), or no data | The end-to-end checks (greeting increments, 400 on malformed, p95 < 300 ms) are failing — or the canary itself stopped running. |
 
 The canary runs `bin/smoke`'s checks every 5 minutes against the live endpoint,
 tagged `x-greeter-synthetic: true` so its traffic is isolated (see below).
+
+## SLOs
+
+Two service level objectives, both defined in **`docs/slos.yaml`** (schema
+`greeterhq.slos.v1`), the single source of truth:
+
+| SLO | Objective | SLI |
+| --- | --- | --- |
+| `availability` | 99.9% over 28 days | `Requests` that are not `Outcome=server_error`, for non-synthetic traffic of one stack. A 4xx counts as available. |
+| `latency_p95` | p95 under 300 ms over 28 days | API Gateway `Latency` p95. It covers all requests, synthetic and failed ones included, because API Gateway cannot tell them apart. |
+
+The template holds the numbers as literals (a template cannot read the file), and
+`spec/slo` fails when the two disagree. k6 reads `perf/k6/slos.json`, generated
+from the file by `bin/slo-export`; run it after editing `docs/slos.yaml`, or
+a spec fails and names the command.
+
+**Alarms** (per stack, each reading only its own `Stack` series). The error-ratio
+thresholds are the burn rate times the error budget of 0.001.
+
+| Alarm | Fires when | Notifies |
+| --- | --- | --- |
+| `FastBurnPageAlarm` | `FastBurn1hAlarm` and `FastBurn5mAlarm` are both in alarm (error ratio above 0.0144, a 14.4x burn) | `PagingTopic`, description starts with `PAGE` |
+| `SlowBurnTicketAlarm` | `SlowBurn6hAlarm` and `SlowBurn30mAlarm` are both in alarm (above 0.006, a 6x burn) | `PagingTopic`, description starts with `TICKET` |
+
+The four window alarms notify nobody. `PagingTopic` is the only topic, so a
+ticket lands where pages do; filter on the `PAGE` and `TICKET` prefixes. A
+window with no requests is not in alarm.
+
+**Dashboard** `<stack>-slo` (for example `greeter-http-prod-slo`): availability
+over 28 days, the error budget remaining, the 1h and 6h burn rates (lines at 14.4
+and 6) and the p95 latency (line at 300 ms).
+
+**Load gate.** After the acceptance gate, the CD job `k6` runs
+`perf/k6/slo.js` against dev for 60 seconds at 10 requests per second (after a
+warm-up that is not measured). It fails on a p95 of 300 ms or more or on any 5xx.
+A failure blocks prod approval, announces nothing and restores dev, as a failed
+gate does. The job holds no AWS credentials; it takes the dev URL from the
+`deploy-dev` job. k6 measures from a GitHub runner, so its latency includes the
+network and a breach can be noise.
+
+**Weekly report.** `.github/workflows/slo-report.yml` runs `bin/slo-report`
+every Monday and uploads `slo-report` (`tmp/slo-report.json`): per SLO the
+objective, `sli`, `budget_remaining` (negative when overspent) and the 1h and 6h
+burn rates. Run it by hand with the workflow's manual dispatch. The 28-day
+figures fill in over four weeks after the `Stack` dimension appears. The role
+and variables it needs are in `infra/slo-report-role.md`.
+
+**Limits.**
+
+- The availability SLI is blind to failures that write no EMF line: a timeout, an
+  out-of-memory kill, a crash during init, or a 5xx that API Gateway produces.
+  In a total outage no `Requests` datapoint arrives and the burn-rate alarms
+  stay OK. `Http5xxAlarm` (API Gateway 5xx) and `CanarySuccessAlarm` do see
+  those failures and remain the backstop.
+- A cold start alone can take 458 to 1,435 ms (see `add-opentelemetry`), so the
+  300 ms p95 may fire for reasons unrelated to a release on a quiet stage.
+  Review the dashboard after a few weeks.
+- Anyone can send `X-Greeter-Synthetic: true`, which removes a request from the
+  availability SLI, and many 4xx responses lower the error ratio. The route
+  throttle bounds both.
 
 ## Synthetic traffic
 
@@ -222,8 +289,8 @@ When a deploy goes bad, in rough order of preference:
 Every release is proven against the shared acceptance suite before prod. The CD
 run goes `resolve` -> `deploy-dev` -> `gate`; the gate runs the suite from
 `greeterhq/greeter-acceptance` against `stage`, which is the dev stack (its URL
-comes from the suite's own configuration, not from this repository). If the
-gate **fails**:
+comes from the suite's own configuration, not from this repository). The `k6`
+job then load-tests dev (see SLOs). If the gate or the `k6` job **fails**:
 
 - `deploy-prod` never starts, so no prod approval is requested, and nothing is
   announced to the acceptance ledgers.
@@ -235,8 +302,8 @@ gate **fails**:
   "Fail the run (dev was restored)" and names the failed and restored versions.
   Prod is never touched.
 
-`restore-dev` only runs when `deploy-dev` succeeded and the gate result is
-`failure`. If the gate is cancelled or skipped, dev stays on the candidate.
+`restore-dev` only runs when `deploy-dev` succeeded and the gate or the `k6` job
+result is `failure`. If either is cancelled or skipped, dev stays on the candidate.
 
 When the restore refuses, nothing is deployed (all of these checks run before
 AWS credentials are configured) and dev stays on the failed release. The step

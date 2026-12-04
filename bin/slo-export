@@ -1,0 +1,33 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Writes perf/k6/slos.json from docs/slos.yaml, so k6 reads the SLO numbers
+# without a YAML parser. With --stdout it prints the JSON instead of writing it
+# (the build compares that output with the committed file).
+#
+# The output is deterministic: keys keep the order of the YAML file, and the
+# JSON ends with a newline. Paths are relative to this script, so a copy of the
+# layout in another directory works the same.
+
+require 'json'
+require 'yaml'
+
+root = File.expand_path('..', __dir__)
+source = File.join(root, 'docs', 'slos.yaml')
+target = File.join(root, 'perf', 'k6', 'slos.json')
+
+begin
+  json = "#{JSON.pretty_generate(YAML.safe_load_file(source))}\n"
+rescue SystemCallError, Psych::Exception => e
+  warn "bin/slo-export: cannot read docs/slos.yaml: #{e.class}"
+  exit 1
+end
+
+if ARGV == ['--stdout']
+  print json
+elsif ARGV.empty?
+  File.write(target, json)
+else
+  warn 'usage: bin/slo-export [--stdout]'
+  exit 2
+end

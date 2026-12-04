@@ -550,6 +550,12 @@ jobs:
             echo "::error::openapi_first is a test-group gem and must not be in .aws-sam/build"
             exit 1
           fi
+          # aws-sdk-cloudwatch is only for bin/slo-report. It belongs in a Gemfile
+          # group the Lambda build skips (development or test).
+          if find .aws-sam/build -type d -name 'aws-sdk-cloudwatch-*' | grep -q .; then
+            echo "::error::aws-sdk-cloudwatch belongs in a group the Lambda build skips and must not be in .aws-sam/build"
+            exit 1
+          fi
 
       - name: Package versioned Lambda artifact
         run: |

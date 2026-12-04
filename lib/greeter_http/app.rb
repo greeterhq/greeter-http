@@ -14,12 +14,19 @@ require 'greeter_http/adapters/json_presenter'
 require 'greeter_http/adapters/rack_app'
 require 'greeter_http/adapters/version_headers'
 require 'greeter_http/adapters/lambda_handler'
+require 'greeter_http/ports/metrics_reader'
+require 'greeter_http/application/build_slo_report'
 
 module GreeterHttp
   # The ONLY composition root. This is the single place allowed to name
   # concrete adapter classes; everything else depends on ports.
   module App
     DEFAULT_TTL_SECONDS = 86_400
+
+    # The SLO report adapter needs aws-sdk-cloudwatch, a development-group gem the
+    # Lambda bundle does not carry (see the Gemfile). It loads when bin/slo-report
+    # or a spec first names it, never on the Lambda path.
+    Adapters.autoload(:CloudWatchMetricsReader, 'greeter_http/adapters/cloudwatch_metrics_reader')
 
     module_function
 

@@ -230,12 +230,32 @@
       "Effect": "Allow",
       "Action": [
         "cloudwatch:PutMetricAlarm",
+        "cloudwatch:PutCompositeAlarm",
         "cloudwatch:DeleteAlarms",
         "cloudwatch:DescribeAlarms",
         "cloudwatch:TagResource",
         "cloudwatch:UntagResource",
         "cloudwatch:ListTagsForResource"
       ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CloudWatchSloDashboard",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:PutDashboard",
+        "cloudwatch:GetDashboard",
+        "cloudwatch:DeleteDashboards"
+      ],
+      "Resource": [
+        "arn:aws:cloudwatch::757721680185:dashboard/greeter-http-dev-slo",
+        "arn:aws:cloudwatch::757721680185:dashboard/greeter-http-prod-slo"
+      ]
+    },
+    {
+      "Sid": "CloudWatchListDashboards",
+      "Effect": "Allow",
+      "Action": ["cloudwatch:ListDashboards"],
       "Resource": "*"
     },
     {

@@ -23,59 +23,59 @@ under "Workflow follow-up". Do not run tests-open or tests-close.
 - [x] 1.12 Write `spec/infra/slo_iam_spec.rb` for the `slo-iam-policies` scenarios, comparing `infra/cd-deploy-policy.json`, `infra/slo-report-policy.json` and `infra/slo-report-trust-policy.json` with the exact content of `design.md` sections A and B, and the CD policy's other statements with a frozen copy in `spec/fixtures/slo/cd-deploy-policy-others.json`: "CloudWatchAlarms gains only PutCompositeAlarm", "The dashboard statement is exact", "The list statement is exact", "Other statements of the CD policy are untouched", "The permissions policy is exact", "The trust policy is exact", and the failure path run on fixture copies with one extra item each: "An extra action fails", "An extra resource fails", "An extra statement fails", "A looser trust condition fails". Verify red: the three files or statements do not exist yet.
 - [x] 1.13 Append `CloudWatchMetricsReader` to `CONCRETE_ADAPTERS` in `spec/architecture_spec.rb` (owner-authorised edit of that one list). Verify it passes on the current tree.
 - [x] 1.14 Write `spec/slo/security_hardening_spec.rb` (untagged, a static check; findings S1 to S5 in `design.md`): `bin/slo-export` and `bin/slo-report` read YAML only with `YAML.safe_load_file` or `YAML.safe_load` (the source has no `YAML.load`, `YAML.load_file` or `unsafe_load`); the `k6` job in `cd.yml` sets `K6_NO_USAGE_REPORT: 'true'` and gives `setup-k6-action` exactly `k6-version: '2.4.0'`; `Http5xxAlarm`, `HttpLatencyP95Alarm` and `CanarySuccessAlarm` still exist in the template and still list `PagingTopic` as their alarm action. Verify red.
-- [ ] 1.15 Commit as `test(add-slos): red` with the red output in the commit body.
+- [x] 1.15 Commit as `test(add-slos): red` with the red output in the commit body.
 
 ## 2. Stack dimension
 
-- [ ] 2.1 In `lib/greeter_http/adapters/open_telemetry_telemetry.rb`, read `GREETER_STACK_NAME` from the injected `env:` (`unknown` when unset or empty) and write the `Stack` dimension and the new dimension sets in the EMF line. Verify the examples of task 1.1 pass and the contract examples still pass.
-- [ ] 2.2 In `infra/template.yaml`, set `GREETER_STACK_NAME: !Ref AWS::StackName` on `GreeterFunction`. Verify task 1.2 passes.
+- [x] 2.1 In `lib/greeter_http/adapters/open_telemetry_telemetry.rb`, read `GREETER_STACK_NAME` from the injected `env:` (`unknown` when unset or empty) and write the `Stack` dimension and the new dimension sets in the EMF line. Verify the examples of task 1.1 pass and the contract examples still pass.
+- [x] 2.2 In `infra/template.yaml`, set `GREETER_STACK_NAME: !Ref AWS::StackName` on `GreeterFunction`. Verify task 1.2 passes.
 
 ## 3. The SLO file and its export
 
-- [ ] 3.1 Write `docs/slos.yaml` exactly as in `design.md` Decision 1. Verify `spec/slo/slos_yaml_spec.rb` passes.
-- [ ] 3.2 Write `bin/slo-export` (standard-library Ruby; writes `perf/k6/slos.json`, or prints with `--stdout`; deterministic, trailing newline; reads the YAML with `YAML.safe_load_file` only) and run it to commit `perf/k6/slos.json`. Verify `spec/slo/slo_export_spec.rb` passes and the script is RuboCop clean.
+- [x] 3.1 Write `docs/slos.yaml` exactly as in `design.md` Decision 1. Verify `spec/slo/slos_yaml_spec.rb` passes.
+- [x] 3.2 Write `bin/slo-export` (standard-library Ruby; writes `perf/k6/slos.json`, or prints with `--stdout`; deterministic, trailing newline; reads the YAML with `YAML.safe_load_file` only) and run it to commit `perf/k6/slos.json`. Verify `spec/slo/slo_export_spec.rb` passes and the script is RuboCop clean.
 
 ## 4. Alarms and dashboard
 
-- [ ] 4.1 In `infra/template.yaml` add the four metric-math alarms (`FastBurn1hAlarm`, `FastBurn5mAlarm`, `SlowBurn6hAlarm`, `SlowBurn30mAlarm`) as in Decision 3, with the `Stack` dimension and no actions. Verify the "Fast-burn", "Slow-burn", "Error ratio", "Another stack" and "No traffic" examples of task 1.5 pass.
-- [ ] 4.2 Add `FastBurnPageAlarm` and `SlowBurnTicketAlarm` composite alarms (rule, description prefix, `PagingTopic` on ALARM and OK). Verify the composite examples of task 1.5 pass.
-- [ ] 4.3 Change the default of `Latencyp95ThresholdMs` to `300`. Verify "Threshold equals the objective" and the real-template example of task 1.4 pass.
-- [ ] 4.4 Add the `AWS::CloudWatch::Dashboard` with `DashboardName: !Sub ${AWS::StackName}-slo` and the four widgets, every availability query filtered on `Stack`. Verify the dashboard examples of task 1.5 and the dashboard budget check of task 1.4 pass.
-- [ ] 4.5 Run `bin/security-scan`; verify cfn-lint and checkov are clean. If checkov flags alarms without actions, add a `Metadata.checkov.skip` on those four alarms with the reason (they feed composite alarms); any other finding: stop and report.
-- [ ] 4.6 Leave `Http5xxAlarm`, `HttpLatencyP95Alarm` (apart from its threshold) and `CanarySuccessAlarm` as they are, with their `PagingTopic` actions (finding S1). Verify the backstop examples of task 1.14 pass.
+- [x] 4.1 In `infra/template.yaml` add the four metric-math alarms (`FastBurn1hAlarm`, `FastBurn5mAlarm`, `SlowBurn6hAlarm`, `SlowBurn30mAlarm`) as in Decision 3, with the `Stack` dimension and no actions. Verify the "Fast-burn", "Slow-burn", "Error ratio", "Another stack" and "No traffic" examples of task 1.5 pass.
+- [x] 4.2 Add `FastBurnPageAlarm` and `SlowBurnTicketAlarm` composite alarms (rule, description prefix, `PagingTopic` on ALARM and OK). Verify the composite examples of task 1.5 pass.
+- [x] 4.3 Change the default of `Latencyp95ThresholdMs` to `300`. Verify "Threshold equals the objective" and the real-template example of task 1.4 pass.
+- [x] 4.4 Add the `AWS::CloudWatch::Dashboard` with `DashboardName: !Sub ${AWS::StackName}-slo` and the four widgets, every availability query filtered on `Stack`. Verify the dashboard examples of task 1.5 and the dashboard budget check of task 1.4 pass.
+- [x] 4.5 Run `bin/security-scan`; verify cfn-lint and checkov are clean. If checkov flags alarms without actions, add a `Metadata.checkov.skip` on those four alarms with the reason (they feed composite alarms); any other finding: stop and report.
+- [x] 4.6 Leave `Http5xxAlarm`, `HttpLatencyP95Alarm` (apart from its threshold) and `CanarySuccessAlarm` as they are, with their `PagingTopic` actions (finding S1). Verify the backstop examples of task 1.14 pass.
 
 ## 5. IAM policy files
 
-- [ ] 5.1 Update `infra/cd-deploy-policy.json` as in `design.md` section A (the three changes) and explain them in `infra/cd-deploy-policy.md`. Verify the CD examples of task 1.12 pass and no other statement changed. `bin/iam-check` is not touched.
-- [ ] 5.2 Write `infra/slo-report-trust-policy.json` and `infra/slo-report-policy.json` exactly as in `design.md` section B, and describe the role in `infra/cd-deploy-policy.md` or a new `infra/slo-report-role.md`. Verify the examples of task 1.12 pass.
+- [x] 5.1 Update `infra/cd-deploy-policy.json` as in `design.md` section A (the three changes) and explain them in `infra/cd-deploy-policy.md`. Verify the CD examples of task 1.12 pass and no other statement changed. `bin/iam-check` is not touched.
+- [x] 5.2 Write `infra/slo-report-trust-policy.json` and `infra/slo-report-policy.json` exactly as in `design.md` section B, and describe the role in `infra/cd-deploy-policy.md` or a new `infra/slo-report-role.md`. Verify the examples of task 1.12 pass.
 
 ## 6. k6 script
 
-- [ ] 6.1 Write `perf/k6/slo.js` as in Decision 8: `JSON.parse(open('./slos.json'))`, `warmup` and `measure` scenarios, synthetic header, fresh idempotency key and name, expected statuses 200 to 499, thresholds. Verify `spec/slo/k6_script_spec.rb` passes, and run `k6 inspect perf/k6/slo.js` if k6 is installed (otherwise the CI job is the first run).
+- [x] 6.1 Write `perf/k6/slo.js` as in Decision 8: `JSON.parse(open('./slos.json'))`, `warmup` and `measure` scenarios, synthetic header, fresh idempotency key and name, expected statuses 200 to 499, thresholds. Verify `spec/slo/k6_script_spec.rb` passes, and run `k6 inspect perf/k6/slo.js` if k6 is installed (otherwise the CI job is the first run).
 
 ## 7. CD workflow
 
-- [ ] 7.1 Add the `k6` job to `.github/workflows/cd.yml` as in Decision 9: `needs: [resolve, deploy-dev, gate]`, `permissions: contents: read` only, no `environment` and no AWS credentials step, `K6_NO_USAGE_REPORT: 'true'`, a step that fails unless `needs.deploy-dev.outputs.api_url` (passed through `env:`) starts with `https://`, `grafana/setup-k6-action` with `k6-version: '2.4.0'` and `grafana/run-k6-action` with `GREETER_BASE_URL` from the same output, both pinned by the SHAs in `design.md`. Verify `spec/workflows/cd_k6_spec.rb`, the "no AWS credentials" example of task 1.9 and `spec/slo/security_hardening_spec.rb` pass.
-- [ ] 7.2 Change `restore-dev`, `can-i-deploy-prod`, `deploy-prod`, `announce-stage` and `record-stage` as in the table of Decision 9, make the restore failure message name both causes, and update the header comment. Verify the examples of task 1.9 pass and `bundle exec rspec spec/workflows` is green.
-- [ ] 7.3 Run `actionlint` on `.github/workflows/cd.yml` if installed (CI runs it); verify it is clean.
-- [ ] 7.4 Finding S2, option A (decided by the owner): give `deploy-dev` the job output `api_url: ${{ steps.smoke.outputs.api_url }}` and make its "Smoke dev" step write `api_url=${url}` to `$GITHUB_OUTPUT` after the existing empty and `None` check. Verify the "deploy-dev exposes the API URL" example of task 1.8 passes, the existing `deploy-dev` examples are unchanged, and `bundle exec rspec spec/workflows` is green.
+- [x] 7.1 Add the `k6` job to `.github/workflows/cd.yml` as in Decision 9: `needs: [resolve, deploy-dev, gate]`, `permissions: contents: read` only, no `environment` and no AWS credentials step, `K6_NO_USAGE_REPORT: 'true'`, a step that fails unless `needs.deploy-dev.outputs.api_url` (passed through `env:`) starts with `https://`, `grafana/setup-k6-action` with `k6-version: '2.4.0'` and `grafana/run-k6-action` with `GREETER_BASE_URL` from the same output, both pinned by the SHAs in `design.md`. Verify `spec/workflows/cd_k6_spec.rb`, the "no AWS credentials" example of task 1.9 and `spec/slo/security_hardening_spec.rb` pass.
+- [x] 7.2 Change `restore-dev`, `can-i-deploy-prod`, `deploy-prod`, `announce-stage` and `record-stage` as in the table of Decision 9, make the restore failure message name both causes, and update the header comment. Verify the examples of task 1.9 pass and `bundle exec rspec spec/workflows` is green.
+- [x] 7.3 Run `actionlint` on `.github/workflows/cd.yml` if installed (CI runs it); verify it is clean.
+- [x] 7.4 Finding S2, option A (decided by the owner): give `deploy-dev` the job output `api_url: ${{ steps.smoke.outputs.api_url }}` and make its "Smoke dev" step write `api_url=${url}` to `$GITHUB_OUTPUT` after the existing empty and `None` check. Verify the "deploy-dev exposes the API URL" example of task 1.8 passes, the existing `deploy-dev` examples are unchanged, and `bundle exec rspec spec/workflows` is green.
 
 ## 8. SLO report
 
-- [ ] 8.1 Add `lib/greeter_http/ports/metrics_reader.rb` (abstract, with `MetricsUnavailable`) and `lib/greeter_http/application/build_slo_report.rb`. Verify `spec/application/build_slo_report_spec.rb` passes.
+- [x] 8.1 Add `lib/greeter_http/ports/metrics_reader.rb` (abstract, with `MetricsUnavailable`) and `lib/greeter_http/application/build_slo_report.rb`. Verify `spec/application/build_slo_report_spec.rb` passes.
 - [x] 8.2 Add `aws-sdk-cloudwatch` to the `Gemfile` in the `development` group (`'~> 1.149.0'`, `require: false`, with a comment that only `bin/slo-report` uses it and that SAM's Ruby build skips the development and test groups) and update `Gemfile.lock`. Verified in a clean copy: `sam build -t infra/template.yaml`, then `find .aws-sam/build -type d -name 'aws-sdk-cloudwatch-*'` prints nothing, while `aws-sdk-dynamodb-1.175.0` and `aws-sdk-core-3.257.0` are in the build.
-- [ ] 8.2a Add `lib/greeter_http/adapters/cloudwatch_metrics_reader.rb` (injected client, paged `GetMetricData`, every `Aws::CloudWatch::Errors::ServiceError` mapped). Verify `spec/adapters/cloudwatch_metrics_reader_spec.rb` and `spec/architecture_spec.rb` pass.
-- [ ] 8.2b In `.github/workflows/ci.yml`, extend the release step "Check the Lambda bundle has no test gem" so it also fails when a directory `aws-sdk-cloudwatch-*` is in `.aws-sam/build`, with an error message naming the gem and saying it belongs in a group the Lambda build skips. Verify with `actionlint` if installed, that `spec/workflows/ci_workflow_spec.rb` still passes, and that a local `sam build` in a clean copy followed by the same `find` prints nothing.
-- [ ] 8.3 Write `bin/slo-report` (loads `docs/slos.yaml`, reads `SLO_STACK_NAME` and `SLO_API_ID`, builds the client, writes `tmp/slo-report.json` only on success, prints errors to stderr, exits non-zero on failure, reads the YAML with `YAML.safe_load_file` only, and exits 1 naming `SLO_API_ID` when the latency query has no datapoints). Verify `spec/bin/slo_report_spec.rb` passes.
-- [ ] 8.4 Write `.github/workflows/slo-report.yml` as in Decision 11, resolving each action's commit SHA from the GitHub API for the version named in its comment. Verify `spec/workflows/slo_report_workflow_spec.rb` passes.
+- [x] 8.2a Add `lib/greeter_http/adapters/cloudwatch_metrics_reader.rb` (injected client, paged `GetMetricData`, every `Aws::CloudWatch::Errors::ServiceError` mapped). Verify `spec/adapters/cloudwatch_metrics_reader_spec.rb` and `spec/architecture_spec.rb` pass.
+- [x] 8.2b In `.github/workflows/ci.yml`, extend the release step "Check the Lambda bundle has no test gem" so it also fails when a directory `aws-sdk-cloudwatch-*` is in `.aws-sam/build`, with an error message naming the gem and saying it belongs in a group the Lambda build skips. Verify with `actionlint` if installed, that `spec/workflows/ci_workflow_spec.rb` still passes, and that a local `sam build` in a clean copy followed by the same `find` prints nothing.
+- [x] 8.3 Write `bin/slo-report` (loads `docs/slos.yaml`, reads `SLO_STACK_NAME` and `SLO_API_ID`, builds the client, writes `tmp/slo-report.json` only on success, prints errors to stderr, exits non-zero on failure, reads the YAML with `YAML.safe_load_file` only, and exits 1 naming `SLO_API_ID` when the latency query has no datapoints). Verify `spec/bin/slo_report_spec.rb` passes.
+- [x] 8.4 Write `.github/workflows/slo-report.yml` as in Decision 11, resolving each action's commit SHA from the GitHub API for the version named in its comment. Verify `spec/workflows/slo_report_workflow_spec.rb` passes.
 
 ## 9. Verify and docs
 
-- [ ] 9.1 Update `docs/observability.md`: the `Stack` dimension and the new EMF dimension sets in the metrics section, an "SLOs" section (the two SLOs, `docs/slos.yaml`, `perf/k6/slos.json` and `bin/slo-export`, the alarm and dashboard names, how to read `slo-report`) the limits listed under Risks, and the availability SLI's blind spot (a timeout, crash or API Gateway 5xx writes no EMF line, so `Http5xxAlarm` and the canary alarm remain the backstop; finding S1). Verify `spec/docs/observability_telemetry_spec.rb` still passes.
-- [ ] 9.2 Run `bundle exec rspec` and `bundle exec cucumber`; verify both are green.
-- [ ] 9.3 Run `bundle exec rubocop`; verify no offenses.
-- [ ] 9.4 Run `sam validate --lint`, `bin/iam-check` and `bin/security-scan`; verify clean.
-- [ ] 9.5 Run `openspec validate add-slos --strict`; verify it passes.
+- [x] 9.1 Update `docs/observability.md`: the `Stack` dimension and the new EMF dimension sets in the metrics section, an "SLOs" section (the two SLOs, `docs/slos.yaml`, `perf/k6/slos.json` and `bin/slo-export`, the alarm and dashboard names, how to read `slo-report`) the limits listed under Risks, and the availability SLI's blind spot (a timeout, crash or API Gateway 5xx writes no EMF line, so `Http5xxAlarm` and the canary alarm remain the backstop; finding S1). Verify `spec/docs/observability_telemetry_spec.rb` still passes.
+- [x] 9.2 Run `bundle exec rspec` and `bundle exec cucumber`; verify both are green.
+- [x] 9.3 Run `bundle exec rubocop`; verify no offenses.
+- [x] 9.4 Run `sam validate --lint`, `bin/iam-check` and `bin/security-scan`; verify clean.
+- [x] 9.5 Run `openspec validate add-slos --strict`; verify it passes.
 
 ## Workflow follow-up
 

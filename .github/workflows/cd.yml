@@ -13,12 +13,13 @@
 #       -> download+verify release artifact (tag)
 #       -> deploy DEV -> smoke DEV
 #       -> acceptance GATE (shared suite, run against "stage" = dev)
+#       -> SLO load test (k6, perf/k6/slo.js, against dev; no AWS credentials)
 #            pass: announce stage + record-deployment stage
 #                  -> can-i-deploy PROD ("no" = no approval request)
 #                  -> manual approval (GitHub "prod" environment)
 #                  -> deploy PROD -> smoke PROD -> announce prod
 #                     + record-deployment prod
-#            fail: restore DEV to the last version the stage ledger recorded
+#            fail (gate or k6): restore DEV to the last version the stage ledger recorded
 #                  -> record-deployment stage of the restored version
 #                  (the run stays red); prod is never deployed or approved.
 # On a smoke failure at either stage, infra/rollback.sh runs and the job fails.
@@ -155,6 +156,9 @@ jobs:
     needs: [resolve, can-i-deploy-stage]
     runs-on: ubuntu-latest
     environment: dev
+    # The dev API URL, for the k6 job, which holds no AWS credentials.
+    outputs:
+      api_url: ${{ steps.smoke.outputs.api_url }}
     permissions:
       id-token: write          # OIDC -> AWS
       contents: read           # download the release asset
@@ -227,6 +231,7 @@ jobs:
           test -n "${url}" && test "${url}" != "None" \
             || { echo "::error::could not resolve ApiBaseUrl from stack ${{ vars.DEV_STACK_NAME }}"; exit 1; }
           echo "resolved GREETER_BASE_URL=${url}"
+          printf 'api_url=%s\n' "${url}" >> "$GITHUB_OUTPUT"
           export GREETER_BASE_URL="${url}"
           bin/smoke
           bundle exec cucumber --tags @smoke --format progress
@@ -256,7 +261,46 @@ jobs:
       environment: stage
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # restore DEV. Only when dev deployed and the gate failed. Redeploys the http
+  # SLO load test. Runs k6 (perf/k6/slo.js) against the dev stack once the gate
+  # passed. Thresholds come from perf/k6/slos.json, an export of docs/slos.yaml.
+  # A breach fails the job: prod approval is never requested, nothing is
+  # announced or recorded for stage, and restore-dev puts dev back.
+  # The job holds no AWS credentials, no environment and only contents: read:
+  # third-party action code runs here. The dev URL comes from deploy-dev's
+  # output and reaches the shell only through env:.
+  # ═══════════════════════════════════════════════════════════════════════════
+  k6:
+    name: SLO load test (k6)
+    needs: [resolve, deploy-dev, gate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      K6_NO_USAGE_REPORT: 'true'
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the stage URL is https
+        env:
+          API_URL: ${{ needs.deploy-dev.outputs.api_url }}
+        run: |
+          case "${API_URL}" in
+            https://?*) ;;
+            *) echo "::error::the dev API URL from deploy-dev is not an https:// URL"; exit 1 ;;
+          esac
+
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece   # v1.3.0
+        with:
+          k6-version: '2.4.0'
+
+      - uses: grafana/run-k6-action@54385d2a25c222a08b4a3aec6b653b8fb370a1ed     # v1.6.0
+        env:
+          GREETER_BASE_URL: ${{ needs.deploy-dev.outputs.api_url }}
+        with:
+          path: perf/k6/slo.js
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # restore DEV. Only when dev deployed and the gate or the SLO load test failed. Redeploys the http
   # version the stage ledger last recorded, then ALWAYS fails the run.
   # Everything that can refuse (ledger unreadable or malformed, version equal
   # to the failed one) happens before AWS credentials exist, so a refusal
@@ -264,8 +308,8 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   restore-dev:
     name: Restore dev
-    needs: [resolve, deploy-dev, gate]
-    if: always() && needs.deploy-dev.result == 'success' && needs.gate.result == 'failure'
+    needs: [resolve, deploy-dev, gate, k6]
+    if: always() && needs.deploy-dev.result == 'success' && (needs.gate.result == 'failure' || needs.k6.result == 'failure')
     runs-on: ubuntu-latest
     environment: dev
     permissions:
@@ -359,13 +403,14 @@ jobs:
           fi
           printf 'sha=%s\n' "${sha}" >> "$GITHUB_OUTPUT"
 
-      # The restore worked, but the release failed its gate, so the run is red.
+      # The restore worked, but the release failed the gate or the SLO load
+      # test, so the run is red.
       - name: Fail the run (dev was restored)
         env:
           FAILED_TAG: ${{ needs.resolve.outputs.tag }}
           GOOD_TAG: ${{ steps.ledger.outputs.good_tag }}
         run: |
-          echo "::error::${FAILED_TAG} failed the acceptance gate; dev was restored to ${GOOD_TAG}"
+          echo "::error::${FAILED_TAG} failed the acceptance gate or the SLO load test; dev was restored to ${GOOD_TAG}"
           exit 1
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -383,7 +428,7 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   can-i-deploy-prod:
     name: Can I deploy (prod)
-    needs: [resolve, gate]
+    needs: [resolve, gate, k6]
     runs-on: ubuntu-latest
     environment: pact-broker
     permissions: {}
@@ -414,7 +459,7 @@ jobs:
 
   deploy-prod:
     name: Deploy prod
-    needs: [resolve, gate, can-i-deploy-prod]
+    needs: [resolve, gate, k6, can-i-deploy-prod]
     runs-on: ubuntu-latest
     environment: prod          # add required reviewers here => manual approval
     permissions:
@@ -493,7 +538,7 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   announce-stage:
     name: Announce stage
-    needs: [resolve, gate]
+    needs: [resolve, gate, k6]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -568,7 +613,7 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   record-stage:
     name: Record deployment (stage)
-    needs: [resolve, gate]
+    needs: [resolve, gate, k6]
     runs-on: ubuntu-latest
     environment: pact-broker
     permissions: {}
