@@ -61,6 +61,29 @@ RSpec.describe 'bin/cold-start-gate' do
     expect(result[:stdout]).to include('INSUFFICIENT')
   end
 
+  # Exit 3 is not an OpenSpec scenario, so these two examples carry no tags.
+  it 'prints ERROR and exits 3 when the after report does not exist' do
+    result = run_gate(before_report, fixture('does-not-exist.txt'))
+
+    expect(result[:exit]).to eq(3), result.inspect
+    expect(result[:stdout] + result[:stderr]).to include('ERROR')
+  end
+
+  it 'prints ERROR and exits 3 when the after report has no cold starts or init mean line' do
+    result = run_gate(before_report, fixture('after-unparsable.txt'))
+
+    expect(result[:exit]).to eq(3), result.inspect
+    expect(result[:stdout] + result[:stderr]).to include('ERROR')
+  end
+
+  it 'prints ERROR with the usage line and exits 3 when run with no arguments' do
+    expect(File.executable?(script)).to be(true), 'bin/cold-start-gate is missing or not executable'
+    stdout, stderr, status = Open3.capture3(script)
+
+    expect(status.exitstatus).to eq(3), { exit: status.exitstatus, stdout: stdout, stderr: stderr }.inspect
+    expect(stderr).to include('ERROR').and include('bin/cold-start-gate BEFORE AFTER')
+  end
+
   it 'passes when the after-mean is below the baseline' do
     result = run_gate(fixture('after-above.txt'), fixture('after-within.txt'))
 
