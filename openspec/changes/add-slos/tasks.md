@@ -76,7 +76,7 @@ under "Workflow follow-up". Do not run tests-open or tests-close.
 - [x] 9.3 Run `bundle exec rubocop`; verify no offenses.
 - [x] 9.4 Run `sam validate --lint`, `bin/iam-check` and `bin/security-scan`; verify clean.
 - [x] 9.5 Run `openspec validate add-slos --strict`; verify it passes.
-- [ ] 9.6 Edit the workflows to satisfy the hardening examples: in `.github/workflows/cd.yml` give the `k6` job's `actions/checkout` step `with: persist-credentials: false`; in `.github/workflows/slo-report.yml` do the same for its checkout and drop the `ruby-version` input of `ruby/setup-ruby` so it reads `.ruby-version`. Verify `spec/workflows/cd_k6_spec.rb` and `spec/workflows/slo_report_workflow_spec.rb` pass.
+- [x] 9.6 Edit the workflows to satisfy the hardening examples: in `.github/workflows/cd.yml` give the `k6` job's `actions/checkout` step `with: persist-credentials: false`; in `.github/workflows/slo-report.yml` do the same for its checkout and drop the `ruby-version` input of `ruby/setup-ruby` so it reads `.ruby-version`. Verify `spec/workflows/cd_k6_spec.rb` and `spec/workflows/slo_report_workflow_spec.rb` pass.
 
 ## Workflow follow-up
 

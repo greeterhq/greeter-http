@@ -279,6 +279,8 @@ jobs:
       K6_NO_USAGE_REPORT: 'true'
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Check the stage URL is https
         env:
