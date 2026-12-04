@@ -134,6 +134,16 @@ fileignoreconfig:
   checksum: f5a6adf66507560dc62eea83261766c8fcee5c6fbda2297c0520cdc45134d03e
 - filename: openspec/changes/add-opentelemetry/design.md
   checksum: 7499aa1b4576d4eab9ac93c7125819a6d08b920557e88c982c8d8d7577005371
+- filename: openspec/changes/add-slos/design.md
+  checksum: 292ee69ef434f0579a3d7f80c07a376df85251a7eefa54b7b100daedd8248934
+- filename: openspec/changes/add-slos/specs/acceptance-gated-release/spec.md
+  checksum: 94076fa98a253c7473a045b2c7792c962a4f11fbd7f98191f00a9ffca4ac1ccb
+- filename: openspec/changes/add-slos/specs/slo-report/spec.md
+  checksum: 9e33524c85d5006727452aa8245ad6c6f86f6f4021de1a390ccb72de57453ee5
+- filename: openspec/changes/add-slos/specs/pact-provider-verification/spec.md
+  checksum: 97ccf6febda20ba087a2ac7afba2f8822b463f7a21a061f5589529924d0fff43
+- filename: openspec/changes/add-slos/tasks.md
+  checksum: 4f3de6875d979351dff69e86c0a93defc5699e233b216ea78acc3cddc7796cd7
 - filename: openspec/changes/trace-pact-examples/proposal.md
   checksum: 4dda705a74bda9bcd624a6ebc78ad1a1f270b1de2f532ca9b9577f59e870ca12
 - filename: openspec/changes/trace-pact-examples/tasks.md
