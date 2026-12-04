@@ -113,3 +113,8 @@ each need `k6`.
 
 - **WHEN** the `k6` job is read
 - **THEN** `grafana/setup-k6-action` is given `k6-version: '2.4.0'` and the job sets `K6_NO_USAGE_REPORT: 'true'`
+
+#### Scenario: The k6 job's checkout keeps no credentials
+
+- **WHEN** `cd.yml` is read
+- **THEN** every `actions/checkout` step in the `k6` job has `persist-credentials: false`

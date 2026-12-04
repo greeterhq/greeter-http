@@ -109,3 +109,13 @@ action SHALL be pinned by a 40-character commit SHA.
 
 - **WHEN** the workflow is read
 - **THEN** every `uses:` is `owner/repo@<40 hex characters>`, and `aws-actions/configure-aws-credentials` takes its role from `vars.AWS_SLO_REPORT_ROLE_ARN`
+
+#### Scenario: The report job's checkout keeps no credentials
+
+- **WHEN** `slo-report.yml` is read
+- **THEN** its `actions/checkout` step has `persist-credentials: false`
+
+#### Scenario: Ruby comes from .ruby-version
+
+- **WHEN** `slo-report.yml` is read
+- **THEN** its `ruby/setup-ruby` step has no `ruby-version` input, so the version comes from `.ruby-version`
