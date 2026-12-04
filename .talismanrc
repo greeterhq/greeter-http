@@ -67,12 +67,16 @@ fileignoreconfig:
   checksum: befb6ba7414aa5424c5c6b14074ca066db747def2d837b0dcfa7c5ab3ec0487e
 - filename: env.json.example
   checksum: c47854a93d461be8ceeb4f99d185ec7523b61623326e4d0742eed1d65d4100a5
+- filename: bin/cold-start-gate
+  checksum: 0b5d54770f77ff7cdbc21be6f555fc4a46bb07d9ce55e4e24d81deb113e17e9a
 - filename: bin/iam-check
   checksum: 70c512b3f9e7a95e95c20ab0b0bf5c3d1b3eb61809e290fcbe1c809ad1a2f941
 - filename: bin/merge-repo-trace
   checksum: 7432b0842882fdfff5aa212a6196dc6b2a283c8fd6c7bc42804ef91634d40a1f
 - filename: bin/smoke
   checksum: 276fcff752b4c39b7365f8e360f03fd76f239f830745c40e96fe0dabe9aaa327
+- filename: docs/adr/0003-telemetry-port-and-backends.md
+  checksum: 75d5783da6cb16f25d20faab8eeda6cb8d2bfe942384d8eebbc10cbbb8691b7d
 - filename: docs/observability.md
   checksum: 7565e46da649dd12581daf951ad625147e71c035a436189ebd0388a123fb54cb  
 - filename: features/step_definitions/smoke_steps.rb
@@ -89,8 +93,10 @@ fileignoreconfig:
   checksum: d670ba36887c3e5062a0d09a7a16725051bd579190a980a7fdf2fc79c82ee70a
 - filename: lib/greeter_http/adapters/in_memory_greeting_counter.rb
   checksum: 2cc1388fc8dcb53d2829da15779c9f4379c1fef0f16462aa1517fd2f9740be86
+- filename: lib/greeter_http/adapters/open_telemetry_telemetry.rb
+  checksum: 7b6bb7445786e50c4bd85e80a535a974fcc03d7f01e18ccba067ce6a913accd7
 - filename: lib/greeter_http/adapters/rack_app.rb
-  checksum: 6b38d9bebf16ffc0ea22e5b17933e4811749d261039b02e0166e303e9dfe5b72  
+  checksum: 37809560955ddc4a3c60b9f2e348b23a53b5fbf1fd79a16ea0f80af1ea613005  
 - filename: lib/greeter_http/adapters/lambda_handler.rb
   checksum: efa78eca5bbac2f24c4f0741105015e71f1c1f2a00349b6566a400161c880059
 - filename: lib/greeter_http/adapters/version_headers.rb
@@ -105,6 +111,9 @@ fileignoreconfig:
   checksum: b9119581f91b32b76e2e77b89f82c747baf828acc785ba61e6cdd98982dc9717
 - filename: lib/greeter_http/adapters/dynamodb_greeting_counter.rb
   checksum: b6cab31a5f53dcb0b04a36526d7bdcf8ac769ae4b0359f6d1ce5749ef5d83ea2
+- filename: lib/greeter_http/ports/telemetry.rb
+  checksum: 4068c85cd54baa1ef2cba4af6f35567443b718db1f91bb0367db79216546cc94
+
 - filename: openapi.yaml
   checksum: e50267284e5741739dd306610ef1202a667eb284c8bd92b2384c5e30f279e71a
 - filename: spec/adapters/version_headers_spec.rb
@@ -122,7 +131,7 @@ fileignoreconfig:
 - filename: openspec/changes/add-opentelemetry/specs/request-telemetry/spec.md
   checksum: c544c99f7ba92d746aeb1b0c97194f03c6ff47a196aa3e29194a1591ccd5b871
 - filename: openspec/changes/add-opentelemetry/tasks.md
-  checksum: f2f45d4dd048d82880ca589a4178758368c1b7d52e4a1407b341ff123815c7b0
+  checksum: f5a6adf66507560dc62eea83261766c8fcee5c6fbda2297c0520cdc45134d03e
 - filename: openspec/changes/add-opentelemetry/design.md
   checksum: 7499aa1b4576d4eab9ac93c7125819a6d08b920557e88c982c8d8d7577005371
 - filename: openspec/changes/trace-pact-examples/proposal.md
