@@ -28,6 +28,16 @@ group :development, :test do
   gem 'webrick', '~> 1.8'               # dev server backend for rackup
 end
 
+# Only bin/slo-report (the weekly SLO report) uses this gem, never the function.
+# SAM's Ruby build skips the development and test groups, so it stays out of the
+# Lambda bundle (ci.yml checks that).
+group :development do
+  # Held at 1.149.x: later releases need aws-sdk-core >= 3.258, and raising that
+  # would change a gem the Lambda function ships. Relax with `bundle update` when
+  # aws-sdk-core is updated on purpose.
+  gem 'aws-sdk-cloudwatch', '~> 1.149.0', require: false
+end
+
 # gem "rails"
 
 gem "openapi_first", "~> 4.4", group: :test

@@ -62,7 +62,7 @@ fileignoreconfig:
 - filename: .rubocop.yml
   checksum: 105232f388caae629d30c624ba681ad5f6001e6e93ac558d39fb172da43989d5
 - filename: Gemfile.lock
-  checksum: 9aa978c45fb8566ef22a32e1f89f786d1fdab23199b1015520c7c316b094eb6e
+  checksum: fd50f014980f7661080861fb865126247b6b1518092f2bdbe3414f23c9df8bdb
 - filename: README.md
   checksum: befb6ba7414aa5424c5c6b14074ca066db747def2d837b0dcfa7c5ab3ec0487e
 - filename: env.json.example
@@ -143,7 +143,7 @@ fileignoreconfig:
 - filename: openspec/changes/add-slos/specs/pact-provider-verification/spec.md
   checksum: 97ccf6febda20ba087a2ac7afba2f8822b463f7a21a061f5589529924d0fff43
 - filename: openspec/changes/add-slos/tasks.md
-  checksum: 4f3de6875d979351dff69e86c0a93defc5699e233b216ea78acc3cddc7796cd7
+  checksum: 984842a35880bdbf291ecc11096d190def50a3115f2409b3ff43d80763110ebf
 - filename: openspec/changes/trace-pact-examples/proposal.md
   checksum: 4dda705a74bda9bcd624a6ebc78ad1a1f270b1de2f532ca9b9577f59e870ca12
 - filename: openspec/changes/trace-pact-examples/tasks.md

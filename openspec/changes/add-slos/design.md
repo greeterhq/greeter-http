@@ -308,9 +308,13 @@ query returns no datapoints, the id is wrong or the API is gone, so `bin/slo-rep
 exits 1 with an error naming `SLO_API_ID` and writes no report, instead of
 reporting a `null` latency.
 
-`aws-sdk-cloudwatch` is added to the `Gemfile` in a non-default `tools` group so
-the Lambda bundle does not carry it; the apply checks how the release bundle is
-built and stops to ask if the group would be included.
+`aws-sdk-cloudwatch` is added to the `Gemfile` in the `development` group (held at
+`~> 1.149.0`, `require: false`) so the Lambda bundle does not carry it: SAM's Ruby
+build skips the `development` and `test` groups, which a proof in a clean copy
+confirmed (`sam build`, then no `aws-sdk-cloudwatch-*` directory under
+`.aws-sam/build`). A `tools` group would have shipped the gem. `ci.yml`'s release
+check "Check the Lambda bundle has no test gem" is extended to fail if the gem is
+in the build, so a later change of group cannot ship it unnoticed.
 
 ### 11. Weekly workflow
 
@@ -660,5 +664,5 @@ specs unless noted:
 - The API id for the report's latency entry comes from a repository variable
   (`PROD_API_ID`, section C). If the prod API is ever recreated, the variable must
   be updated, or the weekly report fails and names `SLO_API_ID`.
-- `aws-sdk-cloudwatch` goes in a `tools` group; the apply confirms the release
-  bundle excludes it.
+- `aws-sdk-cloudwatch` goes in the `development` group, held at `~> 1.149.0` so
+  `aws-sdk-core` stays at the version the function ships (owner decision).
