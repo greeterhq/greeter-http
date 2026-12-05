@@ -119,11 +119,11 @@ The broker token SHALL reach the pact-cli container only by name (`-e PACT_BROKE
 
 ### Requirement: Broker gates deployment
 
-The system SHALL run `pact-broker can-i-deploy --pacticipant greeter-http --version <sha from the resolve job>` in `can-i-deploy-stage` before deploying to dev (`--to-environment stage --retry-while-unknown 6 --retry-interval 10`) and in `can-i-deploy-prod` before deploying to prod (`--to-environment prod`). `deploy-dev` SHALL need `can-i-deploy-stage` and `deploy-prod` SHALL need `can-i-deploy-prod`. `can-i-deploy-prod` SHALL need the `gate` and `k6` jobs. When can-i-deploy says no, no deploy step SHALL run and no approval SHALL be requested.
+The system SHALL run `pact-broker can-i-deploy --pacticipant greeter-http --version <sha from the resolve job>` in `can-i-deploy-stage` before `deploy-dev` and in `can-i-deploy-prod` before `deploy-prod`. `deploy-dev` SHALL need `can-i-deploy-stage`; `deploy-prod` SHALL need `can-i-deploy-prod`, which SHALL need the `gate` and `k6` jobs. When can-i-deploy says no, no deploy step SHALL run and no approval SHALL be requested.
 
 #### Scenario: Stage can-i-deploy says no
 
-- **WHEN** `can-i-deploy --to-environment stage` exits non-zero
+- **WHEN** `can-i-deploy --to-environment stage --retry-while-unknown 6 --retry-interval 10` exits non-zero
 - **THEN** `deploy-dev` is skipped, so "Deploy to dev" does not run, and no later deploy job runs
 
 #### Scenario: Prod can-i-deploy says no
