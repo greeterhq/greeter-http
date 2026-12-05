@@ -9,6 +9,9 @@ module SloIamCheck # rubocop:disable Metrics/ModuleLength
   TRUST_FILE = 'infra/slo-report-trust-policy.json'
   SLO_SIDS = %w[CloudWatchAlarms CloudWatchSloDashboard CloudWatchListDashboards].freeze
   PROVIDER = 'arn:aws:iam::757721680185:oidc-provider/token.actions.githubusercontent.com'
+  # The immutable subject GitHub sends for this repository (use_immutable_subject: true).
+  SUBJECT = 'repo:greeterhq@343557488/greeter-http@1411751625:ref:refs/heads/main'
+  OLD_SUBJECT = 'repo:greeterhq/greeter-http:ref:refs/heads/main'
   ALARM_ACTIONS = %w[
     cloudwatch:PutMetricAlarm cloudwatch:PutCompositeAlarm cloudwatch:DeleteAlarms cloudwatch:DescribeAlarms
     cloudwatch:TagResource cloudwatch:UntagResource cloudwatch:ListTagsForResource
@@ -34,7 +37,7 @@ module SloIamCheck # rubocop:disable Metrics/ModuleLength
                         'Action' => 'sts:AssumeRoleWithWebIdentity',
                         'Condition' => { 'StringEquals' => {
                           'token.actions.githubusercontent.com:aud' => 'sts.amazonaws.com',
-                          'token.actions.githubusercontent.com:sub' => 'repo:greeterhq/greeter-http:ref:refs/heads/main'
+                          'token.actions.githubusercontent.com:sub' => SUBJECT
                         } } }] }
   end
 

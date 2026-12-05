@@ -72,16 +72,25 @@ module SloCheck
     problems
   end
 
+  # The alarm's Threshold must be the literal number threshold_ms of the SLO's
+  # alarm, and the template must not define the parameter again: a deploy to an
+  # existing stack keeps a parameter's previous value, so the old threshold stays.
   def latency_problems(slo, template)
-    expected = slo['objective']
-    default = template.dig('Parameters', LATENCY_PARAMETER, 'Default')
+    problems = []
+    if template.dig('Parameters', LATENCY_PARAMETER)
+      problems << "#{LATENCY_PARAMETER} is a parameter of the template; a deploy to an existing stack keeps its " \
+                  'previous value, so the threshold must be a literal on the alarm'
+    end
     threshold = template.dig('Resources', LATENCY_ALARM, 'Properties', 'Threshold')
-    return ["#{LATENCY_ALARM} is not in the template"] if threshold.nil?
+    return problems << "#{LATENCY_ALARM} is not in the template" if threshold.nil?
 
-    value = threshold == LATENCY_PARAMETER ? default : threshold
-    return [] if value == expected
-
-    ["#{LATENCY_ALARM} threshold is #{value}, expected #{expected}"]
+    expected = slo.dig('alarm', 'threshold_ms')
+    if !threshold.is_a?(Numeric)
+      problems << "#{LATENCY_ALARM} threshold is a reference (#{threshold}), not a number; expected #{expected}"
+    elsif threshold != expected
+      problems << "#{LATENCY_ALARM} threshold is #{threshold}, expected #{expected}"
+    end
+    problems
   end
 
   def dashboard_problems(slo, template)

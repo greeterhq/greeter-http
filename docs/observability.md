@@ -146,7 +146,7 @@ by wiring the topic to PagerDuty/Slack.
 | Alarm | Fires when | Why it matters |
 | --- | --- | --- |
 | **Http5xxAlarm** | API Gateway 5xx rate > 5% for 5 min | Users are getting server errors. |
-| **HttpLatencyP95Alarm** | API Gateway p95 latency > `Latencyp95ThresholdMs` (default 300 ms, the latency SLO) for 5 min | The service is slow for most users. |
+| **HttpLatencyP95Alarm** | API Gateway p95 latency > 300 ms (the latency SLO in `docs/slos.yaml`) for 5 min | The service is slow for most users. |
 | **CanarySuccessAlarm** | The health canary's `SuccessPercent` < 100% (one run), or no data | The end-to-end checks (greeting increments, 400 on malformed, p95 < 300 ms) are failing — or the canary itself stopped running. |
 
 The canary runs `bin/smoke`'s checks every 5 minutes against the live endpoint,

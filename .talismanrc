@@ -162,7 +162,7 @@ fileignoreconfig:
 - filename: openspec/changes/fix-slo-rollout/design.md
   checksum: f00ee9d1a4c277d0ef79741d85f948948ead61bb28b309e8aa1b782061e49a1b
 - filename: openspec/changes/fix-slo-rollout/tasks.md
-  checksum: 741f29e8ba693d70f8a42866e78a56ced11695b9747d5cd9b8ed3cddd38dce52
+  checksum: 15fa24958c112b82194b547fd6a25d1486a5c16383e0faa77313cb6a4a4277b7
 - filename: openspec/changes/archive/2026-12-01-verify-pacts-on-every-main-run/proposal.md
   checksum: 66b0b10ac8d71f809f1e2d69591e27113831335861ad8ccaa715662d005710ff
 - filename: openspec/changes/archive/2026-12-01-verify-pacts-on-every-main-run/specs/pact-provider-verification/spec.md

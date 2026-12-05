@@ -15,9 +15,6 @@ Parameters:
   RouteThrottleRate:
     Type: Number
     Default: 25
-  Latencyp95ThresholdMs:
-    Type: Number
-    Default: 300
   DynamoDbEndpoint:
     Type: String
     Default: ''
@@ -303,7 +300,7 @@ Resources:
       ExtendedStatistic: p95
       Period: 60
       EvaluationPeriods: 5
-      Threshold: !Ref Latencyp95ThresholdMs
+      Threshold: 300                  # ms; the latency SLO in docs/slos.yaml (a literal, so a deploy applies it)
       ComparisonOperator: GreaterThanThreshold
       TreatMissingData: notBreaching
       AlarmActions:

@@ -1,9 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Parameters:
-  Latencyp95ThresholdMs:
-    Type: Number
-    Default: 300
 Resources:
   PagingTopic:
     Type: AWS::SNS::Topic
@@ -15,7 +11,7 @@ Resources:
       ExtendedStatistic: p95
       Period: 60
       EvaluationPeriods: 5
-      Threshold: !Ref Latencyp95ThresholdMs
+      Threshold: 300
       ComparisonOperator: GreaterThanThreshold
       AlarmActions:
         - !Ref PagingTopic

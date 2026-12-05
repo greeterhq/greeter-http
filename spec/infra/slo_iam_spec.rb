@@ -62,13 +62,25 @@ RSpec.describe 'SLO IAM policies' do
     expect(SloIamCheck.permissions(policy)).to eq([])
   end
 
-  it 'trusts only the GitHub OIDC provider for this repository\'s main branch',
+  it 'trusts only the GitHub OIDC provider for this repository\'s main branch, by its immutable subject',
      requirement: 'the-report-role-trusts-only-this-repository-s-main-branch',
      scenario: 'the-trust-policy-is-exact' do
     policy = real(SloIamCheck::TRUST_FILE)
 
     expect(policy['Version']).to eq('2012-10-17')
     expect(SloIamCheck.trust(policy)).to eq([])
+  end
+
+  it 'fails when the sub is the old repository subject, naming the condition, the value found and the one expected',
+     requirement: 'the-report-role-trusts-only-this-repository-s-main-branch',
+     scenario: 'the-old-repository-subject-is-rejected' do
+    sub = 'token.actions.githubusercontent.com:sub'
+    old = copy(SloIamCheck.golden_trust_policy)
+    old['Statement'].first['Condition']['StringEquals'][sub] = SloIamCheck::OLD_SUBJECT
+
+    expect(SloIamCheck.trust(old)).to include(a_string_including(sub, SloIamCheck::OLD_SUBJECT, SloIamCheck::SUBJECT))
+    expect(real(SloIamCheck::TRUST_FILE).dig('Statement', 0, 'Condition', 'StringEquals', sub))
+      .not_to eq(SloIamCheck::OLD_SUBJECT)
   end
 
   describe 'the failure path, on copies of the expected content' do
