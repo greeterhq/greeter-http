@@ -10,11 +10,11 @@ any `aws` command that changes anything; the owner's steps are group 5. Archive
 
 ## 1. Red tests (written by the owner)
 
-- [ ] 1.1 Update `spec/support/slo_check.rb`: the latency check compares the alarm's literal `Threshold` with `alarm.threshold_ms` of the latency SLO, fails when `Threshold` is not a number (a `Ref`), and fails when the template defines a `Latencyp95ThresholdMs` parameter. Update the six `spec/fixtures/slo/template-*.yaml` fixtures to a literal threshold and no parameter, and add a fixture template that still has the parameter.
-- [ ] 1.2 In `spec/slo/template_slo_check_spec.rb` tag the examples with the `slo-definitions` scenarios "Matching template passes", "A disagreeing latency threshold fails rspec" (literal `1000`), "The latency threshold is compared with threshold_ms" and "A reappearing latency threshold parameter fails rspec".
-- [ ] 1.3 In `spec/slo/template_alerting_spec.rb` replace the parameter expectations: "Threshold equals the objective" (literal `300`), "The template has no latency threshold parameter" and "The latency alarm still notifies PagingTopic".
-- [ ] 1.4 Update `spec/support/slo_iam_check.rb` and `spec/infra/slo_iam_spec.rb` to the immutable subject `repo:greeterhq@343557488/greeter-http@1411751625:ref:refs/heads/main`: "The trust policy is exact" and "The old repository subject is rejected". The wildcard example of "A looser trust condition fails" keeps working.
-- [ ] 1.5 Run `bundle exec rspec`; verify the new and changed examples fail for the right reason (the template still has the parameter and a `Ref`; the trust file still has the old subject), nothing else fails, and `spec/trace_check_spec.rb:161` passes.
+- [x] 1.1 Update `spec/support/slo_check.rb`: the latency check compares the alarm's literal `Threshold` with `alarm.threshold_ms` of the latency SLO, fails when `Threshold` is not a number (a `Ref`), and fails when the template defines a `Latencyp95ThresholdMs` parameter. Update the six `spec/fixtures/slo/template-*.yaml` fixtures to a literal threshold and no parameter, and add a fixture template that still has the parameter.
+- [x] 1.2 In `spec/slo/template_slo_check_spec.rb` tag the examples with the `slo-definitions` scenarios "Matching template passes", "A disagreeing latency threshold fails rspec" (literal `1000`), "The latency threshold is compared with threshold_ms" and "A reappearing latency threshold parameter fails rspec".
+- [x] 1.3 In `spec/slo/template_alerting_spec.rb` replace the parameter expectations: "Threshold equals the objective" (literal `300`), "The template has no latency threshold parameter" and "The latency alarm still notifies PagingTopic".
+- [x] 1.4 Update `spec/support/slo_iam_check.rb` and `spec/infra/slo_iam_spec.rb` to the immutable subject `repo:greeterhq@343557488/greeter-http@1411751625:ref:refs/heads/main`: "The trust policy is exact" and "The old repository subject is rejected". The wildcard example of "A looser trust condition fails" keeps working.
+- [x] 1.5 Run `bundle exec rspec`; verify the new and changed examples fail for the right reason (the template still has the parameter and a `Ref`; the trust file still has the old subject), nothing else fails, and `spec/trace_check_spec.rb:161` passes.
 - [ ] 1.6 Commit as `test(fix-slo-rollout): red` with the red output in the commit body.
 
 ## 2. Latency threshold

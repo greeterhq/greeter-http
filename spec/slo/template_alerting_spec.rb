@@ -118,15 +118,31 @@ RSpec.describe 'SLO alerting in infra/template.yaml' do
     end
   end
 
-  it 'keeps HttpLatencyP95Alarm on API Gateway p95 with its threshold equal to the objective, 300',
+  it 'keeps HttpLatencyP95Alarm on API Gateway p95 with the literal threshold 300, the value in docs/slos.yaml',
      requirement: 'the-latency-slo-keeps-httplatencyp95alarm',
      scenario: 'threshold-equals-the-objective' do
     props = properties('HttpLatencyP95Alarm')
+    slos = YAML.safe_load_file(File.expand_path('../../docs/slos.yaml', __dir__)).fetch('slos')
+    expected = slos.find { |slo| slo['name'] == 'latency_p95' }.dig('alarm', 'threshold_ms')
 
-    expect(props).to include('Namespace' => 'AWS/ApiGateway', 'MetricName' => 'Latency',
-                             'ExtendedStatistic' => 'p95', 'Threshold' => 'Latencyp95ThresholdMs')
-    expect(template.dig('Parameters', 'Latencyp95ThresholdMs', 'Default')).to eq(300)
+    expect(props).to include('Namespace' => 'AWS/ApiGateway', 'MetricName' => 'Latency', 'ExtendedStatistic' => 'p95')
+    expect(props['Threshold']).to eq(300)
+    expect(props['Threshold']).to eq(expected)
+  end
+
+  it 'defines no Latencyp95ThresholdMs parameter, so a deploy cannot keep an older threshold',
+     requirement: 'the-latency-slo-keeps-httplatencyp95alarm',
+     scenario: 'the-template-has-no-latency-threshold-parameter' do
+    expect(template.fetch('Parameters', {})).not_to have_key('Latencyp95ThresholdMs')
+  end
+
+  it 'lists PagingTopic as the alarm action and the OK action of HttpLatencyP95Alarm',
+     requirement: 'the-latency-slo-keeps-httplatencyp95alarm',
+     scenario: 'the-latency-alarm-still-notifies-pagingtopic' do
+    props = properties('HttpLatencyP95Alarm')
+
     expect(props['AlarmActions']).to eq(['PagingTopic'])
+    expect(props['OKActions']).to eq(['PagingTopic'])
   end
 
   it 'has the four widgets',

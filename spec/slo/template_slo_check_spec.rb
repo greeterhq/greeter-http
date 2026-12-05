@@ -13,8 +13,8 @@ RSpec.describe 'SloCheck' do
   let(:fixtures) { File.expand_path('../fixtures/slo', __dir__) }
   let(:slos_fixture) { File.join(fixtures, 'slos.yaml') }
 
-  def check(template)
-    SloCheck.call(slos_path: slos_fixture, template_path: File.join(fixtures, template))
+  def check(template, slos: slos_fixture)
+    SloCheck.call(slos_path: slos, template_path: File.join(fixtures, template))
   end
 
   it 'finds no disagreement in a matching template',
@@ -49,6 +49,22 @@ RSpec.describe 'SloCheck' do
     problems = check('template-no-stack.yaml')
 
     expect(problems).to include(a_string_matching(/FastBurn5mAlarm errors dimensions .*Stack/))
+  end
+
+  it 'compares the alarm\'s literal Threshold with threshold_ms, not with the objective',
+     requirement: 'the-template-s-alarm-thresholds-match-docs-slos-yaml',
+     scenario: 'the-latency-threshold-is-compared-with-threshold-ms' do
+    differs = File.join(fixtures, 'slos-threshold-ms.yaml')
+
+    expect(check('template-ok.yaml', slos: differs)).to include('HttpLatencyP95Alarm threshold is 300, expected 250')
+    expect(check('template-latency-ref.yaml'))
+      .to include(a_string_matching(/HttpLatencyP95Alarm threshold is a reference .*LatencyTarget.*not a number/))
+  end
+
+  it 'fails and names the parameter when Latencyp95ThresholdMs is defined again, even with a literal Threshold',
+     requirement: 'the-template-s-alarm-thresholds-match-docs-slos-yaml',
+     scenario: 'a-reappearing-latency-threshold-parameter-fails-rspec' do
+    expect(check('template-latency-parameter.yaml')).to include(a_string_starting_with('Latencyp95ThresholdMs'))
   end
 
   it 'finds no disagreement between the real docs/slos.yaml and infra/template.yaml' do
