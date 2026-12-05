@@ -20,3 +20,7 @@ whatever the request's body or expected status.
 #### Scenario: Deployed load generator marks every request
 - **WHEN** the deployed load generator sends greetings to a base URL
 - **THEN** every request the base URL receives carries `X-Greeter-Synthetic: true`
+
+#### Scenario: The k6 SLO script marks every request
+- **WHEN** `perf/k6/slo.js` sends requests to a base URL, in its warm-up and in its measured phase
+- **THEN** every request the base URL receives carries `X-Greeter-Synthetic: true`
