@@ -170,11 +170,13 @@ fileignoreconfig:
 - filename: openspec/specs/live-docs-traceability/spec.md
   checksum: edc1a316370ec7e4348659d4708e7f6516ced7d1cd5b97874c6366bf25d3a700
 - filename: openspec/specs/acceptance-gated-release/spec.md
-  checksum: 99556ad417bc99782a3f622d2b5194aa1df113e31f373da9a10db5645e507af7  
+  checksum: fe44ce927f5bccf9fbe200331da8e989c1a11ff1b481a03b0369217e318164c3  
 - filename: openspec/specs/greeting-counter/spec.md
   checksum: 6f96e629eca6fc135e9dd6ba0f1bf247ca52b07dee832acb1ec17a36bffcd4b9
 - filename: openspec/specs/pact-provider-verification/spec.md
-  checksum: 4ecac394abdd217e35683c8e026b8995498a337d12ba9526062eea3778b1b1c3
+  checksum: 3a5afecde5e9609b17d99248aa0e14e951020ca2972b678669bc8b0df67c92ad
+- filename: openspec/specs/slo-report/spec.md
+  checksum: c7fd9120ea87eea8f350a9d87909c64cd42fae75a008331bcf8255465af74b69
 - filename: openspec/specs/request-telemetry/spec.md
   checksum: 48d1b39dd7567e094032bfe17cf8b3268135affaf2bd2ddb49b7c556cfc7619b
 - filename: openspec/specs/version-headers/spec.md
