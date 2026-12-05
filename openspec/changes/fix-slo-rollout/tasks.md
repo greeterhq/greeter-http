@@ -36,5 +36,5 @@ any `aws` command that changes anything; the owner's steps are group 5. Archive
 
 ## 5. Owner steps (the owner runs these; the apply does not)
 
-- [ ] 5.1 After this change is merged, update the report role's trust policy: `aws iam update-assume-role-policy --profile adambonsu --role-name greeter-http-slo-report --policy-document file://infra/slo-report-trust-policy.json`. Then start the `slo-report` workflow by hand (`gh workflow run slo-report.yml --repo greeterhq/greeter-http`) and confirm it uploads the `slo-report` artifact.
+- [x] 5.1 After this change is merged, update the report role's trust policy: `aws iam update-assume-role-policy --profile adambonsu --role-name greeter-http-slo-report --policy-document file://infra/slo-report-trust-policy.json`. Then start the `slo-report` workflow by hand (`gh workflow run slo-report.yml --repo greeterhq/greeter-http`) and confirm it uploads the `slo-report` artifact.
 - [ ] 5.2 After the next release deploys to dev and prod, confirm the latency alarm threshold is 300 in both stacks: `aws cloudwatch describe-alarms --profile adambonsu --region eu-west-2 --alarm-types MetricAlarm --query "MetricAlarms[?contains(AlarmName, 'HttpLatencyP95Alarm')].[AlarmName,Threshold]" --output text`.
