@@ -181,6 +181,8 @@ fileignoreconfig:
   checksum: 6f96e629eca6fc135e9dd6ba0f1bf247ca52b07dee832acb1ec17a36bffcd4b9
 - filename: openspec/specs/pact-provider-verification/spec.md
   checksum: 3a5afecde5e9609b17d99248aa0e14e951020ca2972b678669bc8b0df67c92ad
+- filename: openspec/specs/slo-iam-policies/spec.md
+  checksum: d908c1b64ebf6d3b1c16ee14224570db4a3d9cb9a815e379056c75bf22cd76b0
 - filename: openspec/specs/slo-report/spec.md
   checksum: c7fd9120ea87eea8f350a9d87909c64cd42fae75a008331bcf8255465af74b69
 - filename: openspec/specs/request-telemetry/spec.md

@@ -65,14 +65,25 @@ publish anywhere themselves.
 
 ### Requirement: The latency SLO keeps HttpLatencyP95Alarm
 
-`HttpLatencyP95Alarm` SHALL remain the latency SLO alarm, measuring the API
-Gateway `Latency` metric with the extended statistic `p95` over all requests,
-and its threshold SHALL equal the `latency_p95` objective in `docs/slos.yaml`.
+`HttpLatencyP95Alarm` SHALL remain the latency SLO alarm, with its threshold a literal number equal to the `latency_p95` objective in `docs/slos.yaml` and no template parameter behind it, because a deploy to an existing stack keeps a parameter's previous value.
 
 #### Scenario: Threshold equals the objective
 
 - **WHEN** the template is parsed
-- **THEN** `HttpLatencyP95Alarm` measures `AWS/ApiGateway` `Latency` with extended statistic `p95` and its threshold is `300`, the value in `docs/slos.yaml`, and its actions are unchanged
+- **THEN** `HttpLatencyP95Alarm` still measures the API Gateway metric `AWS/ApiGateway` `Latency` with extended statistic `p95` over all requests
+- **AND** its `Threshold` is the literal number `300` written on the alarm, not a reference, equal to the `latency_p95` objective in `docs/slos.yaml`
+
+#### Scenario: The template has no latency threshold parameter
+
+- **WHEN** the template is parsed
+- **THEN** its `Parameters` have no `Latencyp95ThresholdMs`
+- **AND** so a deploy to an existing stack, which keeps the previous value of a parameter, cannot leave an old threshold in place
+
+#### Scenario: The latency alarm still notifies PagingTopic
+
+- **WHEN** the template is parsed
+- **THEN** `HttpLatencyP95Alarm` lists `PagingTopic` as its alarm action and as its OK action
+- **AND** the alarm keeps `PagingTopic` as both
 
 ### Requirement: A dashboard shows the SLI, the error budget and the burn rate
 
