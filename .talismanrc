@@ -61,6 +61,8 @@ fileignoreconfig:
   checksum: ff4a2663ac10dedaae5d0ef76b0a543b5100b4c88796d690a6088eb2a92f5a17
 - filename: .kiro/skills/openspec-onboard/SKILL.md
   checksum: 38eeb268db4d998d69ed374a9b6c7cb0f55540210e498e3da0808d63615b4bd0
+- filename: .kiro/steering/security-review.md
+  checksum: 8736439ce36cc32f1b8a7cc2a45e2839bdf55586f72b596d1801557a9e02dcdc
 - filename: .rubocop.yml
   checksum: 105232f388caae629d30c624ba681ad5f6001e6e93ac558d39fb172da43989d5
 - filename: Gemfile.lock
