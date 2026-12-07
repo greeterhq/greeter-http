@@ -2,7 +2,7 @@ fileignoreconfig:
 - filename: .github/actionlint.yaml
   checksum: d1b5ff1f231f742e1825e63723c4858614a343aafcec95567b92676794e2af34
 - filename: .github/workflows/cd.yml
-  checksum: e0ae8799184e25a500c859fbf8e247165e1cecd6a150fc6d824f4b304f1914af
+  checksum: 14940fedd35ebd40aa2b2f2afc368e929e3d51e4f2b1f724cca45c42519774cb
 - filename: .github/workflows/ci.yml
   checksum: f5d9b8e80926ae611cd61f57d4a173dd646fdea727c1a5a347823b89dede793d
 - filename: .github/workflows/slo-report.yml
@@ -135,10 +135,14 @@ fileignoreconfig:
   checksum: 3eaf093599f2b5fd2364f2d54e4a26d1bb01b6681634be796a5eee4a959d3ab4
 - filename: spec/workflows/cd_zap_spec.rb
   checksum: a3e21170ca74523124ee25e8e21d553d55801d5eab4c34b623fcb066510c4a0c
+- filename: bin/zap-gate
+  checksum: 74b2b15d3b0a8041d564b02e1bcc7fe80967b57ab0f031acd8f01527cfc1119b
 - filename: spec/bin/zap_gate_spec.rb
-  checksum: 4c7cc1ad25cfb4cb20946877ad30e6602d40469bc2e6343594ec98e017292406 
+  checksum: 4c7cc1ad25cfb4cb20946877ad30e6602d40469bc2e6343594ec98e017292406
+- filename: bin/zap-target
+  checksum: e4f03e6362ef9b21aaeff963512e3113613b7e242fbb5867bb0742896abb1f66   
 - filename: openspec/changes/add-dast-zap/tasks.md
-  checksum: 0fdb239a550be4b4d2ae655dc760f718750f46b2ecd004441e94646a52bdf8e4
+  checksum: 97f730a17909420a027fa6bd5164d16a68687bea3463e66b7e7a83584d5f6538
 - filename: openspec/changes/add-dast-zap/specs/dast-release-gate/spec.md
   checksum: eb296f0cd27221957df939beb4e25d2a4152b6a2fa20e769ea249ae8fe125785
 - filename: openspec/changes/add-dast-zap/design.md

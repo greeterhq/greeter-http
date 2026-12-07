@@ -1,0 +1,24 @@
+# Accepted ZAP risks for the dev scan in .github/workflows/cd.yml.
+#
+# bin/zap-gate blocks a release when ZAP reports an alert of risk Medium or
+# higher (riskcode 2 or 3) that is not accepted here. This is the only place an
+# exception can live; the scan uses no ZAP rules file.
+#
+# Each entry is a mapping with four fields, all required:
+#   pluginid  the ZAP plugin id of the alert, as printed by bin/zap-gate and found
+#             in the report (quote it: '10038'). One entry accepts every alert
+#             with that plugin id, on every path.
+#   owner     who answers for the exception (a person or a team).
+#   reason    why the risk is acceptable.
+#   expires   YYYY-MM-DD. The risk is accepted only while this date is after the
+#             day the gate runs: on the expiry date the gate blocks again. The
+#             date may be at most 90 days after the day the gate runs; a later
+#             date makes the gate fail with exit 3. Renew an exception in a
+#             reviewed pull request.
+#
+# Example:
+#   - pluginid: '10038'
+#     owner: security@example.com
+#     reason: The API returns JSON only, so a CSP header adds nothing.
+#     expires: 2027-03-01
+[]

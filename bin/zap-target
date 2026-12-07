@@ -1,0 +1,120 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# zap-target — writes the API description the ZAP scan reads, pointed at dev.
+#
+#   bin/zap-target DEV_URL PROD_URL SOURCE OUT
+#
+# OUT is a copy of SOURCE (the released openapi.yaml) whose top-level `servers`
+# is [{url: DEV_URL}]. Nothing else in the description changes.
+#
+# Exit status:
+#   0  OUT was written
+#   1  refused, with the reason on stderr and nothing written, because
+#        - DEV_URL does not start with https:// or carries credentials,
+#        - DEV_URL's host is PROD_URL's host (compared in lower case, without one
+#          trailing dot), or
+#        - SOURCE has a `servers` key on a path item or an operation, or a string
+#          value that is an http:// or https:// URL, which ZAP's importer would
+#          scan or fetch instead of DEV_URL
+#   3  an error: wrong arguments, PROD_URL that is not an https URL, or a SOURCE
+#        that cannot be read or parsed (message "ERROR: ..." on stderr)
+#
+# Exit 1 only ever means refused.
+#
+# Only the Ruby standard library is used: the zap job installs no bundle.
+
+require 'uri'
+require 'yaml'
+
+class Refusal < StandardError; end
+
+HTTP_URL = %r{\A\s*https?://}i
+OPERATIONS = %w[get put post delete options head patch trace].freeze
+
+def refuse(message)
+  raise Refusal, message
+end
+
+def parse_url(url)
+  URI.parse(url)
+rescue URI::InvalidURIError
+  nil
+end
+
+def host_of(uri)
+  uri.host.to_s.downcase.delete_suffix('.')
+end
+
+def check_dev_url(dev_url, prod_url)
+  dev = parse_url(dev_url)
+  refuse 'DEV_URL must start with https:// and name a host' unless dev_url.start_with?('https://') && dev&.host
+  refuse 'DEV_URL must not carry credentials' if dev.userinfo
+  refuse 'DEV_URL has the prod host; ZAP never targets prod' if host_of(dev) == host_of(prod_url_uri(prod_url))
+end
+
+def prod_url_uri(prod_url)
+  prod = parse_url(prod_url)
+  valid = prod_url.start_with?('https://') && prod&.host
+  raise ArgumentError, 'PROD_URL must be an https:// URL with a host' unless valid
+
+  prod
+end
+
+def nested_servers?(item)
+  return false unless item.is_a?(Hash)
+
+  item.key?('servers') || OPERATIONS.any? { |verb| item[verb].is_a?(Hash) && item[verb].key?('servers') }
+end
+
+def check_servers(doc)
+  items = %w[paths webhooks].flat_map { |key| doc[key].is_a?(Hash) ? doc[key].values : [] }
+  refuse 'SOURCE has a servers key on a path item or an operation' if items.any? { |item| nested_servers?(item) }
+end
+
+def each_string(node, &block)
+  case node
+  when Hash then node.each_value { |value| each_string(value, &block) }
+  when Array then node.each { |value| each_string(value, &block) }
+  when String then yield node
+  end
+end
+
+def check_urls(doc)
+  body = doc.except('servers')
+  each_string(body) { |value| refuse 'SOURCE has an http(s) URL value that ZAP could follow' if value.match?(HTTP_URL) }
+end
+
+def read_source(path)
+  doc = YAML.safe_load_file(path)
+  raise ArgumentError, "#{path} is not an OpenAPI document" unless doc.is_a?(Hash)
+
+  doc
+end
+
+def write_out(path, doc)
+  dir = File.dirname(path)
+  Dir.mkdir(dir) unless File.directory?(dir)
+  File.write(path, YAML.dump(doc))
+end
+
+def main(args)
+  raise ArgumentError, 'usage: bin/zap-target DEV_URL PROD_URL SOURCE OUT' unless args.size == 4
+
+  dev_url, prod_url, source, out = args
+  check_dev_url(dev_url, prod_url)
+  doc = read_source(source)
+  check_servers(doc)
+  check_urls(doc)
+  write_out(out, doc.merge('servers' => [{ 'url' => dev_url }]))
+end
+
+begin
+  main(ARGV)
+rescue Refusal => e
+  warn "REFUSED: #{e.message}"
+  exit 1
+rescue StandardError => e
+  warn "ERROR: #{e.message}"
+  exit 3
+end

@@ -14,12 +14,15 @@
 #       -> deploy DEV -> smoke DEV
 #       -> acceptance GATE (shared suite, run against "stage" = dev)
 #       -> SLO load test (k6, perf/k6/slo.js, against dev; no AWS credentials)
+#       -> ZAP API scan (OWASP ZAP against dev only, after k6 so its traffic cannot
+#          skew k6; no AWS credentials; bin/zap-gate decides, and
+#          .zap/accepted-risks.yaml holds every exception)
 #            pass: announce stage + record-deployment stage
 #                  -> can-i-deploy PROD ("no" = no approval request)
 #                  -> manual approval (GitHub "prod" environment)
 #                  -> deploy PROD -> smoke PROD -> announce prod
 #                     + record-deployment prod
-#            fail (gate or k6): restore DEV to the last version the stage ledger recorded
+#            fail (gate, k6 or zap): restore DEV to the last version the stage ledger recorded
 #                  -> record-deployment stage of the restored version
 #                  (the run stays red); prod is never deployed or approved.
 # On a smoke failure at either stage, infra/rollback.sh runs and the job fails.
@@ -302,7 +305,84 @@ jobs:
           path: perf/k6/slo.js
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # restore DEV. Only when dev deployed and the gate or the SLO load test failed. Redeploys the http
+  # ZAP API scan. Scans the dev stack only, after the k6 job so that its
+  # requests cannot skew k6's latency numbers. bin/zap-target writes a copy of
+  # the released openapi.yaml whose servers is the dev URL, and refuses a dev
+  # URL that is not https or has prod's host. Prod's URL is read from the
+  # GREETER_BASE_URL committed in smoke-prod.yml, so there is no second copy.
+  # Every request carries X-Greeter-Synthetic: true (ZAP_AUTH_HEADER).
+  #
+  # Two checkouts: main's tip supplies the tools and the exceptions (so an old
+  # tag cannot bring back an expired exception); the release commit supplies
+  # only openapi.yaml, so the scan describes the release being deployed.
+  #
+  # The action runs ZAP with the workspace mounted read-write, so the gate and
+  # the exceptions are copied to RUNNER_TEMP first and run from there. The
+  # action never fails the step on findings (fail_action: false) and files no
+  # issue; bin/zap-gate decides, and its failure fails the job. No AWS
+  # credentials, no environment, contents: read only.
+  # ═══════════════════════════════════════════════════════════════════════════
+  zap:
+    name: ZAP API scan (dev)
+    needs: [resolve, deploy-dev, gate, k6]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Check out the release's API description
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          path: release
+          sparse-checkout: openapi.yaml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # bin/zap-target and bin/zap-gate use only the Ruby standard library, so
+      # no bundle is installed.
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7   # v1.348.0
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+
+      - name: Write the dev-only API description
+        env:
+          DEV_URL: ${{ needs.deploy-dev.outputs.api_url }}
+        run: |
+          set -euo pipefail
+          PROD_URL="$(ruby -ryaml -e 'puts YAML.safe_load_file(".github/workflows/smoke-prod.yml").fetch("env").fetch("GREETER_BASE_URL")')"
+          bin/zap-target "${DEV_URL}" "${PROD_URL}" release/openapi.yaml tmp/openapi.dev.yaml
+
+      - name: Copy the gate and the exceptions out of the workspace
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/zap-gate"
+          cp bin/zap-gate .zap/accepted-risks.yaml "${RUNNER_TEMP}/zap-gate/"
+
+      - name: ZAP API scan
+        uses: zaproxy/action-api-scan@5158fe4d9d8fcc75ea204db81317cce7f9e5453d   # v0.10.0
+        env:
+          ZAP_AUTH_HEADER: X-Greeter-Synthetic
+          ZAP_AUTH_HEADER_VALUE: 'true'
+        with:
+          target: tmp/openapi.dev.yaml
+          format: openapi
+          docker_name: ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+          fail_action: false
+          allow_issue_writing: false
+          artifact_name: zap-dev
+
+      - name: Gate on the report (exit 1 = blocked, 3 = error)
+        run: |
+          "${RUNNER_TEMP}/zap-gate/zap-gate" report_json.json "${RUNNER_TEMP}/zap-gate/accepted-risks.yaml"
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # restore DEV. Only when dev deployed and the gate, the SLO load test or the
+  # ZAP scan failed. Redeploys the http
   # version the stage ledger last recorded, then ALWAYS fails the run.
   # Everything that can refuse (ledger unreadable or malformed, version equal
   # to the failed one) happens before AWS credentials exist, so a refusal
@@ -310,8 +390,8 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   restore-dev:
     name: Restore dev
-    needs: [resolve, deploy-dev, gate, k6]
-    if: always() && needs.deploy-dev.result == 'success' && (needs.gate.result == 'failure' || needs.k6.result == 'failure')
+    needs: [resolve, deploy-dev, gate, k6, zap]
+    if: always() && needs.deploy-dev.result == 'success' && (needs.gate.result == 'failure' || needs.k6.result == 'failure' || needs.zap.result == 'failure')
     runs-on: ubuntu-latest
     environment: dev
     permissions:
@@ -405,14 +485,14 @@ jobs:
           fi
           printf 'sha=%s\n' "${sha}" >> "$GITHUB_OUTPUT"
 
-      # The restore worked, but the release failed the gate or the SLO load
-      # test, so the run is red.
+      # The restore worked, but the release failed the gate, the SLO load test
+      # or the ZAP scan, so the run is red.
       - name: Fail the run (dev was restored)
         env:
           FAILED_TAG: ${{ needs.resolve.outputs.tag }}
           GOOD_TAG: ${{ steps.ledger.outputs.good_tag }}
         run: |
-          echo "::error::${FAILED_TAG} failed the acceptance gate or the SLO load test; dev was restored to ${GOOD_TAG}"
+          echo "::error::${FAILED_TAG} failed the acceptance gate, the SLO load test or the ZAP scan; dev was restored to ${GOOD_TAG}"
           exit 1
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -430,7 +510,7 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   can-i-deploy-prod:
     name: Can I deploy (prod)
-    needs: [resolve, gate, k6]
+    needs: [resolve, gate, k6, zap]
     runs-on: ubuntu-latest
     environment: pact-broker
     permissions: {}
@@ -461,7 +541,7 @@ jobs:
 
   deploy-prod:
     name: Deploy prod
-    needs: [resolve, gate, k6, can-i-deploy-prod]
+    needs: [resolve, gate, k6, zap, can-i-deploy-prod]
     runs-on: ubuntu-latest
     environment: prod          # add required reviewers here => manual approval
     permissions:
@@ -540,7 +620,7 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   announce-stage:
     name: Announce stage
-    needs: [resolve, gate, k6]
+    needs: [resolve, gate, k6, zap]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -615,7 +695,7 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   record-stage:
     name: Record deployment (stage)
-    needs: [resolve, gate, k6]
+    needs: [resolve, gate, k6, zap]
     runs-on: ubuntu-latest
     environment: pact-broker
     permissions: {}

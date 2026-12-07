@@ -633,6 +633,12 @@ The `@smoke` Cucumber feature runs against a real endpoint when
 GREETER_BASE_URL="$API_BASE_URL" bundle exec cucumber --tags @smoke
 ```
 
+### ZAP scan of dev
+
+CD scans the dev stack with OWASP ZAP before prod and blocks on an unaccepted
+Medium or higher finding. How to read a result, accept a risk and renew it:
+`docs/dast.md`.
+
 ## Development notes
 
 - `greeter-core` is a dependency and is never reopened, subclassed, or vendored —

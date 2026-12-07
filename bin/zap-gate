@@ -1,0 +1,170 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# zap-gate — decides whether a ZAP API scan lets a release reach prod.
+#
+#   bin/zap-gate REPORT ACCEPTED [TODAY]
+#
+# REPORT is ZAP's report_json.json. ACCEPTED is .zap/accepted-risks.yaml, a list
+# of entries with pluginid, owner, reason and expires (YYYY-MM-DD). TODAY is
+# YYYY-MM-DD and defaults to today's UTC date; only tests pass it.
+#
+# Exit status and output:
+#   0  nothing blocks: no alert has riskcode >= 2, or every such alert has an
+#      accepted risk with the same pluginid whose expires is after TODAY
+#   1  BLOCKED: at least one alert with riskcode >= 2 has no such accepted risk
+#   3  ERROR, with the reason on stderr: a report that is missing, not JSON, names
+#      no scanned site or holds a riskcode outside 0 to 3; an accepted-risks file
+#      that is missing, not a list, or has an entry without pluginid, owner,
+#      reason or expires, with an expires that is not a YYYY-MM-DD date, or with
+#      an expires more than 90 days after TODAY; a wrong argument
+#
+# Exit 1 only ever means blocked. Ruby exits 1 on an uncaught exception, so every
+# StandardError is caught below and becomes exit 3.
+#
+# Output: the counts by risk, then one line per blocking alert with its pluginid,
+# name and instance count. Only those three fields are read from an alert, so
+# request and response data in the report is never printed. Every line starts
+# with fixed text, and report text is stripped of control characters, so it
+# cannot start a workflow command in the log.
+#
+# Only the Ruby standard library is used: the zap job installs no bundle.
+
+require 'date'
+require 'json'
+require 'yaml'
+
+class GateError < StandardError; end
+
+RISKS = { '3' => 'High', '2' => 'Medium', '1' => 'Low', '0' => 'Informational' }.freeze
+MAX_DAYS_AHEAD = 90
+MAX_NAME = 120
+DATE_FORMAT = /\A\d{4}-\d{2}-\d{2}\z/
+REQUIRED_FIELDS = %w[pluginid owner reason expires].freeze
+
+def fail_gate(message)
+  raise GateError, message
+end
+
+def clean(text)
+  text.to_s.scrub.gsub(/[[:cntrl:]\u2028\u2029]/, '').strip
+end
+
+def parse_date(value, what)
+  return value if value.is_a?(Date)
+
+  fail_gate "#{what} must be a YYYY-MM-DD date" unless value.is_a?(String) && value.match?(DATE_FORMAT)
+
+  Date.strptime(value, '%Y-%m-%d')
+rescue Date::Error
+  fail_gate "#{what} must be a real YYYY-MM-DD date"
+end
+
+def read_text(path, what)
+  File.read(path)
+rescue SystemCallError => e
+  fail_gate "cannot read #{what} #{path}: #{e.class}"
+end
+
+def validate_entry(entry, index, today)
+  fail_gate "accepted-risks entry #{index + 1} is not a mapping" unless entry.is_a?(Hash)
+
+  REQUIRED_FIELDS.each do |field|
+    fail_gate "accepted-risks entry #{index + 1} has no #{field}" if entry[field].to_s.strip.empty?
+  end
+  expires = parse_date(entry['expires'], "accepted-risks entry #{index + 1} expires")
+  if (expires - today) > MAX_DAYS_AHEAD
+    fail_gate "accepted-risks entry #{index + 1} expires #{expires}, more than #{MAX_DAYS_AHEAD} days after #{today}"
+  end
+  [entry['pluginid'].to_s.strip, expires]
+end
+
+def load_accepted(path, today)
+  read_text(path, 'accepted-risks file')
+  list = YAML.safe_load_file(path, permitted_classes: [Date])
+  fail_gate "#{path} must be a YAML list" unless list.is_a?(Array)
+
+  list.each_with_index.map { |entry, index| validate_entry(entry, index, today) }
+rescue Psych::Exception => e
+  fail_gate "cannot parse #{path}: #{e.class}"
+end
+
+def load_report(path)
+  doc = JSON.parse(read_text(path, 'report'))
+  sites = doc.is_a?(Hash) ? doc['site'] : nil
+  fail_gate 'report names no scanned site' unless sites.is_a?(Array) && !sites.empty?
+
+  sites.flat_map do |site|
+    fail_gate 'report has a site without an alerts list' unless site.is_a?(Hash) && site['alerts'].is_a?(Array)
+
+    site['alerts']
+  end
+rescue JSON::ParserError
+  fail_gate "#{path} is not valid JSON"
+end
+
+def instance_count(alert)
+  Integer(alert['count'].to_s, 10)
+rescue ArgumentError
+  alert['instances'].is_a?(Array) ? alert['instances'].size : 0
+end
+
+def risk_of(alert)
+  fail_gate 'report has an alert that is not an object' unless alert.is_a?(Hash)
+
+  code = alert['riskcode'].to_s
+  fail_gate 'report has an alert with a riskcode outside 0 to 3' unless RISKS.key?(code)
+
+  code
+end
+
+def accepted?(alert, accepted, today)
+  id = alert['pluginid'].to_s.strip
+  accepted.any? { |accepted_id, expires| accepted_id == id && expires > today }
+end
+
+def printable_id(alert)
+  id = clean(alert['pluginid'])
+  id.match?(/\A[\w.-]+\z/) ? id : '?'
+end
+
+def printable_name(alert)
+  name = clean(alert['name'] || alert['alert'])[0, MAX_NAME]
+  name.empty? ? '?' : name
+end
+
+def report_counts(counts)
+  RISKS.map { |code, label| "#{label}: #{counts[code]}" }.join(', ')
+end
+
+def evaluate(alerts, accepted, today)
+  counts = Hash.new(0)
+  blocking = alerts.select do |alert|
+    code = risk_of(alert)
+    counts[code] += 1
+    code.to_i >= 2 && !accepted?(alert, accepted, today)
+  end
+  [counts, blocking]
+end
+
+def main(args)
+  fail_gate 'usage: bin/zap-gate REPORT ACCEPTED [TODAY]' unless [2, 3].include?(args.size)
+
+  report, accepted_path, today_arg = args
+  today = today_arg ? parse_date(today_arg, 'TODAY') : Time.now.utc.to_date
+  accepted = load_accepted(accepted_path, today)
+  counts, blocking = evaluate(load_report(report), accepted, today)
+  puts "ZAP alerts by risk - #{report_counts(counts)}"
+  blocking.each do |alert|
+    puts "BLOCKED pluginid=#{printable_id(alert)} name=\"#{printable_name(alert)}\" instances=#{instance_count(alert)}"
+  end
+  puts(blocking.empty? ? 'ZAP gate: PASS' : 'ZAP gate: BLOCKED')
+  blocking.empty? ? 0 : 1
+end
+
+begin
+  exit main(ARGV)
+rescue StandardError => e
+  warn "ERROR: #{e.is_a?(GateError) ? e.message : "#{e.class}: #{e.message}"}"
+  exit 3
+end
