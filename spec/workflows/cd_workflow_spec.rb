@@ -22,7 +22,7 @@ RSpec.describe 'CD workflow structure' do
 
   GATE_USES = 'greeterhq/greeter-acceptance/.github/workflows/gate.yml@v0.2.2'
   RESTORE_IF = "always() && needs.deploy-dev.result == 'success' && " \
-               "(needs.gate.result == 'failure' || needs.k6.result == 'failure')"
+               "(needs.gate.result == 'failure' || needs.k6.result == 'failure' || needs.zap.result == 'failure')"
   NEW_JOBS = %w[resolve gate restore-dev announce-stage announce-prod].freeze
 
   def job(name)
@@ -209,7 +209,7 @@ RSpec.describe 'CD workflow structure' do
       deploy = index_of_step('restore-dev') { |s| s['run'].to_s.include?('sam deploy') }
       smoke = index_of_step('restore-dev') { |s| s['run'].to_s.include?('bin/smoke') }
 
-      expect(needs('restore-dev')).to contain_exactly('resolve', 'deploy-dev', 'gate', 'k6')
+      expect(needs('restore-dev')).to contain_exactly('resolve', 'deploy-dev', 'gate', 'k6', 'zap')
       expect(restore['environment']).to eq('dev')
       expect(restore['permissions']).to eq({ 'id-token' => 'write', 'contents' => 'read' })
       expect(runs('restore-dev').join("\n")).to include('gh release download')

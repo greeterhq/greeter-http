@@ -1,0 +1,34 @@
+openapi: 3.1.0
+info:
+  title: fixture-api
+  version: 1.0.0
+paths:
+  /greetings:
+    post:
+      operationId: createGreeting
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GreetingRequest'
+      responses:
+        '201':
+          description: Created.
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+  schemas:
+    GreetingRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string

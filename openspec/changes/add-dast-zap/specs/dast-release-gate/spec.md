@@ -37,6 +37,10 @@ Scans the dev stack with an OWASP ZAP API scan after the load test and stops a r
 - **WHEN** the `zap` job is read
 - **THEN** every `actions/checkout`, `ruby/setup-ruby` and `zaproxy/action-api-scan` step is referenced as `owner/repo@<40 hex characters>`
 
+#### Scenario: A stuck scan cannot hold the deploy queue
+- **WHEN** the `zap` job is read
+- **THEN** it has `timeout-minutes: 40`
+
 #### Scenario: The scan job holds only what it needs
 - **WHEN** the `zap` job is read
 - **THEN** its permissions are exactly `contents: read`, it has no `environment` and no `aws-actions/configure-aws-credentials` step, and every `actions/checkout` step has `persist-credentials: false`

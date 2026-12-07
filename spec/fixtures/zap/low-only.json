@@ -1,0 +1,42 @@
+{
+  "@programName": "ZAP",
+  "@version": "2.16.1",
+  "@generated": "Mon, 1 Jun 2026 09:00:00",
+  "site": [
+    {
+      "@name": "https://dev.example.com",
+      "@host": "dev.example.com",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "10036",
+          "alertRef": "10036",
+          "alert": "Server Leaks Version Information via \"Server\" HTTP Response Header Field",
+          "name": "Server Leaks Version Information via \"Server\" HTTP Response Header Field",
+          "riskcode": "1",
+          "confidence": "3",
+          "riskdesc": "Low (High)",
+          "count": "2",
+          "instances": [
+            { "uri": "https://dev.example.com/greetings", "method": "POST", "evidence": "ZAP-MARKER-BODY-4c1e" },
+            { "uri": "https://dev.example.com/greetings", "method": "POST", "evidence": "ZAP-MARKER-BODY-4c1e" }
+          ]
+        },
+        {
+          "pluginid": "10049",
+          "alertRef": "10049",
+          "alert": "Non-Storable Content",
+          "name": "Non-Storable Content",
+          "riskcode": "0",
+          "confidence": "2",
+          "riskdesc": "Informational (Medium)",
+          "count": "1",
+          "instances": [
+            { "uri": "https://dev.example.com/greetings", "method": "POST", "evidence": "ZAP-MARKER-BODY-4c1e" }
+          ]
+        }
+      ]
+    }
+  ]
+}

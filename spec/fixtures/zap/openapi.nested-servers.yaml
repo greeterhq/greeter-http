@@ -1,0 +1,13 @@
+openapi: 3.1.0
+info:
+  title: fixture-api
+  version: 1.0.0
+paths:
+  /greetings:
+    post:
+      operationId: createGreeting
+      servers:
+        - url: relative-elsewhere
+      responses:
+        '201':
+          description: Created.

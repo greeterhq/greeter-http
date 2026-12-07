@@ -1,0 +1,5 @@
+# Same entry as accepted-medium.yaml. With TODAY = 2026-06-01 this expires 91 days ahead.
+- pluginid: '10038'
+  owner: security@example.com
+  reason: Fixture entry; the response is JSON and a CSP header adds nothing.
+  expires: 2026-08-31
