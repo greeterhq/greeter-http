@@ -1,0 +1,29 @@
+{
+  "@programName": "ZAP",
+  "@version": "2.16.1",
+  "@generated": "Mon, 1 Jun 2026 09:00:00",
+  "site": [
+    {
+      "@name": "https://dev.example.com",
+      "@host": "dev.example.com",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "40018",
+          "alertRef": "40018",
+          "alert": "SQL Injection",
+          "name": "SQL Injection",
+          "riskcode": "3",
+          "confidence": "2",
+          "riskdesc": "High (Medium)",
+          "count": "2",
+          "instances": [
+            { "uri": "https://dev.example.com/greetings", "method": "POST", "attack": "' OR '1'='1", "evidence": "ZAP-MARKER-BODY-4c1e" },
+            { "uri": "https://dev.example.com/greetings", "method": "POST", "attack": "1 UNION SELECT 1", "evidence": "ZAP-MARKER-BODY-4c1e" }
+          ]
+        }
+      ]
+    }
+  ]
+}

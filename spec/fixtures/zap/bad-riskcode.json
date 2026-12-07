@@ -1,0 +1,28 @@
+{
+  "@programName": "ZAP",
+  "@version": "2.16.1",
+  "@generated": "Mon, 1 Jun 2026 09:00:00",
+  "site": [
+    {
+      "@name": "https://dev.example.com",
+      "@host": "dev.example.com",
+      "@port": "443",
+      "@ssl": "true",
+      "alerts": [
+        {
+          "pluginid": "10038",
+          "alertRef": "10038-1",
+          "alert": "Content Security Policy (CSP) Header Not Set",
+          "name": "Content Security Policy (CSP) Header Not Set",
+          "riskcode": "7",
+          "confidence": "3",
+          "riskdesc": "Unknown (High)",
+          "count": "1",
+          "instances": [
+            { "uri": "https://dev.example.com/greetings", "method": "POST", "evidence": "ZAP-MARKER-BODY-4c1e" }
+          ]
+        }
+      ]
+    }
+  ]
+}

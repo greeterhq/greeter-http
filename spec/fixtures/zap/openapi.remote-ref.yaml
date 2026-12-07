@@ -1,0 +1,17 @@
+openapi: 3.1.0
+info:
+  title: fixture-api
+  version: 1.0.0
+paths:
+  /greetings:
+    post:
+      operationId: createGreeting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'https://schemas.example.org/greeting-request.json'
+      responses:
+        '201':
+          description: Created.
