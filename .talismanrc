@@ -132,7 +132,15 @@ fileignoreconfig:
 - filename: spec/support/repo_trace_formatter.rb
   checksum: cdbf6ea6b55a65e9be04cb928ac0bb9ee9a67ea5da0e5b3f40d324115b81502d
 - filename: spec/workflows/cd_workflow_spec.rb
-  checksum: 3eaf093599f2b5fd2364f2d54e4a26d1bb01b6681634be796a5eee4a959d3ab4  
+  checksum: 3eaf093599f2b5fd2364f2d54e4a26d1bb01b6681634be796a5eee4a959d3ab4
+- filename: openspec/changes/add-dast-zap/tasks.md
+  checksum: 0afad467a2c88811ec6be3a1c719ce0d9320d60b3b8697b6f2b5dd295bdd5e89
+- filename: openspec/changes/add-dast-zap/specs/dast-release-gate/spec.md
+  checksum: eb296f0cd27221957df939beb4e25d2a4152b6a2fa20e769ea249ae8fe125785
+- filename: openspec/changes/add-dast-zap/design.md
+  checksum: f043ddedceba35b28c482e4124087bc4708217462b09360a78b02259ff697854
+- filename: openspec/changes/add-dast-zap/specs/acceptance-gated-release/spec.md
+  checksum: 34d646dce9827840c1ca35f141b811215de4828590be07ebad90da884afae974  
 - filename: openspec/config.yaml
   checksum: e3a1bcecd66c30e5fe2b977dca8604281de0ffc2b8133a1183a5aa6ba92790be
 - filename: openspec/changes/add-opentelemetry/specs/request-telemetry/spec.md
