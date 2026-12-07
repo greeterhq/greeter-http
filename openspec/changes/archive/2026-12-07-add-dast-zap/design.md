@@ -149,3 +149,29 @@ Checked and not affected:
 2. If the first run blocks on a finding, fix it or accept it with an owner and an expiry, and cut a new release.
 3. Rollback: revert the commit. `zap` disappears and the pipeline is as before.
 
+## Verification
+
+Commit 748ec3e, merged in PR #50 as bce9acf, released as v0.5.28.
+
+**Local proof (2026-12-07).** ZAP imported 2 URLs and probed 26. It reported 117 PASS, 0 FAIL and 3 WARN, and exited 2. `bin/zap-gate` printed High 0, Medium 0, Low 3, Informational 2 and PASS (exit 0). The report had one `site` entry, for the dev host, and the empty-`site` rule did not misfire. That scan had alerts (3 Low, 2 Informational), so S3's assumption that ZAP also writes a `site` entry for a scanned site with no alerts at all is not observed; if a release scans with zero alerts and the gate exits 3 on "no scanned site", relax the rule then.
+
+**Release.** CD run https://github.com/greeterhq/greeter-http/actions/runs/47781998637 (v0.5.28). Every job succeeded except `Restore dev` and `Record deployment (restored stage)`, which were skipped, as expected when nothing failed. The `ZAP API scan (dev)` job took 1 min 31 s, far below the 10 to 25 minute estimate in D8, and uploaded `zap-dev` with `report_json.json`, `report_md.md` and `report_html.html`. The gate printed PASS.
+
+**Findings.** Three Low findings, all on `POST /greetings` (201):
+
+| pluginid | Finding |
+|---|---|
+| 10021 | X-Content-Type-Options Header Missing |
+| 10035 | Strict-Transport-Security Header Not Set |
+| 90004 | Cross-Origin-Resource-Policy Header Missing or Invalid |
+
+They are below the Medium threshold, so they are not accepted risks and `.zap/accepted-risks.yaml` stays empty. They are recorded as a follow-up: set these response headers.
+
+**`bin/zap-target` and `tmp/`.** It creates only the last missing folder of OUT, one level. That is enough for `tmp/openapi.dev.yaml` in CI.
+
+**Post-release check (v0.5.28, scan window 2026-12-07 08:41 to 08:43 UTC).** Observed with exact CloudWatch metric queries on the dimension set `[Service, Stack, Synthetic]`, summed over one 120-second period, and on the full job log and the `zap-dev` report:
+- **Synthetic split:** `Requests` with `Synthetic=true` was 131. `Requests` with `Synthetic=false` returned an empty value list (`syn_false` empty), and listing the `Synthetic=false` series that exist for dev returned `[]`, so that series has never been emitted on dev. Result: zero `Synthetic=false` requests on the dev stack during the scan window. S4 holds: ZAP's header replacer marked every request as synthetic, including those from fuzzing the declared `X-Greeter-Synthetic` parameter.
+- **Add-ons:** no add-on lines in the full job log (464 lines checked, 0 lines mention add-ons); ZAP's internal `zap.log` is not captured. S11 is therefore not observed in the job log, and not ruled out inside the container.
+- **Site entries:** the `zap-dev` report has one site entry, `https://q2ypn34esg.execute-api.eu-west-2.amazonaws.com`, with 5 alerts (the 3 Low and 2 Informational the gate counted). It is the dev host and differs from the prod host committed in `smoke-prod.yml` (`dhsuw1brrc`), so ZAP did not touch prod.
+- **The `b8a594e` commit:** the value `b8a594ea514ff44cadb5342986c68b1eac6e22ed` appears once, on line 5 of the job log, labelled `Commit:`. It is not the v0.5.28 tag object (`36b0e40dcc61172744a57f10f9e5fb430d4904db`) and not the commit that tag points to (`bce9acf1d03570416b90611f70edc12979441459`, which is also the run's `head_sha`). The GitHub API reports no such commit in greeterhq/greeter-http, and the owner's `git cat-file` could not find it. It is not a greeter-http object, so it is not recorded as a release commit; the log gives no further context.
+
