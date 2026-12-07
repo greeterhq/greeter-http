@@ -191,10 +191,12 @@ fileignoreconfig:
   checksum: f9a2a9d26ef5a9ceb3cc03611b173fd145cc4846d20a393c8392b50ed728c838
 - filename: openspec/specs/api-description/spec.md
   checksum: c5f82267423e0fd46eb6b27990c3cc7eb1eb00cc6273e0350990a0792dee86ca
+- filename: openspec/specs/dast-release-gate/spec.md
+  checksum: cccb8eea5c41df5890d9b8bcf061b8875c9fb73bda077afe72582aac5c9e1b80
 - filename: openspec/specs/live-docs-traceability/spec.md
   checksum: edc1a316370ec7e4348659d4708e7f6516ced7d1cd5b97874c6366bf25d3a700
 - filename: openspec/specs/acceptance-gated-release/spec.md
-  checksum: fe44ce927f5bccf9fbe200331da8e989c1a11ff1b481a03b0369217e318164c3  
+  checksum: 8c1fc0a236bda3e34eb3402b3745158a9734af5f5261d3799dc3b5a5de8b3274  
 - filename: openspec/specs/greeting-counter/spec.md
   checksum: 6f96e629eca6fc135e9dd6ba0f1bf247ca52b07dee832acb1ec17a36bffcd4b9
 - filename: openspec/specs/pact-provider-verification/spec.md

@@ -32,10 +32,13 @@ Tests carry `requirement:` and `scenario:` metadata with the slugs of the spec h
 
 - [x] 4.1 Document how to read the report, add an accepted risk and renew it, in `docs/` (a short `docs/dast.md`, linked from `README.md`). Verify the documented `bin/zap-gate` command runs as written against a fixture.
 - [x] 4.2 Run `bundle exec rspec`, `bundle exec cucumber`, `bundle exec rubocop`, `sam validate --lint -t infra/template.yaml` and `openspec validate add-dast-zap --strict --no-interactive`; all pass. `sam validate` needs the SAM CLI on the Mac; if `sam` is not found, report that and carry on with the rest. Verify `git status` shows no changes to existing files under `spec/` or `features/`.
-- [ ] 4.3 The owner commits `feat(add-dast-zap): ...`.
+- [x] 4.3 The owner commits `feat(add-dast-zap): ...`.
 
 ## Workflow follow-up
 
 - Archive the change after review and after the first release has run the scan.
 - Check the first real scan's duration, 429 count and dev alarm state against design D8 and D9.
-- Check on the first real scan (design S3, S4, S11): the report has a `site` entry for the dev host when there are no alerts; `Requests` with `Synthetic=false` on the dev stack is zero during the scan window; the ZAP log shows no add-on downloads, or any that appear are noted.
+- Checked on the first real scan, v0.5.28, 2026-12-07 (design S3, S4, S11; evidence in design.md "Verification"):
+  - Site entries: the `zap-dev` report has one, `https://q2ypn34esg.execute-api.eu-west-2.amazonaws.com`, with 5 alerts. A report with no alerts at all was not observed.
+  - `Requests` with `Synthetic=false` on the dev stack, 08:41 to 08:43 UTC: zero (the query returned no values, and no `Synthetic=false` series exists for dev). `Synthetic=true` was 131.
+  - Add-ons: no add-on lines in the full job log (464 lines checked); ZAP's internal `zap.log` is not captured.
