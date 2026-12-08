@@ -1,13 +1,15 @@
-# actionlint 1.7.12's bundled metadata for actions/create-github-app-token@v3
+# actionlint 1.7.12's bundled metadata for actions/create-github-app-token (v3)
 # still requires app-id and has no client-id. cd.yml (announce) and ci.yml
 # (notify-docs) both pass client-id, as the action's v3 documentation says.
+# The patterns match on the action name up to "@", not on the tag, because the
+# workflows pin the action by commit SHA (see bin/check-action-pins).
 # Remove this once actionlint lists client-id.
 paths:
   .github/workflows/cd.yml:
     ignore:
-      - 'missing input "app-id" which is required by action .*actions/create-github-app-token@v3'
-      - 'input "client-id" is not defined in action .*actions/create-github-app-token@v3'
+      - 'missing input "app-id" which is required by action .*actions/create-github-app-token@'
+      - 'input "client-id" is not defined in action .*actions/create-github-app-token@'
   .github/workflows/ci.yml:
     ignore:
-      - 'missing input "app-id" which is required by action .*actions/create-github-app-token@v3'
-      - 'input "client-id" is not defined in action .*actions/create-github-app-token@v3'
+      - 'missing input "app-id" which is required by action .*actions/create-github-app-token@'
+      - 'input "client-id" is not defined in action .*actions/create-github-app-token@'

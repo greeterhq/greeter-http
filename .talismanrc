@@ -2,13 +2,13 @@ fileignoreconfig:
 - filename: .github/actionlint.yaml
   checksum: d1b5ff1f231f742e1825e63723c4858614a343aafcec95567b92676794e2af34
 - filename: .github/workflows/cd.yml
-  checksum: 14940fedd35ebd40aa2b2f2afc368e929e3d51e4f2b1f724cca45c42519774cb
+  checksum: e60e6d3aec9af243ca87d2060e6a246bac7e6de00b64e0e777816dd2a63db22d
 - filename: .github/workflows/ci.yml
-  checksum: f5d9b8e80926ae611cd61f57d4a173dd646fdea727c1a5a347823b89dede793d
+  checksum: 5daeed6d5aa5379d7c8065b81c1cde14c8a382c22fdd013c5c9589c70ad1eff3
 - filename: .github/workflows/slo-report.yml
   checksum: a9602183c8039d540d6e83004423e80e64ef2146d1ec44a622171f73b5511925
 - filename: .github/workflows/smoke-prod.yml
-  checksum: 9a00829b44539bfa1813e02a2e90da6aa6e0246d6d7254d82995f41ec23169c3
+  checksum: 325416f062f3d6387685400a310b0d6e8f4b1ea1ed8db2fe53ff72eb8d470129
 - filename: spec/security/http_security_spec.rb
   checksum: 77ff48c901c3d0f87fdfaed914f441dad09b85427fe837ff9e2e3bd0fbbbbab2
 - filename: .kiro/prompts/opsx-continue.prompt.md
@@ -68,7 +68,7 @@ fileignoreconfig:
 - filename: Gemfile.lock
   checksum: fd50f014980f7661080861fb865126247b6b1518092f2bdbe3414f23c9df8bdb
 - filename: README.md
-  checksum: befb6ba7414aa5424c5c6b14074ca066db747def2d837b0dcfa7c5ab3ec0487e
+  checksum: b01c5c8b8d78d0a249daec47c45652d329f2ea14c18db461c5ca6a31c2e054d4
 - filename: env.json.example
   checksum: c47854a93d461be8ceeb4f99d185ec7523b61623326e4d0742eed1d65d4100a5
 - filename: bin/cold-start-gate
@@ -132,7 +132,7 @@ fileignoreconfig:
 - filename: spec/support/repo_trace_formatter.rb
   checksum: cdbf6ea6b55a65e9be04cb928ac0bb9ee9a67ea5da0e5b3f40d324115b81502d
 - filename: spec/workflows/cd_workflow_spec.rb
-  checksum: 3eaf093599f2b5fd2364f2d54e4a26d1bb01b6681634be796a5eee4a959d3ab4
+  checksum: 504bd38362454e03231c9a5295c52a447f88bc011573f79272ff603b39c117dc
 - filename: spec/workflows/cd_zap_spec.rb
   checksum: a3e21170ca74523124ee25e8e21d553d55801d5eab4c34b623fcb066510c4a0c
 - filename: bin/zap-gate
@@ -210,7 +210,7 @@ fileignoreconfig:
 - filename: openspec/specs/version-headers/spec.md
   checksum: 89741717be026b623707137c25f68faf92a264e7cf73ff1ed981563e9f02a10c
 - filename: spec/workflows/smoke_prod_workflow_spec.rb
-  checksum: c31391ef090c541c925c7ca072324bbabfbf70d08bceeba3dbc78e5dfe87f8ea
+  checksum: 0ba5cb3e73a10689d138e4190db324497857e8936f1029cab1f43a15e0aa76e0
 - filename: perf/http_bench.rb
   checksum: fb6fe61e814be384a6d52c6d22e2b99eb692053d80343d45b4608013785af93a
 - filename: perf/k6/slo.js
@@ -315,7 +315,7 @@ fileignoreconfig:
 - filename: spec/workflows/cd_k6_spec.rb
   checksum: 705bfcb9fbb2c7ee0a7eba9bc5795245bbf9f954a0f53cd5d31ebe4c69d45f45
 - filename: spec/workflows/ci_workflow_spec.rb
-  checksum: 2578fb1c2960483759351a72c7a621e27fa1a441dee76062d27d9b061ddf1252
+  checksum: 725cbe470327d6568898668059a28482ae4d3df17023cccaac9190342380daca
 - filename: spec/workflows/pact_cd_spec.rb
   checksum: 74b22f14c2a4f642e8c96df88db7834797b12c9addcfa3545b385394dab8e9e5
 - filename: spec/workflows/ci_pact_trace_spec.rb
@@ -331,7 +331,7 @@ fileignoreconfig:
 - filename: openspec/changes/add-dependency-scanning/specs/dependency-scanning/spec.md
   checksum: ef085e1b1098e1178d9ab247d5bdd42c0fcae1e9b213cd07413cc544174d69a9
 - filename: openspec/changes/add-dependency-scanning/tasks.md
-  checksum: 472fd997a0664eb64ef98c4cfa11379a2050c73e14d1c1149b03c7092ca11dee
+  checksum: 5b1756ffbe32e532ae48f18ec835bb499703e78e94af2feebf29804604a6c54b
 - filename: openspec/changes/add-dependency-scanning/design.md
   checksum: 052067e21a80f10d9f48e9a66ac2a0ef1a425914eb826fd6759ac86ef17e13ea
 - filename: spec/fixtures/action_pins/sha_without_comment.yml
@@ -343,7 +343,7 @@ fileignoreconfig:
 - filename: spec/bin/check_action_pins_spec.rb
   checksum: bd3cfb3f432072b49f6d8a2769a207f5edb11e2e12baa8b350b505c0ff692537
 - filename: spec/fixtures/action_pins/tag_only.yml
-  checksum: 01df91d606bf29c72bdf2469bdea72f691fa46df447d5e72e8fb3bc4fe762d14
+  checksum: 325416f062f3d6387685400a310b0d6e8f4b1ea1ed8db2fe53ff72eb8d470129
 - filename: spec/security/advisory_scan_spec.rb
   checksum: 32a241c5b0a0ec0d6ad09991db07f695d4a644f54361aebaf808a9dcd9ec6516
 - filename: spec/workflows/security_ci_spec.rb

@@ -1,0 +1,65 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Checks that every `uses:` in the given workflow files is pinned.
+#
+#   bin/check-action-pins FILE...
+#
+# Rules (add-dependency-scanning):
+# - `./local` actions and `docker://` references are not checked.
+# - greeterhq/greeter-acceptance/... reusable workflows are accepted only at a
+#   vX.Y.Z suite tag.
+# - Every other reference must be owner/repo[/path]@<40 hex> followed on the
+#   same line by a comment containing an exact vX.Y.Z tag.
+# - Exception: an action listed in MAJOR_ONLY publishes only major tags, so its
+#   comment may be a major tag vN. Every action not in that list needs vX.Y.Z.
+#
+# Prints "FILE:LINE: ACTION: reason" per problem and exits 1, else exits 0.
+# It cannot check offline that the comment tag resolves to the SHA.
+# Stdlib only; not packaged with the gem.
+
+ACCEPTANCE = %r{\Agreeterhq/greeter-acceptance/}
+USES = /\A\s*(?:-\s+)?uses:\s*(?<ref>[^\s#]+)\s*(?<comment>#.*)?\z/
+SUITE_TAG = /\Av\d+\.\d+\.\d+\z/
+FULL_SHA = /\A\h{40}\z/
+TAG_COMMENT = /\A#\s*v\d+\.\d+\.\d+(?:\s|\z)/
+MAJOR_ONLY = ['aws-actions/setup-sam'].freeze
+MAJOR_COMMENT = /\A#\s*v\d+(?:\s|\z)/
+
+def problem_for(ref, comment)
+  return nil if ref.start_with?('./', 'docker://')
+
+  action, version = ref.split('@', 2)
+  return 'no version, expected a commit SHA' if version.nil?
+
+  if ACCEPTANCE.match?(action)
+    return nil if SUITE_TAG.match?(version)
+
+    return 'greeter-acceptance reusable workflows must use a vX.Y.Z suite tag'
+  end
+
+  return 'referenced by tag or branch, expected a 40-character commit SHA' unless FULL_SHA.match?(version)
+  return nil if MAJOR_ONLY.include?(action) && MAJOR_COMMENT.match?(comment.to_s)
+  return 'SHA has no exact vX.Y.Z tag comment' unless TAG_COMMENT.match?(comment.to_s)
+
+  nil
+end
+
+files = ARGV
+if files.empty?
+  warn 'usage: check-action-pins FILE...'
+  exit 2
+end
+
+problems = files.flat_map do |file|
+  File.readlines(file, chomp: true).each_with_index.filter_map do |line, index|
+    match = USES.match(line)
+    next unless match
+
+    reason = problem_for(match[:ref], match[:comment])
+    "#{file}:#{index + 1}: #{match[:ref]}: #{reason}" if reason
+  end
+end
+
+puts problems
+exit(problems.empty? ? 0 : 1)
