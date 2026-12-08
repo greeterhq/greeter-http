@@ -269,7 +269,7 @@ and record the result here and in ADR 0003:
 
 | Measurement | Cold starts | Mean (ms) | p95 (ms) | Date | Gate result |
 |---|---|---|---|---|---|
-| After | pending | pending | pending | pending: earliest 2026-12-08T12:31Z | pending (PASS, STOP or INSUFFICIENT) |
+| After | 136 | 1097.2 | 1242.0 | 2026-12-08 (5,770 min since 2026-12-04T12:30:56Z) | STOP, accepted by the owner (ADR 0003) |
 
 Holding the release means not promoting to prod. No CD workflow change is part
 of this change (assumption). Nothing passes automatically: a `STOP` or

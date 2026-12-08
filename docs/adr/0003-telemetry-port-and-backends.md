@@ -77,8 +77,12 @@ accepts the regression, recording the reason in this ADR, or changes the design.
 The After measurement counts only cold starts after the deploy: `WINDOW_MINUTES`
 is the number of minutes since Deploy dev finished (2026-12-04T12:30:56Z), and
 the script is run no earlier than 2026-12-08T12:31Z. If `bin/cold-start-gate`
-exits 2, it is run again a day later. Status: pending, earliest 2026-12-08T12:31Z.
+exits 2, it is run again a day later. Status: measured 2026-12-08, STOP, accepted by the owner (see the accepted finding below).
 The measured result is recorded in the After row of the change's `design.md`.
+
+### Accepted finding: cold-start regression
+
+Measured on 2026-12-08 over the 5,770 minutes after Deploy dev (2026-12-04T12:30:56Z): 136 cold starts, Init Duration min / max 794.0 / 1806.0 ms, mean 1097.2 ms, p95 1242.0 ms. `bin/cold-start-gate` printed `STOP`: the mean is 427.1 ms above the 670.1 ms baseline, and the limit is 720.1 ms. The owner accepts the regression. In the same window, `HttpLatencyP95Alarm` on `greeter-http-dev` was in ALARM only once, for one minute (2026-12-05T12:22:49Z to 12:23:49Z). That was during the deliberate v0.5.27 k6-latency failing-path release. Every other dev alarm went only from INSUFFICIENT_DATA to OK. Follow-up (Phase 9): measure `MemorySize` 512 against 256, then the fallback designs in the add-opentelemetry design (build the tracer provider lazily, require the OTel gems lazily, trim the collector config).
 
 ## Consequences
 
