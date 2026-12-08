@@ -346,7 +346,7 @@ RSpec.describe 'CD workflow structure' do
       %w[announce-stage announce-prod].each do |name|
         mint = mint_step(name)
 
-        expect(mint['uses']).to eq('actions/create-github-app-token@v3')
+        expect(mint['uses']).to start_with('actions/create-github-app-token@')
         expect(mint['with']).to include(
           'client-id' => '${{ vars.DISPATCH_APP_CLIENT_ID }}',
           'private-key' => '${{ secrets.DISPATCH_APP_PRIVATE_KEY }}',

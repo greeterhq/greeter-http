@@ -1,0 +1,9 @@
+name: fixture
+"on": push
+jobs:
+  at-tag:
+    uses: greeterhq/greeter-acceptance/.github/workflows/suite.yml@v1.2.3
+  at-main:
+    uses: greeterhq/greeter-acceptance/.github/workflows/suite.yml@main
+  at-sha:
+    uses: greeterhq/greeter-acceptance/.github/workflows/suite.yml@3d3c42e5aac5ba805825da76410c181273ba90b1 # v1.2.3

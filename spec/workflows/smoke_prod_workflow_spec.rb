@@ -125,10 +125,10 @@ RSpec.describe 'Prod smoke workflow structure' do
      scenario: 'smoke-checks-out-the-triggering-commit' do
     checkout, setup_ruby = steps.first(2)
 
-    expect(checkout['uses']).to eq('actions/checkout@v5')
+    expect(checkout['uses']).to start_with('actions/checkout@')
     expect(checkout.fetch('with', {})).not_to have_key('ref')
     expect(checkout.fetch('with', {})['persist-credentials']).to be(false)
-    expect(setup_ruby['uses']).to eq('ruby/setup-ruby@v1')
+    expect(setup_ruby['uses']).to start_with('ruby/setup-ruby@')
     expect(setup_ruby.fetch('with', {})['bundler-cache']).to be(true)
   end
 

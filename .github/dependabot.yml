@@ -1,0 +1,28 @@
+version: 2
+updates:
+  - package-ecosystem: bundler
+    directory: "/"
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+    # The owner re-pins the acceptance suite by hand: gate.yml@vX.Y.Z and
+    # acceptance_ref in cd.yml change together (bin/check-acceptance-ref).
+    ignore:
+      - dependency-name: "greeterhq/greeter-acceptance*"
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch

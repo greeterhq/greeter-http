@@ -159,7 +159,7 @@ RSpec.describe 'ci.yml contract' do
   describe 'notify-docs',
            requirement: 'ci-publishes-the-trace-on-main-and-weekly',
            scenario: 'notify-docs-dispatches-docs-refresh' do
-    let(:mint) { find_step('notify-docs', uses: 'actions/create-github-app-token@v3') }
+    let(:mint) { find_step('notify-docs', uses: 'actions/create-github-app-token@') }
     let(:dispatch) { find_step('notify-docs', run: 'gh api') }
 
     it 'needs functional, has no token rights and uses the same gate', :aggregate_failures do
@@ -183,7 +183,7 @@ RSpec.describe 'ci.yml contract' do
   describe 'credentials',
            requirement: 'ci-publishes-the-trace-on-main-and-weekly',
            scenario: 'workflow-credentials-are-least-privilege' do
-    let(:mint) { find_step('notify-docs', uses: 'actions/create-github-app-token@v3') }
+    let(:mint) { find_step('notify-docs', uses: 'actions/create-github-app-token@') }
     let(:dispatch) { find_step('notify-docs', run: 'gh api') }
 
     # The steps that handle the trace, plus the notify-docs and api-diff scripts.
@@ -284,7 +284,7 @@ RSpec.describe 'ci.yml contract' do
            requirement: 'breaking-changes-to-openapi-yaml-fail-pull-requests',
            scenario: 'the-comparison-is-configured-as-specified' do
     let(:presence) { job_steps('api-diff').find { |step| step['run'].to_s.include?('git cat-file') } || {} }
-    let(:oasdiff) { find_step('api-diff', uses: 'oasdiff/oasdiff-action/breaking@v0') }
+    let(:oasdiff) { find_step('api-diff', uses: 'oasdiff/oasdiff-action/breaking@') }
 
     it 'runs only for pull requests, with read-only contents', :aggregate_failures do
       expect(condition(job('api-diff')['if'])).to eq("github.event_name == 'pull_request'")
@@ -292,7 +292,7 @@ RSpec.describe 'ci.yml contract' do
     end
 
     it 'checks out the full history without persisting credentials' do
-      expect(find_step('api-diff', uses: 'actions/checkout@v5')['with'])
+      expect(find_step('api-diff', uses: 'actions/checkout@')['with'])
         .to include('fetch-depth' => 0, 'persist-credentials' => false)
     end
 
@@ -313,7 +313,7 @@ RSpec.describe 'ci.yml contract' do
            requirement: 'breaking-changes-to-openapi-yaml-fail-pull-requests',
            scenario: 'a-base-without-openapi-yaml-skips-the-comparison' do
     let(:presence) { job_steps('api-diff').find { |step| step['run'].to_s.include?('git cat-file') } || {} }
-    let(:oasdiff) { find_step('api-diff', uses: 'oasdiff/oasdiff-action/breaking@v0') }
+    let(:oasdiff) { find_step('api-diff', uses: 'oasdiff/oasdiff-action/breaking@') }
 
     it 'checks whether the base branch has the file and records the answer as the output present',
        :aggregate_failures do

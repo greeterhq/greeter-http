@@ -1,0 +1,79 @@
+# Spec Delta
+
+## Purpose
+
+Keeps greeter-http's gems and CI actions free of known advisories and moving references. CI fails on a gem advisory, the release dispatch is sent only after a passing Security Test, every GitHub Action is pinned to a commit, and Dependabot proposes updates for gems and actions.
+
+## ADDED Requirements
+
+### Requirement: CI fails on a known advisory
+A CI job named "Security Test" SHALL run `bin/security-scan` with `STRICT=1`, which runs `bundle exec bundle-audit update` and then `bundle exec bundle-audit check` against the committed `Gemfile.lock`, and cfn-lint and checkov. It SHALL fail when any gem in that lockfile has a known advisory, and the output SHALL name the gem, its version and the advisory. The job SHALL have no bypass.
+
+#### Scenario: Advisory in the lockfile fails and is named
+- **WHEN** bundler-audit checks a fixture `Gemfile.lock` that pins a gem version covered by an advisory in a fixture advisory database, with no network
+- **THEN** it exits non-zero and its output names that gem, its version and the advisory id
+- Maps to: `spec/security/advisory_scan_spec.rb`
+
+#### Scenario: Security Test job audits the committed lockfile with no bypass
+- **WHEN** `.github/workflows/ci.yml`, `bin/security-scan` and `git ls-files` are read
+- **THEN** `Gemfile.lock` is tracked and `.bundler-audit.yml` is not, the job named "Security Test" runs `./bin/security-scan` with `STRICT` set to `"1"` and runs no `bundle update` or `bundle lock`, `bin/security-scan` runs `bundle exec bundle-audit update` before `bundle exec bundle-audit check`, neither file has `--ignore`, the job sets no `continue-on-error` on itself or any step, has no `if:`, and has no `${{` expression in any `run:` step
+- Maps to: `spec/workflows/security_ci_spec.rb`
+
+### Requirement: The release dispatch follows a passing Security Test
+`ci.yml` SHALL send the `deploy-release` dispatch only from the `release` job, as that job's last step. The `release` job SHALL run only for a pushed `v*` tag and SHALL need `Security Test`, so a failed `Security Test` sends no dispatch. `cd.yml` SHALL start only from that dispatch.
+
+#### Scenario: Only the release job sends the dispatch, and it needs Security Test
+- **WHEN** `.github/workflows/ci.yml` and `.github/workflows/cd.yml` are parsed
+- **THEN** exactly one step in all workflows sends `event_type=deploy-release`, it is the last step of the `release` job, that job's `if` is `startsWith(github.ref, 'refs/tags/v')`, its `needs` include the job named "Security Test", and `cd.yml` triggers only on `repository_dispatch` with type `deploy-release`
+- Maps to: `spec/workflows/security_ci_spec.rb`
+
+### Requirement: Every action is pinned to a commit SHA
+Every `uses:` in `.github/workflows/*.yml` SHALL reference a full 40-character commit SHA followed by the exact tag in a comment, and the `lint` job SHALL fail when an action is referenced by tag only. Reusable workflows from `greeterhq/greeter-acceptance` are excluded from the SHA rule and SHALL stay on a suite tag `vX.Y.Z`. `aws-actions/setup-sam` publishes only major tags, so its comment MAY be a major tag `vN`.
+
+#### Scenario: Tag-only action fails the pin check
+- **WHEN** the pin check runs on a fixture workflow with `uses: actions/checkout@v5`
+- **THEN** it exits non-zero and names the file, the line and the action
+- Maps to: `spec/bin/check_action_pins_spec.rb`
+
+#### Scenario: SHA without an exact tag comment fails the pin check
+- **WHEN** the pin check runs on a fixture workflow whose action is pinned to a 40-character SHA but has no `# vX.Y.Z` comment, or a SHA shorter than 40 characters
+- **THEN** it exits non-zero and names the file, the line and the action
+- Maps to: `spec/bin/check_action_pins_spec.rb`
+
+#### Scenario: Acceptance reusable workflows stay on a suite tag
+- **WHEN** the pin check runs on fixture workflows that call a `greeterhq/greeter-acceptance` reusable workflow at `@v1.2.3`, at `@main`, and at a SHA
+- **THEN** only the `@v1.2.3` one is accepted, and the other two are reported with file, line and action
+- Maps to: `spec/bin/check_action_pins_spec.rb`
+
+#### Scenario: Major-only action accepts a major tag comment
+- **WHEN** the pin check runs on a fixture workflow with `aws-actions/setup-sam@<40 hex> # v2` and `actions/checkout@<40 hex> # v5`
+- **THEN** it exits non-zero, reports only the `actions/checkout` line with its file, line, action and the reason "SHA has no exact vX.Y.Z tag comment", and does not report the `aws-actions/setup-sam` line
+- Maps to: `spec/bin/check_action_pins_spec.rb`
+
+#### Scenario: Workflows in this repo pin every action
+- **WHEN** the pin check runs on every file in `.github/workflows/`
+- **THEN** it reports no problem, which includes `ci.yml`, `cd.yml`, `smoke-prod.yml` and `slo-report.yml`
+- Maps to: `spec/workflows/security_ci_spec.rb`
+
+#### Scenario: Lint job installs and runs pinact
+- **WHEN** `.github/workflows/ci.yml` is parsed
+- **THEN** the `lint` job uses `actions/setup-go` with `go-version: stable`, then runs `go install github.com/suzuki-shunsuke/pinact/v5/cmd/pinact@v5.0.2` and appends `$(go env GOPATH)/bin` to `$GITHUB_PATH`, then runs `pinact run --fix=false --no-api -e '^greeterhq/greeter-acceptance/'`, in that order
+- Maps to: `spec/workflows/security_ci_spec.rb`
+
+### Requirement: Dependabot opens update PRs for bundler and GitHub Actions
+`.github/dependabot.yml` SHALL configure the `bundler` and `github-actions` ecosystems so Dependabot opens update pull requests for both, weekly, with minor and patch updates grouped and the label `dependencies`. The `github-actions` entry SHALL ignore `greeterhq/greeter-acceptance*`, whose suite tag the owner changes by hand together with `acceptance_ref`.
+
+#### Scenario: Both ecosystems update weekly
+- **WHEN** `.github/dependabot.yml` is parsed
+- **THEN** it is `version: 2` and has exactly the ecosystems `bundler` and `github-actions`, each for directory `/` with `schedule.interval` `weekly`
+- Maps to: `spec/workflows/dependabot_config_spec.rb`
+
+#### Scenario: Minor and patch updates are grouped and labelled
+- **WHEN** `.github/dependabot.yml` is parsed
+- **THEN** each ecosystem has a group whose `update-types` are exactly `minor` and `patch`, and the label `dependencies`
+- Maps to: `spec/workflows/dependabot_config_spec.rb`
+
+#### Scenario: Dependabot leaves the acceptance suite to the owner
+- **WHEN** `.github/dependabot.yml` is parsed
+- **THEN** the `github-actions` entry has an `ignore` item with `dependency-name` `greeterhq/greeter-acceptance*`, and the `bundler` entry has no ignore for it
+- Maps to: `spec/workflows/dependabot_config_spec.rb`

@@ -47,10 +47,10 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           bundler: ${{ env.BUNDLER_VERSION }}
@@ -66,7 +66,7 @@ jobs:
           jq -e '[.results[] | select(.requirement == "deployed-stage-exposes-version-headers" and .status == "passed")] | length > 0' tmp/repo-trace-smoke-prod.json
       # No `if:`, so the default success() applies: a red run uploads nothing.
       - name: Upload prod smoke trace
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: repo-trace-smoke-prod
           path: tmp/repo-trace-smoke-prod.json

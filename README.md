@@ -652,6 +652,30 @@ Medium or higher finding. How to read a result, accept a risk and renew it:
 - Collaborators are injected via keyword arguments; `app.rb` is the only
   composition root.
 
+### Dependency scanning and pinned actions
+
+- **Security Test** (`ci.yml`) runs `bin/security-scan` with `STRICT=1`:
+  bundle-audit on the committed `Gemfile.lock`, cfn-lint and checkov. It has no
+  `--ignore`, no `continue-on-error` and no `if:`. Run it locally with
+  `bin/security-scan` (missing scanners are skipped unless you set `STRICT=1`).
+- **Release gate.** Only the `release` job in `ci.yml` sends the `deploy-release`
+  dispatch, and it needs `Security Test`. `cd.yml` does not check CI itself.
+- **Dependabot** (`.github/dependabot.yml`) opens weekly PRs for bundler and
+  GitHub Actions, minor and patch grouped, label `dependencies`. It ignores
+  `greeterhq/greeter-acceptance*`: re-pin the acceptance suite by hand, changing
+  `gate.yml@vX.Y.Z` and `acceptance_ref` in `cd.yml` together
+  (`bin/check-acceptance-ref` checks they agree).
+- **Pinning.** Every `uses:` in `.github/workflows/` is a 40-character commit SHA
+  with the exact tag in a comment, except `greeterhq/greeter-acceptance`
+  reusable workflows (a `vX.Y.Z` suite tag) and `aws-actions/setup-sam`, which
+  publishes only major tags (comment `# vN`). To pin a new action, write it by
+  tag and run `pinact run -e '^greeterhq/greeter-acceptance/'`. Check with:
+
+  ```bash
+  ruby bin/check-action-pins .github/workflows/*.yml   # prints problems, exit 1
+  pinact run --fix=false --no-api -e '^greeterhq/greeter-acceptance/'  # as in CI
+  ```
+
 ### Bumping the OpenSpec CLI version
 
 The `spec-gate` CI job validates the OpenSpec change in `--strict` mode. The CLI
