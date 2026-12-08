@@ -39,8 +39,10 @@ Guard closed. No edits under `spec/` or `features/`.
 - [x] 3.4 `sam validate --lint -t infra/template.yaml`; if `sam` is not found, report that and carry on.
 - [x] 3.5 `bundle exec bundle-audit update` then `check` on the committed `Gemfile.lock`: no advisories, or each finding is shown to the owner.
 - [x] 3.6 `openspec validate add-dependency-scanning --strict --no-interactive` passes; after archive, `openspec validate --all --strict --no-interactive` passes with the written Purpose in the main spec.
-- [ ] 3.7 Owner check after merge: the repository's Dependabot page lists both ecosystems, and the first Dependabot PR's `contract` job has `PACT_BROKER_READ_TOKEN` (a Dependabot secret the owner adds) and `vars.PACT_BROKER_BASE_URL`.
-- [ ] 3.8 PR description records: the red output from 1.8, the mutation proofs from 1.6, the pinact result (count of references pinned, `pinact run --check` exit code, `bin/check-action-pins` exit code) and the URLs of the first green CI runs (pull_request and push).
+- [x] 3.7 Owner check after merge: the repository's Dependabot page lists both ecosystems, and the first Dependabot PR's `contract` job has `PACT_BROKER_READ_TOKEN` (a Dependabot secret the owner adds) and `vars.PACT_BROKER_BASE_URL`.
+  - Evidence (PR #52 merged as d0fe874): main CI after merge succeeded, https://github.com/greeterhq/greeter-http/actions/runs/48077036128. `.github/dependabot.yml` is tracked on main. `bin/check-action-pins .github/workflows/*.yml` exits 0. Dependabot opened PRs #53 to #59, labelled `dependencies`. The Dependabot secret `PACT_BROKER_READ_TOKEN` is listed.
+- [x] 3.8 PR description records: the red output from 1.8, the mutation proofs from 1.6, the pinact result (count of references pinned, `pinact run --check` exit code, `bin/check-action-pins` exit code) and the URLs of the first green CI runs (pull_request and push).
+  - Evidence: the PR #52 description records the red output, the mutation proofs, the pinact result and the first green CI runs: push https://github.com/greeterhq/greeter-http/actions/runs/48075066256 and pull_request https://github.com/greeterhq/greeter-http/actions/runs/48075153979.
 
 ## Workflow follow-up
 
