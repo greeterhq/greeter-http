@@ -326,4 +326,12 @@ fileignoreconfig:
   checksum: ffc65d3135c117210f153f60bcc4baf2c75ba582e3216caefba0e5b76e4335a1
 - filename: vendor/greeter-core-api.md
   checksum: c79b5e64749b38dd505bf24c307c895adc384be6f00b10739f544e26aa26beb8
+- filename: openspec/changes/add-dependency-scanning/proposal.md
+  checksum: b7439104cb335aa0f73f5cd595ee54c9484e39c73eaf8114681487fc98a8510c
+- filename: openspec/changes/add-dependency-scanning/specs/dependency-scanning/spec.md
+  checksum: ef085e1b1098e1178d9ab247d5bdd42c0fcae1e9b213cd07413cc544174d69a9
+- filename: openspec/changes/add-dependency-scanning/tasks.md
+  checksum: 472fd997a0664eb64ef98c4cfa11379a2050c73e14d1c1149b03c7092ca11dee
+- filename: openspec/changes/add-dependency-scanning/design.md
+  checksum: 052067e21a80f10d9f48e9a66ac2a0ef1a425914eb826fd6759ac86ef17e13ea
 version: ""
