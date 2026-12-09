@@ -68,7 +68,7 @@ fileignoreconfig:
 - filename: Gemfile.lock
   checksum: fd50f014980f7661080861fb865126247b6b1518092f2bdbe3414f23c9df8bdb
 - filename: README.md
-  checksum: b01c5c8b8d78d0a249daec47c45652d329f2ea14c18db461c5ca6a31c2e054d4
+  checksum: 565648196abf9cd2b2875bf3ca5a2479664cd771dc639599aea5a6020d160736
 - filename: env.json.example
   checksum: c47854a93d461be8ceeb4f99d185ec7523b61623326e4d0742eed1d65d4100a5
 - filename: bin/cold-start-gate
@@ -350,4 +350,16 @@ fileignoreconfig:
   checksum: 292123b2520bb3075765199f84b82f94d0f946f78c5f7f1558119f62ca440d3f
 - filename: openspec/specs/dependency-scanning/spec.md
   checksum: 8b8f2bfc68bb9d87bd81e991d5846692b7dd827e2d9405c6e16ba2ac6b576128
+- filename: openspec/changes/add-security-headers/specs/security-headers/spec.md
+  checksum: 282a3e2c415de7e290a00f93cc3b4ef3125eeaa2d2f0b89cfe728cdcfbbf6cf3
+- filename: openspec/changes/add-security-headers/tasks.md
+  checksum: d045664e42be9b756b97f4908864a4a34472132fa2d01827bddb0c6ba1af2579
+- filename: openspec/changes/add-security-headers/design.md
+  checksum: 3586bb2042bf9d75bbe87d2f3cc67384c48105ca0826e8fb917b1def848db131
+- filename: spec/tooling/slug_spec.rb
+  checksum: e7a514689b8175a65bc404ac514cc2066748762adc612840c3547331ea54383a
+- filename: spec/adapters/security_headers_spec.rb
+  checksum: 3644126fa332df304da44e7d7fc569a2a5cfe9a18c07ce3b0ae9e00326310ab2  
+- filename: lib/greeter_http/adapters/security_headers.rb
+  checksum: 011b78a062eebddf8c3f7578c5adf5162816257edc7afff7d58b9687aff28b0a  
 version: ""

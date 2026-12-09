@@ -6,7 +6,7 @@ require 'rack'
 
 # Red tests for the add-opentelemetry change (capability: request-telemetry).
 #
-# The wiring is read through public readers: VersionHeaders#app, and
+# The wiring is read through public readers: #app on each wrapper, and
 # RackApp#telemetry and LambdaHandler#telemetry.
 RSpec.describe 'telemetry composition in GreeterHttp::App' do
   let(:counter) { GreeterHttp::Adapters::InMemoryGreetingCounter.new }
@@ -16,11 +16,23 @@ RSpec.describe 'telemetry composition in GreeterHttp::App' do
 
   # spec/support/openapi_contract.rb prepends a module to App.build that wraps
   # every result in OpenapiContract::Checked, which has no readers. Calling the
-  # original build gives the real VersionHeaders, whose #app is the RackApp.
+  # original build gives the real wrapper chain (SecurityHeaders and
+  # VersionHeaders around the RackApp), which rack_app_in walks.
   def unwrapped_build(**options)
     original = GreeterHttp::App.method(:build)
     original = original.super_method while original.super_method
     original.call(**options)
+  end
+
+  # Calls #app on each wrapper until it reaches the RackApp, whatever the depth.
+  def rack_app_in(app)
+    node = app
+    until node.is_a?(GreeterHttp::Adapters::RackApp)
+      raise "expected a wrapper with #app or a RackApp, got #{node.class}" unless node.respond_to?(:app)
+
+      node = node.app
+    end
+    node
   end
 
   it 'builds the Rack app with an InMemoryTelemetry when none is given',
@@ -28,7 +40,7 @@ RSpec.describe 'telemetry composition in GreeterHttp::App' do
      scenario: 'default-build-uses-the-in-memory-adapter' do
     app = unwrapped_build(greeting_counter: counter)
 
-    expect(app.app.telemetry).to be_a(GreeterHttp::Adapters::InMemoryTelemetry)
+    expect(rack_app_in(app).telemetry).to be_a(GreeterHttp::Adapters::InMemoryTelemetry)
   end
 
   it 'records the greeting span on an injected telemetry' do
