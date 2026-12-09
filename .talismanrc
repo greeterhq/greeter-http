@@ -353,7 +353,11 @@ fileignoreconfig:
 - filename: openspec/changes/add-security-headers/specs/security-headers/spec.md
   checksum: 282a3e2c415de7e290a00f93cc3b4ef3125eeaa2d2f0b89cfe728cdcfbbf6cf3
 - filename: openspec/changes/add-security-headers/tasks.md
-  checksum: 377fa6a66cacde362a45d12ef3eb6cc6ec8c4fed8221adbeca1b1532c9803620
+  checksum: 1c034789147d87a3bdd4b334d46ff9112f7087f657fb5807d2a8239aa79f8f68
 - filename: openspec/changes/add-security-headers/design.md
   checksum: 3586bb2042bf9d75bbe87d2f3cc67384c48105ca0826e8fb917b1def848db131
+- filename: spec/tooling/slug_spec.rb
+  checksum: e7a514689b8175a65bc404ac514cc2066748762adc612840c3547331ea54383a
+- filename: spec/adapters/security_headers_spec.rb
+  checksum: 3644126fa332df304da44e7d7fc569a2a5cfe9a18c07ce3b0ae9e00326310ab2  
 version: ""

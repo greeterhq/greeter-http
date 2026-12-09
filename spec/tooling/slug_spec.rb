@@ -26,7 +26,24 @@ RSpec.describe 'RepoTrace::Slug',
     'Completes #greet in under 5 ms at p99' => 'completes-greet-in-under-5-ms-at-p99',
     'Equal names agree across ==, eql?, hash, and uniq' => 'equal-names-agree-across-eql-hash-and-uniq',
     'Unrouted requests carry version headers' => 'unrouted-requests-carry-version-headers',
-    '  --Leading and trailing!!  ' => 'leading-and-trailing'
+    '  --Leading and trailing!!  ' => 'leading-and-trailing',
+    'Successful greetings carry security headers' => 'successful-greetings-carry-security-headers',
+    'Rejected requests carry security headers' => 'rejected-requests-carry-security-headers',
+    'Storage failures carry security headers' => 'storage-failures-carry-security-headers',
+    'Unexpected errors carry security headers' => 'unexpected-errors-carry-security-headers',
+    'Security header values are fixed by the build' => 'security-header-values-are-fixed-by-the-build',
+    'Created greeting carries all three headers' => 'created-greeting-carries-all-three-headers',
+    'Replayed greeting carries all three headers' => 'replayed-greeting-carries-all-three-headers',
+    'Malformed or missing-key request carries all three headers' =>
+      'malformed-or-missing-key-request-carries-all-three-headers',
+    'Key reuse carries all three headers' => 'key-reuse-carries-all-three-headers',
+    'Oversized body carries all three headers' => 'oversized-body-carries-all-three-headers',
+    'Invalid name carries all three headers' => 'invalid-name-carries-all-three-headers',
+    'Unrouted path carries all three headers' => 'unrouted-path-carries-all-three-headers',
+    'Storage unavailable carries all three headers' => 'storage-unavailable-carries-all-three-headers',
+    'Unexpected exception carries all three headers' => 'unexpected-exception-carries-all-three-headers',
+    'Inner application value is replaced without a duplicate' =>
+      'inner-application-value-is-replaced-without-a-duplicate'
   }.each do |heading, slug|
     it "turns #{heading.inspect} into #{slug}" do
       expect(RepoTrace::Slug.call(heading)).to eq(slug)
