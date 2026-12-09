@@ -350,4 +350,10 @@ fileignoreconfig:
   checksum: 292123b2520bb3075765199f84b82f94d0f946f78c5f7f1558119f62ca440d3f
 - filename: openspec/specs/dependency-scanning/spec.md
   checksum: 8b8f2bfc68bb9d87bd81e991d5846692b7dd827e2d9405c6e16ba2ac6b576128
+- filename: openspec/changes/add-security-headers/specs/security-headers/spec.md
+  checksum: 282a3e2c415de7e290a00f93cc3b4ef3125eeaa2d2f0b89cfe728cdcfbbf6cf3
+- filename: openspec/changes/add-security-headers/tasks.md
+  checksum: 377fa6a66cacde362a45d12ef3eb6cc6ec8c4fed8221adbeca1b1532c9803620
+- filename: openspec/changes/add-security-headers/design.md
+  checksum: 3586bb2042bf9d75bbe87d2f3cc67384c48105ca0826e8fb917b1def848db131
 version: ""
