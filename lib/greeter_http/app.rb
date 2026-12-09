@@ -13,6 +13,7 @@ require 'greeter_http/adapters/system_clock'
 require 'greeter_http/adapters/json_presenter'
 require 'greeter_http/adapters/rack_app'
 require 'greeter_http/adapters/version_headers'
+require 'greeter_http/adapters/security_headers'
 require 'greeter_http/adapters/lambda_handler'
 require 'greeter_http/ports/metrics_reader'
 require 'greeter_http/application/build_slo_report'
@@ -49,9 +50,11 @@ module GreeterHttp
       )
       rack_app = Adapters::RackApp.new(use_case: use_case, presenter: Adapters::JsonPresenter.new,
                                        telemetry: telemetry)
-      # Outermost wrapper: stamps the version headers on every response so no
-      # route or error path can forget them.
-      Adapters::VersionHeaders.new(app: rack_app)
+      # VersionHeaders stamps the version headers on every response so no route
+      # or error path can forget them. SecurityHeaders is outside it, so it
+      # touches the response last and nothing deeper can change its three
+      # headers. The header sets do not overlap, so the order changes no value.
+      Adapters::SecurityHeaders.new(app: Adapters::VersionHeaders.new(app: rack_app))
     end
 
     # Build the Lambda handler wrapping the Rack app (production entry point).
