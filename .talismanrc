@@ -361,5 +361,7 @@ fileignoreconfig:
 - filename: spec/adapters/security_headers_spec.rb
   checksum: 3644126fa332df304da44e7d7fc569a2a5cfe9a18c07ce3b0ae9e00326310ab2  
 - filename: lib/greeter_http/adapters/security_headers.rb
-  checksum: 011b78a062eebddf8c3f7578c5adf5162816257edc7afff7d58b9687aff28b0a  
+  checksum: 011b78a062eebddf8c3f7578c5adf5162816257edc7afff7d58b9687aff28b0a
+- filename: openspec/specs/security-headers/spec.md
+  checksum: 209ffedecb2ee392778c8a5dbaeabe83aff41db7504f1d463d088798ca0f42a7
 version: ""
