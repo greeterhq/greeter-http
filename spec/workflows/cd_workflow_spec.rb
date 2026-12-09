@@ -20,7 +20,7 @@ RSpec.describe 'CD workflow structure' do
   let(:ci) { YAML.safe_load_file(File.join(workflows_dir, 'ci.yml'), aliases: true) }
   let(:jobs) { cd.fetch('jobs') }
 
-  GATE_USES = 'greeterhq/greeter-acceptance/.github/workflows/gate.yml@v0.2.2'
+  GATE_USES = 'greeterhq/greeter-acceptance/.github/workflows/gate.yml@v1.0.0'
   RESTORE_IF = "always() && needs.deploy-dev.result == 'success' && " \
                "(needs.gate.result == 'failure' || needs.k6.result == 'failure' || needs.zap.result == 'failure')"
   NEW_JOBS = %w[resolve gate restore-dev announce-stage announce-prod].freeze
@@ -133,7 +133,7 @@ RSpec.describe 'CD workflow structure' do
       expect(needs('gate')).to include('resolve', 'deploy-dev')
       expect(gate).not_to have_key('if')
       expect(gate['with']).to include(
-        'acceptance_ref' => 'v0.2.2',
+        'acceptance_ref' => 'v1.0.0',
         'channel' => 'http',
         'candidate_version' => '${{ needs.resolve.outputs.tag }}',
         'candidate_sha' => '${{ needs.resolve.outputs.sha }}',
