@@ -29,7 +29,7 @@
 # greeter-core's release workflow), ONLY the bump-core job runs: it opens a
 # lockfile-only bump PR. None of the validation/release jobs run on that event.
 #
-# CI uses the latest Ruby 3.3.x (env.RUBY_VERSION); .ruby-version pins 3.3.13
+# CI uses the latest Ruby 3.3.x (env.RUBY_VERSION); .ruby-version pins 3.3.14
 # for local development only. The Gemfile intentionally
 # carries no `ruby` directive so the Lambda ruby3.3 managed runtime is accepted
 # at deploy time.

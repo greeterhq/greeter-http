@@ -106,7 +106,7 @@ exact, even under concurrent requests and retries.
 
 ## Requirements
 
-- Ruby 3.3.x (pinned to 3.3.13 locally via `.ruby-version`; CI uses the latest
+- Ruby 3.3.x (pinned to 3.3.14 locally via `.ruby-version`; CI uses the latest
   3.3.x). The `Gemfile`
   deliberately carries no `ruby` directive so the Lambda `ruby3.3` managed
   runtime (currently a 3.3.x patch) is accepted at deploy time.
