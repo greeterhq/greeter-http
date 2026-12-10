@@ -12,8 +12,11 @@
 # make a missing scanner a hard failure, so the pipeline can't silently skip a
 # gate because a tool wasn't provisioned.
 #
+# A failed `bundle-audit update` (the advisory DB may be stale) is a failure under
+# STRICT=1 and a warning otherwise; bundle-audit check runs in both cases.
+#
 # Exit status: non-zero if any scanner that ran reported findings, or if STRICT
-# is set and a required scanner is missing.
+# is set and a required scanner is missing or the advisory DB update failed.
 #
 # Usage:
 #   bin/security-scan          # run available scanners, skip missing ones
@@ -57,9 +60,19 @@ run_or_skip() {
 
 section "bundle-audit (dependency CVEs)"
 # Run through bundler so the project's pinned bundle-audit is used. Refresh the
-# advisory DB first; a refresh failure (e.g. offline) should not mask a scan.
+# advisory DB first; a refresh failure (e.g. offline) is reported but does not
+# mask the scan.
 if bundle exec ruby -e 'require "bundler/audit"' >/dev/null 2>&1; then
-  bundle exec bundle-audit update || printf '  WARN: advisory DB update failed; scanning with the existing DB.\n'
+  # A failed refresh means the check below may run against a stale database. Under
+  # STRICT (CI) that is a failure; otherwise it is a warning. The check runs either way.
+  if ! bundle exec bundle-audit update; then
+    if [ "$STRICT" = "1" ]; then
+      printf '  FAIL: advisory DB update failed\n'
+      failures=$((failures + 1))
+    else
+      printf '  WARN: advisory DB update failed; results may be stale\n'
+    fi
+  fi
   if bundle exec bundle-audit check; then
     printf '  OK: bundle-audit found no vulnerable gems.\n'
   else

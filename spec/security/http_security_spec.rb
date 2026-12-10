@@ -22,16 +22,19 @@ require 'securerandom'
 # "not a valid request", and the security property is that each is handled
 # safely with the correct 4xx — not that all collapse to 400.
 RSpec.describe 'HTTP security properties' do
-  FIXTURES = File.expand_path('../fixtures/events', __dir__)
-
   let(:handler) do
     GreeterHttp::App.build_handler(
-      greeting_counter: GreeterHttp::Adapters::InMemoryGreetingCounter.new
+      greeting_counter: GreeterHttp::Adapters::InMemoryGreetingCounter.new,
+      telemetry: GreeterHttp::Adapters::InMemoryTelemetry.new
     )
   end
 
+  def fixtures_dir
+    File.expand_path('../fixtures/events', __dir__)
+  end
+
   def load_event(name)
-    JSON.parse(File.read(File.join(FIXTURES, "#{name}.json")))
+    JSON.parse(File.read(File.join(fixtures_dir, "#{name}.json")))
   end
 
   # Build an API Gateway v2 event with the given raw name and (optional) body

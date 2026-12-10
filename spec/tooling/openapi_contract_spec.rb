@@ -189,7 +189,10 @@ RSpec.describe 'OpenapiContract' do
     end
 
     it 'wraps the app inside build_handler too' do
-      handler = GreeterHttp::App.build_handler(greeting_counter: GreeterHttp::Adapters::InMemoryGreetingCounter.new)
+      handler = GreeterHttp::App.build_handler(
+        greeting_counter: GreeterHttp::Adapters::InMemoryGreetingCounter.new,
+        telemetry: GreeterHttp::Adapters::InMemoryTelemetry.new
+      )
 
       # The handler keeps the composed Rack app in @app; reading it is the only
       # way to see whether build_handler went through the wrapped build.
