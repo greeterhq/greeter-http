@@ -1,4 +1,10 @@
 fileignoreconfig:
+- filename: openspec/changes/harden-http-ci-before-wave-2/design.md
+  checksum: ea7ee1099d0ee43aab7fc05d9499e2b3c22bfa3376fc47eb557bddf6cee3c5da
+- filename: openspec/changes/harden-http-ci-before-wave-2/tasks.md
+  checksum: 30de2807026731d0fdf9bffc9f0a2bace6599e36e568f860aa52a5ecc8ffe348
+- filename: openspec/changes/harden-http-ci-before-wave-2/proposal.md
+  checksum: c52f6687c5704c4e6e9ff345fba85423b167b229057cb85c9766ae15f7ae2887
 - filename: .github/actionlint.yaml
   checksum: d1b5ff1f231f742e1825e63723c4858614a343aafcec95567b92676794e2af34
 - filename: .github/workflows/cd.yml
