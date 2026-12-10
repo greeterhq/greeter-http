@@ -18,12 +18,12 @@ Groups 1 and 2 edit files under `spec/`. The user opens the test guard (`tmp/all
 
 ## 3. CI and script changes
 
-- [ ] 3.1 In `.github/workflows/ci.yml`, add `timeout-minutes: 15` to the `functional` job and `with: persist-credentials: false` to its `actions/checkout` step. Keep the existing SHA pin and `# v7.0.1` comment, change no other job, and add no `${{ }}` to a `run:` step. Verify: `bundle exec rspec spec/workflows` passes, including the two 1.1 examples.
-- [ ] 3.2 In `bin/security-scan`, replace the `|| printf` after `bundle exec bundle-audit update` with a branch: under `STRICT=1` print `  FAIL: advisory DB update failed` and increment `failures`; otherwise print `  WARN: advisory DB update failed; results may be stale`. Keep `bundle-audit check` running after both. Update the header comment to mention the new behavior. Verify: `bundle exec rspec spec/bin/security_scan_spec.rb spec/workflows/security_ci_spec.rb` passes.
+- [x] 3.1 In `.github/workflows/ci.yml`, add `timeout-minutes: 15` to the `functional` job and `with: persist-credentials: false` to its `actions/checkout` step. Keep the existing SHA pin and `# v7.0.1` comment, change no other job, and add no `${{ }}` to a `run:` step. Verify: `bundle exec rspec spec/workflows` passes, including the two 1.1 examples.
+- [x] 3.2 In `bin/security-scan`, replace the `|| printf` after `bundle exec bundle-audit update` with a branch: under `STRICT=1` print `  FAIL: advisory DB update failed` and increment `failures`; otherwise print `  WARN: advisory DB update failed; results may be stale`. Keep `bundle-audit check` running after both. Update the header comment to mention the new behavior. Verify: `bundle exec rspec spec/bin/security_scan_spec.rb spec/workflows/security_ci_spec.rb` passes.
 
 ## 4. Verify and docs
 
-- [ ] 4.1 Run `bundle exec rspec` (full) and verify it passes with no "telemetry export failed" and no "already initialized constant" output.
-- [ ] 4.2 Run `bundle exec cucumber` and `bundle exec rubocop` and verify both pass.
-- [ ] 4.3 Run `sam validate --lint -t infra/template.yaml` and verify it passes, with `infra/` unchanged (`git status --short infra lib .github/workflows/cd.yml` shows nothing, and the version file is untouched).
-- [ ] 4.4 Run `openspec validate harden-http-ci-before-wave-2 --strict` and verify it passes. Confirm that every new scenario slug in the delta specs has exactly one tagged example (the repo trace checks in `bundle exec rspec spec/tooling` pass).
+- [x] 4.1 Run `bundle exec rspec` (full) and verify it passes with no "telemetry export failed" and no "already initialized constant" output.
+- [x] 4.2 Run `bundle exec cucumber` and `bundle exec rubocop` and verify both pass.
+- [x] 4.3 Run `sam validate --lint -t infra/template.yaml` and verify it passes, with `infra/` unchanged (`git status --short infra lib .github/workflows/cd.yml` shows nothing, and the version file is untouched).
+- [x] 4.4 Run `openspec validate harden-http-ci-before-wave-2 --strict` and verify it passes. Confirm that every new scenario slug in the delta specs has exactly one tagged example (the repo trace checks in `bundle exec rspec spec/tooling` pass).
