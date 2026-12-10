@@ -28,6 +28,9 @@ module GreeterPact
     { matchingBranch: true }
   ].freeze
   BROKER_URL_ERROR = 'PACT_BROKER_BASE_URL must be an https:// URL (http:// is allowed only for a loopback host)'
+  # Attempts in total (not retries after the first) to start local verification
+  # when a chosen port is already in use.
+  MAX_STARTUP_ATTEMPTS = 3
 
   # Holds the current counter and app. Every provider state resets it, so no
   # interaction sees greetings left by an earlier one.
@@ -112,6 +115,40 @@ module GreeterPact
     end
   end
 
+  # Runs local verification, and starts again with a fresh config (new ports,
+  # new provider) when startup fails with Errno::EADDRINUSE, so a port taken
+  # between choosing it and binding it does not fail the run. Any other error is
+  # raised at once. A verifier runs only once, so each attempt builds its own.
+  #
+  # It answers #new_verifier with itself, so callers keep writing
+  # `local_config(...).new_verifier.verify!`.
+  class LocalVerification
+    # @param attempts [Integer] attempts in total
+    # @yieldreturn [#new_verifier] a new config for each attempt
+    def initialize(attempts: MAX_STARTUP_ATTEMPTS, &build_config)
+      @attempts = attempts
+      @build_config = build_config
+    end
+
+    def new_verifier
+      self
+    end
+
+    def verify!
+      attempt = 0
+      begin
+        attempt += 1
+        @build_config.call.new_verifier.verify!
+      rescue Errno::EADDRINUSE
+        raise if attempt >= @attempts
+
+        # Fixed text: nothing from the exception message goes into the log.
+        warn "greeter-pact: a port was in use, retrying (attempt #{attempt} of #{@attempts})"
+        retry
+      end
+    end
+  end
+
   module_function
 
   # Verification config for a directory of local pact files. Broker settings
@@ -119,9 +156,13 @@ module GreeterPact
   #
   # @param wrap [#call, nil] takes the provider Rack app and returns the app to
   #   verify (lets a spec model a provider that changed its response).
-  def local_config(pact_dir:, wrap: nil)
-    opts = provider_opts(wrap: wrap).merge(pact_dir: pact_dir, log_level: :warn)
-    Pact::Provider::PactConfig.new(:http, provider_name: PROVIDER, opts: opts)
+  # @param port_picker [#call] returns a free port; replaceable in specs.
+  # @return [LocalVerification] retries startup on Errno::EADDRINUSE
+  def local_config(pact_dir:, wrap: nil, port_picker: method(:free_port))
+    LocalVerification.new do
+      opts = provider_opts(wrap: wrap, port_picker: port_picker).merge(pact_dir: pact_dir, log_level: :warn)
+      Pact::Provider::PactConfig.new(:http, provider_name: PROVIDER, opts: opts)
+    end
   end
 
   # Verification config for the Pact Broker named by PACT_BROKER_BASE_URL.
@@ -163,18 +204,31 @@ module GreeterPact
     raise ArgumentError, BROKER_URL_ERROR
   end
 
-  def provider_opts(wrap: nil)
+  def provider_opts(wrap: nil, port_picker: method(:free_port))
+    setup_port, http_port, proxy_port = distinct_ports(3, port_picker)
     provider = Provider.new
-    runner = StrictProviderServerRunner.new(port: free_port, logger: Logger.new($stdout, level: :warn))
+    runner = StrictProviderServerRunner.new(port: setup_port, logger: Logger.new($stdout, level: :warn))
     register_states(runner, provider)
     app = provider.rack_app
 
     {
       app: wrap ? wrap.call(app) : app,
-      http_port: free_port,
-      pact_proxy_port: free_port,
+      http_port: http_port,
+      pact_proxy_port: proxy_port,
       provider_setup_server: runner
     }
+  end
+
+  # @return [Array<Integer>] `count` different ports from the picker, in the
+  #   order they were picked. A port the picker repeats is skipped.
+  def distinct_ports(count, picker)
+    ports = []
+    (count * 10).times do
+      port = picker.call
+      ports << port unless ports.include?(port)
+      return ports if ports.size == count
+    end
+    raise "could not find #{count} distinct free ports"
   end
 
   def register_states(runner, provider)

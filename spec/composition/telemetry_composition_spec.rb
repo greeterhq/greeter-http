@@ -57,12 +57,20 @@ RSpec.describe 'telemetry composition in GreeterHttp::App' do
   it 'wires one OpenTelemetryTelemetry into the handler and the Rack app it wraps',
      requirement: 'telemetry-is-an-outbound-port-with-interchangeable-adapters',
      scenario: 'lambda-handler-is-wired-with-the-opentelemetry-adapter' do
+    # The default adapter builds an OTLP exporter from OTEL_EXPORTER_OTLP_ENDPOINT.
+    # Standing an in-memory exporter in for it keeps the real adapter and its
+    # default wiring, and nothing is sent to any collector. The have_received
+    # check below fails if the stub was not the exporter that was built.
+    span_exporter = OpenTelemetry::SDK::Trace::Export::InMemorySpanExporter.new
+    allow(OpenTelemetry::Exporter::OTLP::Exporter).to receive(:new).and_return(span_exporter)
+
     handler = GreeterHttp::App.build_handler(greeting_counter: counter)
     telemetry = handler.telemetry
     allow(telemetry).to receive(:in_span).and_call_original
 
     response = handler.call(event: event)
 
+    expect(OpenTelemetry::Exporter::OTLP::Exporter).to have_received(:new)
     expect(telemetry).to be_a(GreeterHttp::Adapters::OpenTelemetryTelemetry)
     expect(response['statusCode']).to eq(201)
     # The Rack app inside the handler opened its span on the handler's own instance.

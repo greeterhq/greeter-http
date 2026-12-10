@@ -9,10 +9,12 @@ require 'aws-sdk-dynamodb'
 # on the composed Rack app and translates the response back into the API
 # Gateway response shape. Business logic lives behind it.
 RSpec.describe 'GreeterHttp::Adapters::LambdaHandler' do
-  FIXTURES = File.expand_path('../fixtures/events', __dir__)
+  def fixtures_dir
+    File.expand_path('../fixtures/events', __dir__)
+  end
 
   def load_event(name)
-    JSON.parse(File.read(File.join(FIXTURES, "#{name}.json")))
+    JSON.parse(File.read(File.join(fixtures_dir, "#{name}.json")))
   end
 
   # A handler wired to a working in-memory backend for the non-error cases.
