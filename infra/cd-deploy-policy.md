@@ -2,7 +2,7 @@
 
 `infra/cd-deploy-policy.json` is the least-privilege permissions policy for the
 CD OIDC role **`greeter-http-cd-deploy`**. It grants exactly what `sam deploy`
-of `infra/template.yaml` needs for the `greeter-http-dev` and
+of `infra/template.yaml` needs for the `greeter-http-stage` and
 `greeter-http-prod` stacks, plus the `aws-sam-cli-managed-default` bootstrap
 stack and its packaging bucket.
 
@@ -31,8 +31,8 @@ predictable, statements are scoped to those ARNs:
   as the target stack. The ARN lives in the `aws` account namespace (not ours),
   so the stack-scoped ARNs don't cover it; it is named explicitly, not
   wildcarded.
-- **DynamoDB** — tables named `greeter-http-{dev,prod}-*`.
-- **IAM roles** — roles named `greeter-http-{dev,prod}-*` (SAM creates the
+- **DynamoDB** — tables named `greeter-http-{stage,prod}-*`.
+- **IAM roles** — roles named `greeter-http-{stage,prod}-*` (SAM creates the
   function execution role and the canary role; `PassRole` is scoped the same).
 - **S3** — the SAM packaging bucket and the per-stack canary-artifacts buckets.
 - **SNS** — topics named `greeter-http-*`.
@@ -94,10 +94,10 @@ Three changes, pinned by `spec/infra/slo_iam_spec.rb`:
   pages come from composite alarms. AWS documents that the action takes `*`
   as its resource, as the other alarm actions here do.
 - **`CloudWatchSloDashboard`** (`PutDashboard`, `GetDashboard`,
-  `DeleteDashboards`) on the two dashboard ARNs `greeter-http-dev-slo` and
+  `DeleteDashboards`) on the two dashboard ARNs `greeter-http-stage-slo` and
   `greeter-http-prod-slo`. Dashboard ARNs carry no region. The names come from
   `DashboardName: !Sub ${AWS::StackName}-slo`, so they hold only while the stacks
-  are named `greeter-http-dev` and `greeter-http-prod`.
+  are named `greeter-http-stage` and `greeter-http-prod`.
 - **`CloudWatchListDashboards`** (`ListDashboards`) on `*`: the action has no
   resource type, so `*` is the narrowest scope.
 
@@ -111,7 +111,7 @@ own files, described in `infra/slo-report-role.md`.
 
 - **Not yet proven by a real deploy.** This policy was derived from the resource
   types in `template.yaml`, not validated against a live `sam deploy`. SAM /
-  CloudFormation sometimes call more actions than expected; the first dev deploy
+  CloudFormation sometimes call more actions than expected; the first stage deploy
   is the real test. If it fails with `AccessDenied` on a specific action, add
   that action here and re-attach. Expect possibly one such iteration.
 - **It can create IAM roles** (SAM needs this). That makes the CD role

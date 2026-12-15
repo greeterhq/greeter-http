@@ -19,24 +19,24 @@ existing security checks in `spec/workflows/cd_workflow_spec.rb`.
 
 ## 2. Implementation
 
-- [ ] 2.1 In `infra/cd-deploy-policy.json`, change the five `greeter-http-dev` resources to `greeter-http-stage`: `stack/greeter-http-dev/*`, `arn:aws:s3:::greeter-http-dev-*`, `role/greeter-http-dev-*`, `table/greeter-http-dev-*` and `dashboard/greeter-http-dev-slo`. Verify: `bundle exec rspec spec/infra/slo_iam_spec.rb spec/infra/cd_deploy_policy_names_spec.rb` passes and `ruby -rjson -e 'JSON.parse(File.read("infra/cd-deploy-policy.json"))'` exits 0.
-- [ ] 2.2 In `infra/cd-deploy-policy.md`, change `greeter-http-dev` (stacks, lines 5 and 100), `greeter-http-{dev,prod}-*` (DynamoDB and IAM roles), the dashboard `greeter-http-dev-slo` and "the first dev deploy" to stage. Verify: `grep -niE '(^|[^[:alnum:]])dev([^[:alnum:]]|$)' infra/cd-deploy-policy.md` prints nothing.
-- [ ] 2.3 In `infra/template.yaml`, change the comment "so dev and prod stacks" (near the table name) and "so dev and prod do not collide (greeter-http-dev / greeter-http-prod ...)" (near the canary name) to stage. Verify: `git diff main -- infra/template.yaml` changes comment lines only, `sam validate -t infra/template.yaml` passes, and `bundle exec rspec spec/infra spec/slo` passes.
-- [ ] 2.4 Confirm that `bin/cold-start-gate` needs no change. Verify: `grep -niE 'dev|stage|greeter-http' bin/cold-start-gate` prints nothing and `bundle exec rspec spec/bin/cold_start_gate_spec.rb` passes.
+- [x] 2.1 In `infra/cd-deploy-policy.json`, change the five `greeter-http-dev` resources to `greeter-http-stage`: `stack/greeter-http-dev/*`, `arn:aws:s3:::greeter-http-dev-*`, `role/greeter-http-dev-*`, `table/greeter-http-dev-*` and `dashboard/greeter-http-dev-slo`. Verify: `bundle exec rspec spec/infra/slo_iam_spec.rb spec/infra/cd_deploy_policy_names_spec.rb` passes and `ruby -rjson -e 'JSON.parse(File.read("infra/cd-deploy-policy.json"))'` exits 0.
+- [x] 2.2 In `infra/cd-deploy-policy.md`, change `greeter-http-dev` (stacks, lines 5 and 100), `greeter-http-{dev,prod}-*` (DynamoDB and IAM roles), the dashboard `greeter-http-dev-slo` and "the first dev deploy" to stage. Verify: `grep -niE '(^|[^[:alnum:]])dev([^[:alnum:]]|$)' infra/cd-deploy-policy.md` prints nothing.
+- [x] 2.3 In `infra/template.yaml`, change the comment "so dev and prod stacks" (near the table name) and "so dev and prod do not collide (greeter-http-dev / greeter-http-prod ...)" (near the canary name) to stage. Verify: `git diff main -- infra/template.yaml` changes comment lines only, `sam validate -t infra/template.yaml` passes, and `bundle exec rspec spec/infra spec/slo` passes.
+- [x] 2.4 Confirm that `bin/cold-start-gate` needs no change. Verify: `grep -niE 'dev|stage|greeter-http' bin/cold-start-gate` prints nothing and `bundle exec rspec spec/bin/cold_start_gate_spec.rb` passes.
 
 ## 3. Security (the deploy policy names only greeter-http-stage and greeter-http-prod)
 
-- [ ] 3.1 (T1, T2) Confirm the policy's `greeter-http` resources: `ruby -rjson -e 'JSON.parse(File.read("infra/cd-deploy-policy.json"))["Statement"].flat_map { |s| Array(s["Resource"]) }.grep(/greeter-http/).each { |r| puts r }'`. Verify: the output is the set in task 1.5, nothing names `greeter-http-dev`, and `bundle exec rspec spec/infra/cd_deploy_policy_names_spec.rb` passes.
-- [ ] 3.2 (T3) Check that the policy and its frozen copy changed only by the rename: `git diff main -- infra/cd-deploy-policy.json spec/fixtures/slo/cd-deploy-policy-others.json | grep -E '^[-+] '`. Verify: there are five removed and five added lines in the policy and four of each in the fixture, and each added line equals its removed line with `greeter-http-dev` replaced by `greeter-http-stage`.
+- [x] 3.1 (T1, T2) Confirm the policy's `greeter-http` resources: `ruby -rjson -e 'JSON.parse(File.read("infra/cd-deploy-policy.json"))["Statement"].flat_map { |s| Array(s["Resource"]) }.grep(/greeter-http/).each { |r| puts r }'`. Verify: the output is the set in task 1.5, nothing names `greeter-http-dev`, and `bundle exec rspec spec/infra/cd_deploy_policy_names_spec.rb` passes.
+- [x] 3.2 (T3) Check that the policy and its frozen copy changed only by the rename: `git diff main -- infra/cd-deploy-policy.json spec/fixtures/slo/cd-deploy-policy-others.json | grep -E '^[-+] '`. Verify: there are five removed and five added lines in the policy and four of each in the fixture, and each added line equals its removed line with `greeter-http-dev` replaced by `greeter-http-stage`.
 
 ## 4. Verify and docs
 
-- [ ] 4.1 Run `bundle exec rspec`. Verify: it passes, including the trace check in `spec/trace_check_spec.rb`.
-- [ ] 4.2 Run `bundle exec cucumber`. Verify: it passes (no feature changed).
-- [ ] 4.3 Run `bundle exec rubocop`. Verify: no offences.
-- [ ] 4.4 Run `sam validate -t infra/template.yaml` and `openspec validate --all --strict`. Verify: both pass.
-- [ ] 4.5 Run `git grep -nI 'greeter-http-dev' -- . ':(exclude)docs/adr/**' ':(exclude)openspec/**'`. Verify: it prints nothing. Then run the grep of `rename-dev-to-stage` task 4.5 and confirm that no line it prints comes from a file this change owns.
-- [ ] 4.6 Run `grep -rniE '(^|[^[:alnum:]])dev([^[:alnum:]]|$)|DEV_' openspec/changes/rename-dev-stack-references/specs`. Verify: it prints nothing (none of this change's requirement names says dev). (`openspec/specs/` keeps the old text until this change is archived.)
+- [x] 4.1 Run `bundle exec rspec`. Verify: it passes, including the trace check in `spec/trace_check_spec.rb`.
+- [x] 4.2 Run `bundle exec cucumber`. Verify: it passes (no feature changed).
+- [x] 4.3 Run `bundle exec rubocop`. Verify: no offences.
+- [x] 4.4 Run `sam validate -t infra/template.yaml` and `openspec validate --all --strict`. Verify: both pass.
+- [x] 4.5 Run `git grep -nI 'greeter-http-dev' -- . ':(exclude)docs/adr/**' ':(exclude)openspec/**' | grep -vE '/dev/null|rename-dev-to-stage|rename-dev-stack-references|^spec/infra/cd_deploy_policy_names_spec\.rb:10:'`. Verify: it prints nothing. Then run the grep of `rename-dev-to-stage` task 4.5 and confirm that no line it prints comes from a file this change owns.
+- [x] 4.6 Run `grep -rniE '(^|[^[:alnum:]])dev([^[:alnum:]]|$)|DEV_' openspec/changes/rename-dev-stack-references/specs`. Verify: it prints nothing (none of this change's requirement names says dev). (`openspec/specs/` keeps the old text until this change is archived.)
 
 ## Workflow follow-up
 

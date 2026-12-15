@@ -1,15 +1,15 @@
-# ZAP scan of dev (DAST) — greeter-http
+# ZAP scan of stage (DAST) — greeter-http
 
 The CD pipeline (`.github/workflows/cd.yml`) runs an OWASP ZAP API scan against
-the **dev** stack after the k6 load test. A release with a Medium or higher
+the **stage** stack after the k6 load test. A release with a Medium or higher
 finding that nobody has accepted never reaches prod: the `zap` job fails, prod
-approval is not requested, and `restore-dev` puts the last good release back on
-dev. ZAP never targets prod, and every ZAP request carries
+approval is not requested, and `restore-stage` puts the last good release back on
+stage. ZAP never targets prod, and every ZAP request carries
 `X-Greeter-Synthetic: true`, so it is counted in the synthetic key space.
 
 ## Read the result
 
-1. Open the failed CD run and the `ZAP API scan (dev)` job. The last step,
+1. Open the failed CD run and the `ZAP API scan (stage)` job. The last step,
    `Gate on the report`, prints the counts and one line per blocking alert:
 
    ```
@@ -20,9 +20,9 @@ dev. ZAP never targets prod, and every ZAP request carries
 
    The gate never prints request or response data.
 
-2. For the details (URLs, evidence), download the `zap-dev` artifact. It holds
+2. For the details (URLs, evidence), download the `zap-stage` artifact. It holds
    the JSON, Markdown and HTML reports and can contain request and response
-   excerpts from dev.
+   excerpts from stage.
 
 The gate's exit code tells the cases apart:
 
@@ -72,7 +72,7 @@ is still acceptable. Remove the entry when the finding is fixed.
 ## What to expect
 
 - The scan takes roughly 10 to 25 minutes; the job stops after 40.
-- ZAP's traffic reaches dev's API Gateway, which cannot tell it from real
-  traffic, so it counts in dev's p95 latency alarm. See the design of the
-  `add-dast-zap` change for why that is accepted. Dev's alarm email is empty,
+- ZAP's traffic reaches stage's API Gateway, which cannot tell it from real
+  traffic, so it counts in stage's p95 latency alarm. See the design of the
+  `add-dast-zap` change for why that is accepted. Stage's alarm email is empty,
   so nobody is emailed.

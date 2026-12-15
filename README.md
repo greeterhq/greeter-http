@@ -281,10 +281,10 @@ The read token must stay read-scoped and rotatable, because pull request code
 from this repository can read it. Fork pull requests get no secrets, so their
 `contract` job fails. That is accepted.
 
-In CD, `can-i-deploy` runs before dev (`--to-environment stage`) and before
+In CD, `can-i-deploy` runs before stage (`--to-environment stage`) and before
 prod. A "no" stops the run before any deploy step or approval request.
 `record-deployment` runs after the gate passes (stage), after the prod smoke
-passes (prod), and after a restore of dev (the restored version, stage). The
+passes (prod), and after a restore of stage (the restored version, stage). The
 broker environments `stage` and `prod` must exist.
 
 ## OpenAPI
@@ -658,9 +658,9 @@ The `@smoke` Cucumber feature runs against a real endpoint when
 GREETER_BASE_URL="$API_BASE_URL" bundle exec cucumber --tags @smoke
 ```
 
-### ZAP scan of dev
+### ZAP scan of stage
 
-CD scans the dev stack with OWASP ZAP before prod and blocks on an unaccepted
+CD scans the stage stack with OWASP ZAP before prod and blocks on an unaccepted
 Medium or higher finding. How to read a result, accept a risk and renew it:
 `docs/dast.md`.
 

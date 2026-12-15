@@ -1,4 +1,4 @@
-// SLO load test for the dev stage (run by the k6 job of .github/workflows/cd.yml).
+// SLO load test for the stage stack (run by the k6 job of .github/workflows/cd.yml).
 //
 // The thresholds come from slos.json, which bin/slo-export generates from the
 // SLO file in docs/; no objective number is written in this file. k6 is not asked

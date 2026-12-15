@@ -123,7 +123,7 @@ and `[Service, Stack, Synthetic, Outcome]`, with `Service` = `greeter-http`.
 | `Duration` | Milliseconds | Server-side request duration. |
 
 `Stack` is the CloudFormation stack the function runs in (`GREETER_STACK_NAME`,
-set by the template from `AWS::StackName`), so dev and prod, which share an
+set by the template from `AWS::StackName`), so stage and prod, which share an
 account and region, write separate series. It is `unknown` when the variable is
 unset or empty; a stack whose alarms see no data may be running without it.
 Lines written before the `Stack` dimension existed have no such series, and the
@@ -184,11 +184,11 @@ over 28 days, the error budget remaining, the 1h and 6h burn rates (lines at 14.
 and 6) and the p95 latency (line at 300 ms).
 
 **Load gate.** After the acceptance gate, the CD job `k6` runs
-`perf/k6/slo.js` against dev for 60 seconds at 10 requests per second (after a
+`perf/k6/slo.js` against stage for 60 seconds at 10 requests per second (after a
 warm-up that is not measured). It fails on a p95 of 300 ms or more or on any 5xx.
-A failure blocks prod approval, announces nothing and restores dev, as a failed
-gate does. The job holds no AWS credentials; it takes the dev URL from the
-`deploy-dev` job. k6 measures from a GitHub runner, so its latency includes the
+A failure blocks prod approval, announces nothing and restores stage, as a failed
+gate does. The job holds no AWS credentials; it takes the stage URL from the
+`deploy-stage` job. k6 measures from a GitHub runner, so its latency includes the
 network and a breach can be noise.
 
 **Weekly report.** `.github/workflows/slo-report.yml` runs `bin/slo-report`
@@ -284,29 +284,29 @@ When a deploy goes bad, in rough order of preference:
    redeploy the previous artifact as in (2) — CloudFormation has no "undo last
    change set" button.
 
-### Automatic restore of dev (`restore-dev`)
+### Automatic restore of stage (`restore-stage`)
 
 Every release is proven against the shared acceptance suite before prod. The CD
-run goes `resolve` -> `deploy-dev` -> `gate`; the gate runs the suite from
-`greeterhq/greeter-acceptance` against `stage`, which is the dev stack (its URL
+run goes `resolve` -> `deploy-stage` -> `gate`; the gate runs the suite from
+`greeterhq/greeter-acceptance` against `stage`, which is the stage stack (its URL
 comes from the suite's own configuration, not from this repository). The `k6`
-job then load-tests dev (see SLOs). If the gate or the `k6` job **fails**:
+job then load-tests stage (see SLOs). If the gate or the `k6` job **fails**:
 
 - `deploy-prod` never starts, so no prod approval is requested, and nothing is
   announced to the acceptance ledgers.
-- `restore-dev` runs. It reads the http version the stage ledger last recorded
+- `restore-stage` runs. It reads the http version the stage ledger last recorded
   (`bin/last-good-release`), downloads that release's tarball and `.sha256`,
-  verifies the checksum, deploys it to the dev stack with the same flags as
-  `deploy-dev`, and runs `bin/smoke`.
+  verifies the checksum, deploys it to the stage stack with the same flags as
+  `deploy-stage`, and runs `bin/smoke`.
 - The run **always ends red**, even when the restore worked: the last step is
-  "Fail the run (dev was restored)" and names the failed and restored versions.
+  "Fail the run (stage was restored)" and names the failed and restored versions.
   Prod is never touched.
 
-`restore-dev` only runs when `deploy-dev` succeeded and the gate or the `k6` job
-result is `failure`. If either is cancelled or skipped, dev stays on the candidate.
+`restore-stage` only runs when `deploy-stage` succeeded and the gate or the `k6` job
+result is `failure`. If either is cancelled or skipped, stage stays on the candidate.
 
 When the restore refuses, nothing is deployed (all of these checks run before
-AWS credentials are configured) and dev stays on the failed release. The step
+AWS credentials are configured) and stage stays on the failed release. The step
 "Read the last good release from the stage ledger" prints one line:
 
 | Message (after `last-good-release:`) | Meaning | What to do |
@@ -319,7 +319,7 @@ AWS credentials are configured) and dev stays on the failed release. The step
 | `... is the failed version; restoring would redeploy the failed version` | The ledger already records the failed release (for example a re-run). | Restore by hand to the release before it. |
 
 A checksum mismatch (`shasum` fails) or a failed smoke after the restore also
-fails the job; in both cases treat dev as unhealthy and use rollback option 2.
+fails the job; in both cases treat stage as unhealthy and use rollback option 2.
 
 ### Post-rollback checks
 

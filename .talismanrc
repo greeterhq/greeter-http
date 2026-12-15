@@ -2,11 +2,11 @@ fileignoreconfig:
 - filename: spec/infra/cd_trust_policy_spec.rb
   checksum: b3d6c8f45724212f5d30af8c01e191acb12f1847e1caf82c6fb1cf4162e40378
 - filename: openspec/changes/rename-dev-to-stage/tasks.md
-  checksum: 6ab9ca2f5b525b14b56359ffc7784c460023f82c12e432d85f18c42872d398a8
+  checksum: 37d5d67b891c62b58aa03c4b701883457fc604de0ad21facc2999d6bfe17feef
 - filename: openspec/changes/rename-dev-to-stage/specs/pact-provider-verification/spec.md
   checksum: 72cce05c7fc3ecbd52c168505ffbe4119e12220dd05867a01d685fb7f332d598
 - filename: openspec/changes/rename-dev-stack-references/tasks.md
-  checksum: 1771d44b7e43bad9afc33d5e3c74a861ff88efd42eb30a4f57a1ff5019de9911
+  checksum: a77bc36b0b874d95a2e999e1b4c1249deda8417ea9eb9e969cf51b1094b5fd35
 - filename: openspec/changes/rename-dev-to-stage/specs/acceptance-gated-release/spec.md
   checksum: 8ed3a7e1a5fe4cc6dd902e03cd2462b696d4e0a9aa232b69f3627baf42292b29
 - filename: openspec/changes/rename-dev-to-stage/design.md
@@ -90,7 +90,7 @@ fileignoreconfig:
 - filename: Gemfile.lock
   checksum: fd50f014980f7661080861fb865126247b6b1518092f2bdbe3414f23c9df8bdb
 - filename: README.md
-  checksum: 565648196abf9cd2b2875bf3ca5a2479664cd771dc639599aea5a6020d160736
+  checksum: a399615b97ad13a0c4551c65347b5819e7e030a13c680aa2fef1a9e54b4f441c
 - filename: env.json.example
   checksum: c47854a93d461be8ceeb4f99d185ec7523b61623326e4d0742eed1d65d4100a5
 - filename: bin/cold-start-gate

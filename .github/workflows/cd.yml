@@ -11,10 +11,10 @@
 #     resolve (validate the tag, resolve its commit)
 #       -> can-i-deploy STAGE (Pact Broker; "no" stops the run here)
 #       -> download+verify release artifact (tag)
-#       -> deploy DEV -> smoke DEV
-#       -> acceptance GATE (shared suite, run against "stage" = dev)
-#       -> SLO load test (k6, perf/k6/slo.js, against dev; no AWS credentials)
-#       -> ZAP API scan (OWASP ZAP against dev only, after k6 so its traffic cannot
+#       -> deploy STAGE -> smoke STAGE
+#       -> acceptance GATE (shared suite, run against stage)
+#       -> SLO load test (k6, perf/k6/slo.js, against stage; no AWS credentials)
+#       -> ZAP API scan (OWASP ZAP against stage only, after k6 so its traffic cannot
 #          skew k6; no AWS credentials; bin/zap-gate decides, and
 #          .zap/accepted-risks.yaml holds every exception)
 #            pass: announce stage + record-deployment stage
@@ -22,7 +22,7 @@
 #                  -> manual approval (GitHub "prod" environment)
 #                  -> deploy PROD -> smoke PROD -> announce prod
 #                     + record-deployment prod
-#            fail (gate, k6 or zap): restore DEV to the last version the stage ledger recorded
+#            fail (gate, k6 or zap): restore STAGE to the last version the stage ledger recorded
 #                  -> record-deployment stage of the restored version
 #                  (the run stays red); prod is never deployed or approved.
 # On a smoke failure at either stage, infra/rollback.sh runs and the job fails.
@@ -36,9 +36,9 @@
 # Environments):
 #   vars.AWS_REGION              e.g. eu-west-2
 #   vars.AWS_DEPLOY_ROLE_ARN     IAM role trusting this repo via OIDC
-#   vars.DEV_STACK_NAME          e.g. greeter-http-dev
+#   vars.STAGE_STACK_NAME        e.g. greeter-http-stage
 #   vars.PROD_STACK_NAME         e.g. greeter-http-prod
-#   Environments "dev" and "prod"; put required reviewers on "prod" for the
+#   Environments "stage" and "prod"; put required reviewers on "prod" for the
 #   manual approval gate.
 #   vars.PACT_BROKER_BASE_URL    https:// URL of the Pact Broker
 #   Environment "pact-broker"    main-only deployment branch policy and NO
@@ -110,13 +110,13 @@ jobs:
           printf 'tag=%s\nsha=%s\n' "${TAG}" "${sha}" >> "$GITHUB_OUTPUT"
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # deploy DEV + smoke. Downloads and verifies the exact release artifact CI
+  # deploy STAGE + smoke. Downloads and verifies the exact release artifact CI
   # published for this tag, then deploys it. Rollback on smoke failure.
   # ═══════════════════════════════════════════════════════════════════════════
   # ═══════════════════════════════════════════════════════════════════════════
   # can-i-deploy STAGE. Asks the Pact Broker whether this release's commit is
   # compatible with everything already in stage. A "no" (or an unknown result
-  # after 6 retries 10 s apart) fails the job, so deploy-dev and everything
+  # after 6 retries 10 s apart) fails the job, so deploy-stage and everything
   # after it never start. Pact jobs: environment pact-broker (main-only, holds
   # the read/write PACT_BROKER_TOKEN), no GITHUB_TOKEN permissions, no
   # checkout; the token is set only on the pact-cli step and reaches the
@@ -154,12 +154,12 @@ jobs:
             --to-environment stage \
             --retry-while-unknown 6 --retry-interval 10
 
-  deploy-dev:
-    name: Deploy dev
+  deploy-stage:
+    name: Deploy stage
     needs: [resolve, can-i-deploy-stage]
     runs-on: ubuntu-latest
-    environment: dev
-    # The dev API URL, for the k6 job, which holds no AWS credentials.
+    environment: stage
+    # The stage API URL, for the k6 job, which holds no AWS credentials.
     outputs:
       api_url: ${{ steps.smoke.outputs.api_url }}
     permissions:
@@ -205,7 +205,7 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Deploy to dev
+      - name: Deploy to stage
         env:
           TAG: ${{ needs.resolve.outputs.tag }}
         run: |
@@ -214,45 +214,45 @@ jobs:
           # template + vendored code (no rebuild).
           cd "greeter-http-${TAG}"
           sam deploy \
-            --stack-name '${{ vars.DEV_STACK_NAME }}' \
+            --stack-name '${{ vars.STAGE_STACK_NAME }}' \
             --region '${{ vars.AWS_REGION }}' \
             --no-confirm-changeset --no-fail-on-empty-changeset \
             --capabilities CAPABILITY_IAM \
             --resolve-s3
 
-      - name: Smoke dev (bin/smoke + cucumber @smoke)
+      - name: Smoke stage (bin/smoke + cucumber @smoke)
         id: smoke
         run: |
           # Resolve the API URL from the stack's ApiBaseUrl output, so there is
           # no chicken-and-egg base-URL variable to maintain (the URL only
           # exists after the first deploy creates the API).
           url="$(aws cloudformation describe-stacks \
-            --stack-name '${{ vars.DEV_STACK_NAME }}' \
+            --stack-name '${{ vars.STAGE_STACK_NAME }}' \
             --region '${{ vars.AWS_REGION }}' \
             --query "Stacks[0].Outputs[?OutputKey=='ApiBaseUrl'].OutputValue" \
             --output text)"
           test -n "${url}" && test "${url}" != "None" \
-            || { echo "::error::could not resolve ApiBaseUrl from stack ${{ vars.DEV_STACK_NAME }}"; exit 1; }
+            || { echo "::error::could not resolve ApiBaseUrl from stack ${{ vars.STAGE_STACK_NAME }}"; exit 1; }
           echo "resolved GREETER_BASE_URL=${url}"
           printf 'api_url=%s\n' "${url}" >> "$GITHUB_OUTPUT"
           export GREETER_BASE_URL="${url}"
           bin/smoke
           bundle exec cucumber --tags @smoke --format progress
 
-      - name: Rollback dev on smoke failure
+      - name: Rollback stage on smoke failure
         if: failure() && steps.smoke.outcome == 'failure'
-        run: infra/rollback.sh '${{ vars.DEV_STACK_NAME }}' '${{ vars.AWS_REGION }}'
+        run: infra/rollback.sh '${{ vars.STAGE_STACK_NAME }}' '${{ vars.AWS_REGION }}'
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # acceptance GATE. Runs the shared acceptance suite against "stage" (which is
-  # dev). The target URL comes from the suite's committed configuration, never
+  # acceptance GATE. Runs the shared acceptance suite against "stage", the
+  # stage stack. The target URL comes from the suite's committed configuration, never
   # from here, so none is passed. The version is written twice because a job's
   # `uses:` ref must be a literal; bin/check-acceptance-ref (run by the CI lint
   # job) keeps the two equal. No secrets, and only contents: read.
   # ═══════════════════════════════════════════════════════════════════════════
   gate:
     name: Acceptance gate
-    needs: [resolve, deploy-dev]
+    needs: [resolve, deploy-stage]
     permissions:
       contents: read
     uses: greeterhq/greeter-acceptance/.github/workflows/gate.yml@v1.0.0
@@ -264,17 +264,17 @@ jobs:
       environment: stage
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # SLO load test. Runs k6 (perf/k6/slo.js) against the dev stack once the gate
+  # SLO load test. Runs k6 (perf/k6/slo.js) against the stage stack once the gate
   # passed. Thresholds come from perf/k6/slos.json, an export of docs/slos.yaml.
   # A breach fails the job: prod approval is never requested, nothing is
-  # announced or recorded for stage, and restore-dev puts dev back.
+  # announced or recorded for stage, and restore-stage puts stage back.
   # The job holds no AWS credentials, no environment and only contents: read:
-  # third-party action code runs here. The dev URL comes from deploy-dev's
+  # third-party action code runs here. The stage URL comes from deploy-stage's
   # output and reaches the shell only through env:.
   # ═══════════════════════════════════════════════════════════════════════════
   k6:
     name: SLO load test (k6)
-    needs: [resolve, deploy-dev, gate]
+    needs: [resolve, deploy-stage, gate]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -287,11 +287,11 @@ jobs:
 
       - name: Check the stage URL is https
         env:
-          API_URL: ${{ needs.deploy-dev.outputs.api_url }}
+          API_URL: ${{ needs.deploy-stage.outputs.api_url }}
         run: |
           case "${API_URL}" in
             https://?*) ;;
-            *) echo "::error::the dev API URL from deploy-dev is not an https:// URL"; exit 1 ;;
+            *) echo "::error::the stage API URL from deploy-stage is not an https:// URL"; exit 1 ;;
           esac
 
       - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece   # v1.3.0
@@ -300,14 +300,14 @@ jobs:
 
       - uses: grafana/run-k6-action@54385d2a25c222a08b4a3aec6b653b8fb370a1ed     # v1.6.0
         env:
-          GREETER_BASE_URL: ${{ needs.deploy-dev.outputs.api_url }}
+          GREETER_BASE_URL: ${{ needs.deploy-stage.outputs.api_url }}
         with:
           path: perf/k6/slo.js
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # ZAP API scan. Scans the dev stack only, after the k6 job so that its
+  # ZAP API scan. Scans the stage stack only, after the k6 job so that its
   # requests cannot skew k6's latency numbers. bin/zap-target writes a copy of
-  # the released openapi.yaml whose servers is the dev URL, and refuses a dev
+  # the released openapi.yaml whose servers is the stage URL, and refuses a stage
   # URL that is not https or has prod's host. Prod's URL is read from the
   # GREETER_BASE_URL committed in smoke-prod.yml, so there is no second copy.
   # Every request carries X-Greeter-Synthetic: true (ZAP_AUTH_HEADER).
@@ -323,8 +323,8 @@ jobs:
   # credentials, no environment, contents: read only.
   # ═══════════════════════════════════════════════════════════════════════════
   zap:
-    name: ZAP API scan (dev)
-    needs: [resolve, deploy-dev, gate, k6]
+    name: ZAP API scan (stage)
+    needs: [resolve, deploy-stage, gate, k6]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -349,13 +349,13 @@ jobs:
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
 
-      - name: Write the dev-only API description
+      - name: Write the stage-only API description
         env:
-          DEV_URL: ${{ needs.deploy-dev.outputs.api_url }}
+          STAGE_URL: ${{ needs.deploy-stage.outputs.api_url }}
         run: |
           set -euo pipefail
           PROD_URL="$(ruby -ryaml -e 'puts YAML.safe_load_file(".github/workflows/smoke-prod.yml").fetch("env").fetch("GREETER_BASE_URL")')"
-          bin/zap-target "${DEV_URL}" "${PROD_URL}" release/openapi.yaml tmp/openapi.dev.yaml
+          bin/zap-target "${STAGE_URL}" "${PROD_URL}" release/openapi.yaml tmp/openapi.stage.yaml
 
       - name: Copy the gate and the exceptions out of the workspace
         run: |
@@ -369,31 +369,31 @@ jobs:
           ZAP_AUTH_HEADER: X-Greeter-Synthetic
           ZAP_AUTH_HEADER_VALUE: 'true'
         with:
-          target: tmp/openapi.dev.yaml
+          target: tmp/openapi.stage.yaml
           format: openapi
           docker_name: ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
           fail_action: false
           allow_issue_writing: false
-          artifact_name: zap-dev
+          artifact_name: zap-stage
 
       - name: Gate on the report (exit 1 = blocked, 3 = error)
         run: |
           "${RUNNER_TEMP}/zap-gate/zap-gate" report_json.json "${RUNNER_TEMP}/zap-gate/accepted-risks.yaml"
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # restore DEV. Only when dev deployed and the gate, the SLO load test or the
+  # restore STAGE. Only when stage deployed and the gate, the SLO load test or the
   # ZAP scan failed. Redeploys the http
   # version the stage ledger last recorded, then ALWAYS fails the run.
   # Everything that can refuse (ledger unreadable or malformed, version equal
   # to the failed one) happens before AWS credentials exist, so a refusal
   # deploys nothing.
   # ═══════════════════════════════════════════════════════════════════════════
-  restore-dev:
-    name: Restore dev
-    needs: [resolve, deploy-dev, gate, k6, zap]
-    if: always() && needs.deploy-dev.result == 'success' && (needs.gate.result == 'failure' || needs.k6.result == 'failure' || needs.zap.result == 'failure')
+  restore-stage:
+    name: Restore stage
+    needs: [resolve, deploy-stage, gate, k6, zap]
+    if: always() && needs.deploy-stage.result == 'success' && (needs.gate.result == 'failure' || needs.k6.result == 'failure' || needs.zap.result == 'failure')
     runs-on: ubuntu-latest
-    environment: dev
+    environment: stage
     permissions:
       id-token: write          # OIDC -> AWS
       contents: read           # download the release asset
@@ -439,27 +439,27 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Redeploy the last good release to dev
+      - name: Redeploy the last good release to stage
         env:
           GOOD_TAG: ${{ steps.ledger.outputs.good_tag }}
         run: |
           cd "greeter-http-${GOOD_TAG}"
           sam deploy \
-            --stack-name '${{ vars.DEV_STACK_NAME }}' \
+            --stack-name '${{ vars.STAGE_STACK_NAME }}' \
             --region '${{ vars.AWS_REGION }}' \
             --no-confirm-changeset --no-fail-on-empty-changeset \
             --capabilities CAPABILITY_IAM \
             --resolve-s3
 
-      - name: Smoke dev (bin/smoke)
+      - name: Smoke stage (bin/smoke)
         run: |
           url="$(aws cloudformation describe-stacks \
-            --stack-name '${{ vars.DEV_STACK_NAME }}' \
+            --stack-name '${{ vars.STAGE_STACK_NAME }}' \
             --region '${{ vars.AWS_REGION }}' \
             --query "Stacks[0].Outputs[?OutputKey=='ApiBaseUrl'].OutputValue" \
             --output text)"
           test -n "${url}" && test "${url}" != "None" \
-            || { echo "::error::could not resolve ApiBaseUrl from stack ${{ vars.DEV_STACK_NAME }}"; exit 1; }
+            || { echo "::error::could not resolve ApiBaseUrl from stack ${{ vars.STAGE_STACK_NAME }}"; exit 1; }
           echo "resolved GREETER_BASE_URL=${url}"
           export GREETER_BASE_URL="${url}"
           bin/smoke
@@ -487,12 +487,12 @@ jobs:
 
       # The restore worked, but the release failed the gate, the SLO load test
       # or the ZAP scan, so the run is red.
-      - name: Fail the run (dev was restored)
+      - name: Fail the run (stage was restored)
         env:
           FAILED_TAG: ${{ needs.resolve.outputs.tag }}
           GOOD_TAG: ${{ steps.ledger.outputs.good_tag }}
         run: |
-          echo "::error::${FAILED_TAG} failed the acceptance gate, the SLO load test or the ZAP scan; dev was restored to ${GOOD_TAG}"
+          echo "::error::${FAILED_TAG} failed the acceptance gate, the SLO load test or the ZAP scan; stage was restored to ${GOOD_TAG}"
           exit 1
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -500,7 +500,7 @@ jobs:
   # MANUAL APPROVAL gate: this job stays queued until a reviewer approves.
   # Needs the acceptance gate, so a failed (or cancelled, or skipped) gate means
   # this job never starts and approval is never requested.
-  # Deploys the SAME artifact verified for dev. Rollback on smoke failure.
+  # Deploys the SAME artifact verified for stage. Rollback on smoke failure.
   # ═══════════════════════════════════════════════════════════════════════════
   # ═══════════════════════════════════════════════════════════════════════════
   # can-i-deploy PROD. A job of its own, before deploy-prod: the prod approval
@@ -686,11 +686,11 @@ jobs:
   # record-deployment. Keeps the Pact Broker's view of stage and prod true, so
   # later can-i-deploy checks (ours and the consumers') compare against what is
   # really deployed. Same pact-job rules as can-i-deploy-stage.
-  #   record-stage    after the acceptance gate passed (dev = stage)
+  #   record-stage    after the acceptance gate passed
   #   record-prod     after deploy-prod, which includes the prod smoke; a smoke
   #                   failure fails deploy-prod, so nothing is recorded
-  #   record-restore  after restore-dev redeployed and smoke-tested the last
-  #                   good release. restore-dev always ends red, hence
+  #   record-restore  after restore-stage redeployed and smoke-tested the last
+  #                   good release. restore-stage always ends red, hence
   #                   always(); it runs only when restored_sha was set.
   # ═══════════════════════════════════════════════════════════════════════════
   record-stage:
@@ -757,8 +757,8 @@ jobs:
 
   record-restore:
     name: Record deployment (restored stage)
-    needs: [restore-dev]
-    if: always() && needs.restore-dev.outputs.restored_sha != ''
+    needs: [restore-stage]
+    if: always() && needs.restore-stage.outputs.restored_sha != ''
     runs-on: ubuntu-latest
     environment: pact-broker
     permissions: {}
@@ -776,7 +776,7 @@ jobs:
         env:
           PACT_BROKER_BASE_URL: ${{ vars.PACT_BROKER_BASE_URL }}
           PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}
-          VERSION: ${{ needs.restore-dev.outputs.restored_sha }}
+          VERSION: ${{ needs.restore-stage.outputs.restored_sha }}
         run: |
           docker run --rm \
             -e PACT_BROKER_BASE_URL \
