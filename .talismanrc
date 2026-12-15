@@ -1,4 +1,18 @@
 fileignoreconfig:
+- filename: openspec/changes/rename-dev-to-stage/tasks.md
+  checksum: 0c0b8e7ed36a08979a0311d42da3f3b07208869424858015ba0177ea362bec3f
+- filename: openspec/changes/rename-dev-to-stage/specs/pact-provider-verification/spec.md
+  checksum: 72cce05c7fc3ecbd52c168505ffbe4119e12220dd05867a01d685fb7f332d598
+- filename: openspec/changes/rename-dev-stack-references/tasks.md
+  checksum: 1771d44b7e43bad9afc33d5e3c74a861ff88efd42eb30a4f57a1ff5019de9911
+- filename: openspec/changes/rename-dev-to-stage/specs/acceptance-gated-release/spec.md
+  checksum: 8ed3a7e1a5fe4cc6dd902e03cd2462b696d4e0a9aa232b69f3627baf42292b29
+- filename: openspec/changes/rename-dev-to-stage/design.md
+  checksum: e981b22ffff3e0c7b8decad4efe5a2a6180bfc257e37b20fc39f4e9303008e18
+- filename: openspec/changes/rename-dev-stack-references/design.md
+  checksum: 668e5977d36bfd61c301f1c1a044ed821dcb798085fb1553d2dd51fee288570c
+- filename: openspec/changes/rename-dev-to-stage/specs/dast-release-gate/spec.md
+  checksum: cd2af37fa2de0aaa07900836affb3f5bee42b6df26a48fa2a94a35437c417ba8
 - filename: openspec/changes/harden-http-ci-before-wave-2/design.md
   checksum: ea7ee1099d0ee43aab7fc05d9499e2b3c22bfa3376fc47eb557bddf6cee3c5da
 - filename: openspec/changes/harden-http-ci-before-wave-2/tasks.md
