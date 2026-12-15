@@ -17,7 +17,7 @@ RSpec.describe 'CD zap job' do
   let(:jobs) { cd.fetch('jobs') }
   let(:action_sha) { '5158fe4d9d8fcc75ea204db81317cce7f9e5453d' }
   let(:gated) { %w[can-i-deploy-prod deploy-prod announce-stage record-stage] }
-  let(:dev_url) { '${{ needs.deploy-dev.outputs.api_url }}' }
+  let(:stage_url) { '${{ needs.deploy-stage.outputs.api_url }}' }
 
   def job(name)
     expect(jobs).to have_key(name), "cd.yml has no #{name} job"
@@ -89,10 +89,10 @@ RSpec.describe 'CD zap job' do
   end
 
   describe 'requirement: a ZAP scan of dev gates promotion to prod' do
-    it 'needs resolve, deploy-dev, gate and k6',
+    it 'needs resolve, deploy-stage, gate and k6',
        requirement: 'a-zap-scan-of-dev-gates-promotion-to-prod',
        scenario: 'the-scan-runs-after-k6' do
-      expect(needs('zap')).to include('resolve', 'deploy-dev', 'gate', 'k6')
+      expect(needs('zap')).to include('resolve', 'deploy-stage', 'gate', 'k6')
     end
 
     it 'is needed by can-i-deploy-prod, deploy-prod, announce-stage and record-stage, with no override',
@@ -104,7 +104,7 @@ RSpec.describe 'CD zap job' do
       end
     end
 
-    it 'fails the job and restores dev when the gate blocks, and never lets prod or the announcement run',
+    it 'fails the job and restores stage when the gate blocks, and never lets prod or the announcement run',
        requirement: 'a-zap-scan-of-dev-gates-promotion-to-prod',
        scenario: 'an-unaccepted-medium-or-higher-finding-blocks-prod-and-restores-dev' do
       gate = steps('zap')[gate_index]
@@ -113,10 +113,10 @@ RSpec.describe 'CD zap job' do
       expect(gate).not_to have_key('continue-on-error')
       expect(gate).not_to have_key('if')
       gated.each { |name| expect(needs_closure(name)).to include('zap') }
-      expect(needs_closure('deploy-prod')).not_to include('restore-dev')
+      expect(needs_closure('deploy-prod')).not_to include('restore-stage')
       expect(job('deploy-prod')).not_to have_key('if')
-      expect(needs('restore-dev')).to include('zap')
-      expect(condition('restore-dev')).to include("needs.zap.result == 'failure'")
+      expect(needs('restore-stage')).to include('zap')
+      expect(condition('restore-stage')).to include("needs.zap.result == 'failure'")
     end
 
     it 'pins the scan action by commit with its tag, and sets the scan inputs',
@@ -127,7 +127,8 @@ RSpec.describe 'CD zap job' do
       expect(scan_step['uses']).to eq("zaproxy/action-api-scan@#{action_sha}")
       expect(raw).to match(%r{zaproxy/action-api-scan@#{action_sha}\s+#\s*v0\.10\.0})
       expect(with['docker_name']).to match(%r{\Aghcr\.io/zaproxy/zaproxy@sha256:\h{64}\z})
-      expect(with).to include('format' => 'openapi', 'target' => 'tmp/openapi.dev.yaml', 'artifact_name' => 'zap-dev')
+      expect(with).to include('format' => 'openapi', 'target' => 'tmp/openapi.stage.yaml',
+                              'artifact_name' => 'zap-stage')
       expect(with['fail_action'].to_s).to eq('false')
       expect(with['allow_issue_writing'].to_s).to eq('false')
       expect(with).not_to have_key('rules_file_name')
@@ -208,10 +209,10 @@ RSpec.describe 'CD zap job' do
   end
 
   describe 'requirement: ZAP never targets the prod stage' do
-    it 'passes needs.deploy-dev.outputs.api_url through env and puts no needs expression in a run body',
+    it 'passes needs.deploy-stage.outputs.api_url through env and puts no needs expression in a run body',
        requirement: 'zap-never-targets-the-prod-stage',
        scenario: 'the-scan-target-comes-from-deploy-dev-through-env' do
-      expect((target_step['env'] || {}).values).to include(dev_url)
+      expect((target_step['env'] || {}).values).to include(stage_url)
       expect(runs('zap').join("\n")).not_to match(/\$\{\{[^}]*needs\./)
     end
 
@@ -242,16 +243,16 @@ RSpec.describe 'CD zap job' do
   end
 
   describe 'requirement: a failed gate restores dev to the last recorded release' do
-    it 'restores dev when the zap job fails, keeping the other conditions',
+    it 'restores stage when the zap job fails, keeping the other conditions',
        requirement: 'a-failed-gate-restores-dev-to-the-last-recorded-release',
        scenario: 'dev-is-restored-after-a-zap-scan-failure' do
-      restore = condition('restore-dev')
+      restore = condition('restore-stage')
 
-      expect(needs('restore-dev')).to include('zap')
+      expect(needs('restore-stage')).to include('zap')
       expect(restore).to include("needs.zap.result == 'failure'")
-      expect(restore).to include("needs.deploy-dev.result == 'success'")
+      expect(restore).to include("needs.deploy-stage.result == 'success'")
       expect(restore).to include("needs.gate.result == 'failure'").and include("needs.k6.result == 'failure'")
-      expect(runs('restore-dev').join("\n")).to include('bin/last-good-release').and include('gh release download')
+      expect(runs('restore-stage').join("\n")).to include('bin/last-good-release').and include('gh release download')
     end
   end
 end

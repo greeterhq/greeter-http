@@ -16,8 +16,8 @@ RSpec.describe 'CD pact broker jobs' do
   let(:ci) { YAML.safe_load_file(File.join(workflows_dir, 'ci.yml'), aliases: true) }
   let(:jobs) { cd.fetch('jobs') }
   let(:resolve_sha) { '${{ needs.resolve.outputs.sha }}' }
-  let(:restored_sha) { '${{ needs.restore-dev.outputs.restored_sha }}' }
-  let(:record_restore_if) { "always() && needs.restore-dev.outputs.restored_sha != ''" }
+  let(:restored_sha) { '${{ needs.restore-stage.outputs.restored_sha }}' }
+  let(:record_restore_if) { "always() && needs.restore-stage.outputs.restored_sha != ''" }
   let(:pact_jobs) do
     {
       cd => %w[can-i-deploy-stage can-i-deploy-prod record-stage record-prod record-restore],
@@ -67,7 +67,7 @@ RSpec.describe 'CD pact broker jobs' do
   end
 
   describe 'can-i-deploy' do
-    it 'checks stage before dev is deployed, so a "no" deploys nothing',
+    it 'checks stage before stage is deployed, so a "no" deploys nothing',
        requirement: 'broker-gates-deployment',
        scenario: 'stage-can-i-deploy-says-no' do
       step = pact_step('can-i-deploy-stage', 'can-i-deploy')
@@ -76,8 +76,8 @@ RSpec.describe 'CD pact broker jobs' do
       expect(step['run']).to include('--pacticipant greeter-http', '--version', '--to-environment stage',
                                      '--retry-while-unknown 6', '--retry-interval 10')
       expect(env_values(step)).to include(resolve_sha)
-      expect(needs('deploy-dev')).to include('can-i-deploy-stage')
-      expect(overrides_failed_needs?('deploy-dev')).to be(false)
+      expect(needs('deploy-stage')).to include('can-i-deploy-stage')
+      expect(overrides_failed_needs?('deploy-stage')).to be(false)
       expect(needs_closure('deploy-prod')).to include('can-i-deploy-stage')
     end
 
@@ -146,48 +146,48 @@ RSpec.describe 'CD pact broker jobs' do
     end
   end
 
-  describe 'record-deployment for a restored dev' do
+  describe 'record-deployment for a restored stage' do
     def restored_index
-      idx = steps('restore-dev').index { |s| s['id'] == 'restored' }
-      expect(idx).not_to be_nil, 'restore-dev has no step with id: restored'
+      idx = steps('restore-stage').index { |s| s['id'] == 'restored' }
+      expect(idx).not_to be_nil, 'restore-stage has no step with id: restored'
       idx
     end
 
-    it 'records the restored sha in stage even though restore-dev fails the run',
+    it 'records the restored sha in stage even though restore-stage fails the run',
        requirement: 'broker-records-the-restored-dev-version',
        scenario: 'dev-restored-after-a-failed-gate' do
-      smoke = steps('restore-dev').index { |s| s['run'].to_s.include?('bin/smoke') }
+      smoke = steps('restore-stage').index { |s| s['run'].to_s.include?('bin/smoke') }
       step = pact_step('record-restore', 'record-deployment')
 
-      expect(job('restore-dev').fetch('outputs', {})['restored_sha']).to eq('${{ steps.restored.outputs.sha }}')
+      expect(job('restore-stage').fetch('outputs', {})['restored_sha']).to eq('${{ steps.restored.outputs.sha }}')
       expect(restored_index).to be > smoke
-      expect(restored_index).to be < steps('restore-dev').size - 1
-      expect(needs('record-restore')).to include('restore-dev')
+      expect(restored_index).to be < steps('restore-stage').size - 1
+      expect(needs('record-restore')).to include('restore-stage')
       expect(condition(job('record-restore')['if'])).to eq(record_restore_if)
       expect(step['run']).to include('--pacticipant greeter-http', '--version', '--environment stage')
       expect(env_values(step)).to include(restored_sha)
     end
 
-    it 'records the restored sha in stage when restore-dev ran because the k6 job failed',
+    it 'records the restored sha in stage when restore-stage ran because the k6 job failed',
        requirement: 'broker-records-the-restored-dev-version',
        scenario: 'dev-restored-after-a-failed-slo-load-test' do
       step = pact_step('record-restore', 'record-deployment')
 
-      expect(needs('restore-dev')).to include('k6')
-      expect(condition(job('restore-dev')['if'])).to include("needs.k6.result == 'failure'")
-      expect(needs('record-restore')).to include('restore-dev')
+      expect(needs('restore-stage')).to include('k6')
+      expect(condition(job('restore-stage')['if'])).to include("needs.k6.result == 'failure'")
+      expect(needs('record-restore')).to include('restore-stage')
       expect(condition(job('record-restore')['if'])).to eq(record_restore_if)
       expect(env_values(step)).to include(restored_sha)
     end
 
-    it 'records nothing when restore-dev was skipped or failed before the restored step',
+    it 'records nothing when restore-stage was skipped or failed before the restored step',
        requirement: 'broker-records-the-restored-dev-version',
        scenario: 'restore-did-not-happen' do
-      restored = steps('restore-dev')[restored_index]
+      restored = steps('restore-stage')[restored_index]
 
       expect(condition(job('record-restore')['if'])).to eq(record_restore_if)
       expect(restored).not_to have_key('if') # skipped after any earlier failure, so the output stays empty
-      expect(steps('restore-dev').first(restored_index).none? { |s| s.key?('continue-on-error') }).to be(true)
+      expect(steps('restore-stage').first(restored_index).none? { |s| s.key?('continue-on-error') }).to be(true)
     end
   end
 
@@ -197,8 +197,8 @@ RSpec.describe 'CD pact broker jobs' do
     # Runs the restored step's script as GitHub would (bash -eo pipefail), with a
     # fake gh on PATH. Returns [status, gh calls, GITHUB_OUTPUT contents].
     def run_restored(tag:, gh_prints:)
-      step = steps('restore-dev').find { |s| s['id'] == 'restored' }
-      expect(step).not_to be_nil, 'restore-dev has no step with id: restored'
+      step = steps('restore-stage').find { |s| s['id'] == 'restored' }
+      expect(step).not_to be_nil, 'restore-stage has no step with id: restored'
 
       Dir.mktmpdir do |dir|
         script = File.join(dir, 'step.sh')

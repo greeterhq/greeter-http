@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 # last-good-release - prints the http version the acceptance stage ledger last
-# recorded, so restore-dev knows what to redeploy to dev after a failed gate.
+# recorded, so restore-stage knows what to redeploy to stage after a failed gate.
 #
 #   bin/last-good-release <failed-tag>     e.g. bin/last-good-release v0.5.21
 #

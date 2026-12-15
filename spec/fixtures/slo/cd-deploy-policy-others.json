@@ -22,7 +22,7 @@
       "cloudformation:UntagResource"
     ],
     "Resource": [
-      "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-dev/*",
+      "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-stage/*",
       "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/*",
       "arn:aws:cloudformation:eu-west-2:757721680185:stack/aws-sam-cli-managed-default/*",
       "arn:aws:cloudformation:eu-west-2:aws:transform/Serverless-2016-10-31"
@@ -73,7 +73,7 @@
       "s3:GetBucketLocation"
     ],
     "Resource": [
-      "arn:aws:s3:::greeter-http-dev-*",
+      "arn:aws:s3:::greeter-http-stage-*",
       "arn:aws:s3:::greeter-http-prod-*"
     ]
   },
@@ -106,7 +106,7 @@
       "iam:ListAttachedRolePolicies"
     ],
     "Resource": [
-      "arn:aws:iam::757721680185:role/greeter-http-dev-*",
+      "arn:aws:iam::757721680185:role/greeter-http-stage-*",
       "arn:aws:iam::757721680185:role/greeter-http-prod-*"
     ]
   },
@@ -169,7 +169,7 @@
       "dynamodb:UpdateTable"
     ],
     "Resource": [
-      "arn:aws:dynamodb:eu-west-2:757721680185:table/greeter-http-dev-*",
+      "arn:aws:dynamodb:eu-west-2:757721680185:table/greeter-http-stage-*",
       "arn:aws:dynamodb:eu-west-2:757721680185:table/greeter-http-prod-*"
     ]
   },

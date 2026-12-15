@@ -4,8 +4,8 @@
   "@generated": "Mon, 1 Jun 2026 09:00:00",
   "site": [
     {
-      "@name": "https://dev.example.com",
-      "@host": "dev.example.com",
+      "@name": "https://stage.example.com",
+      "@host": "stage.example.com",
       "@port": "443",
       "@ssl": "true",
       "alerts": [
@@ -19,8 +19,8 @@
           "riskdesc": "High (Medium)",
           "count": "2",
           "instances": [
-            { "uri": "https://dev.example.com/greetings", "method": "POST", "attack": "' OR '1'='1", "evidence": "ZAP-MARKER-BODY-4c1e" },
-            { "uri": "https://dev.example.com/greetings", "method": "POST", "attack": "1 UNION SELECT 1", "evidence": "ZAP-MARKER-BODY-4c1e" }
+            { "uri": "https://stage.example.com/greetings", "method": "POST", "attack": "' OR '1'='1", "evidence": "ZAP-MARKER-BODY-4c1e" },
+            { "uri": "https://stage.example.com/greetings", "method": "POST", "attack": "1 UNION SELECT 1", "evidence": "ZAP-MARKER-BODY-4c1e" }
           ]
         }
       ]

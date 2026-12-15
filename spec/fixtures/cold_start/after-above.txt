@@ -1,5 +1,5 @@
 ================================================================
-CloudWatch Init Duration (cold starts) — greeter-http-dev-GreeterFunction-1InZLkwnskyH
+CloudWatch Init Duration (cold starts) — greeter-http-stage-GreeterFunction-1InZLkwnskyH
 window: last 10080 min   region: eu-west-2   profile: adambonsu
 ================================================================
   cold starts     : 60

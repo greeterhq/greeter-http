@@ -21,9 +21,9 @@ RSpec.describe 'CD workflow structure' do
   let(:jobs) { cd.fetch('jobs') }
 
   GATE_USES = 'greeterhq/greeter-acceptance/.github/workflows/gate.yml@v1.0.0'
-  RESTORE_IF = "always() && needs.deploy-dev.result == 'success' && " \
+  RESTORE_IF = "always() && needs.deploy-stage.result == 'success' && " \
                "(needs.gate.result == 'failure' || needs.k6.result == 'failure' || needs.zap.result == 'failure')"
-  NEW_JOBS = %w[resolve gate restore-dev announce-stage announce-prod].freeze
+  NEW_JOBS = %w[resolve gate restore-stage announce-stage announce-prod].freeze
 
   def job(name)
     jobs.fetch(name) { raise "cd.yml has no job #{name.inspect}" }
@@ -64,7 +64,7 @@ RSpec.describe 'CD workflow structure' do
   end
 
   describe 'release tag resolution' do
-    it 'outputs the tag and the commit sha before dev is deployed',
+    it 'outputs the tag and the commit sha before stage is deployed',
        requirement: 'release-tag-is-validated-and-resolved-before-any-deployment',
        scenario: 'valid-tag-resolves-to-its-commit' do
       resolve = job('resolve')
@@ -78,9 +78,9 @@ RSpec.describe 'CD workflow structure' do
       expect(body).to include('[0-9a-f]{40}')
       step_env = steps('resolve').filter_map { |s| s['env'] }.reduce({}, :merge)
       expect(step_env.values.join(' ')).to include('github.event.client_payload.tag')
-      expect(needs('deploy-dev')).to include('resolve')
-      expect(YAML.dump(job('deploy-dev'))).to include('needs.resolve.outputs.tag')
-      expect(YAML.dump(job('deploy-dev'))).not_to include('client_payload')
+      expect(needs('deploy-stage')).to include('resolve')
+      expect(YAML.dump(job('deploy-stage'))).to include('needs.resolve.outputs.tag')
+      expect(YAML.dump(job('deploy-stage'))).not_to include('client_payload')
     end
 
     it 'fails at resolve for a malformed tag, before anything else can run',
@@ -124,13 +124,13 @@ RSpec.describe 'CD workflow structure' do
   end
 
   describe 'the acceptance gate' do
-    it 'runs for channel http against stage after a successful dev deployment',
+    it 'runs for channel http against stage after a successful stage deployment',
        requirement: 'dev-deployment-is-gated-by-the-acceptance-suite',
        scenario: 'gate-runs-after-a-successful-dev-deployment' do
       gate = job('gate')
 
       expect(gate['uses']).to eq(GATE_USES)
-      expect(needs('gate')).to include('resolve', 'deploy-dev')
+      expect(needs('gate')).to include('resolve', 'deploy-stage')
       expect(gate).not_to have_key('if')
       expect(gate['with']).to include(
         'acceptance_ref' => 'v1.0.0',
@@ -171,7 +171,7 @@ RSpec.describe 'CD workflow structure' do
       %w[announce-stage announce-prod].each do |name|
         expect(needs_closure(name)).to include('gate'), "#{name} can run without the gate passing"
       end
-      expect(needs_closure('deploy-prod')).not_to include('restore-dev')
+      expect(needs_closure('deploy-prod')).not_to include('restore-stage')
     end
 
     it 'cannot start, ask for approval or announce when the k6 job failed',
@@ -181,7 +181,7 @@ RSpec.describe 'CD workflow structure' do
         expect(needs_closure(name)).to include('k6'), "#{name} can run without the k6 job passing"
         expect(job(name)['if'].to_s).not_to match(/always\(\)|failure\(\)|cancelled\(\)/)
       end
-      expect(needs_closure('deploy-prod')).not_to include('restore-dev')
+      expect(needs_closure('deploy-prod')).not_to include('restore-stage')
     end
 
     it 'is eligible, behind the prod environment, once the gate passed',
@@ -197,23 +197,23 @@ RSpec.describe 'CD workflow structure' do
     end
   end
 
-  describe 'restoring dev' do
+  describe 'restoring stage' do
     it 'redeploys the ledger version with a verified artifact and smoke checks',
        requirement: 'a-failed-gate-restores-dev-to-the-last-recorded-release',
        scenario: 'dev-is-restored-after-a-gate-failure' do
-      restore = job('restore-dev')
-      ledger = index_of_step('restore-dev') { |s| s['run'].to_s.include?('bin/last-good-release') }
-      credentials = index_of_step('restore-dev') do |s|
+      restore = job('restore-stage')
+      ledger = index_of_step('restore-stage') { |s| s['run'].to_s.include?('bin/last-good-release') }
+      credentials = index_of_step('restore-stage') do |s|
         s['uses'].to_s.start_with?('aws-actions/configure-aws-credentials')
       end
-      deploy = index_of_step('restore-dev') { |s| s['run'].to_s.include?('sam deploy') }
-      smoke = index_of_step('restore-dev') { |s| s['run'].to_s.include?('bin/smoke') }
+      deploy = index_of_step('restore-stage') { |s| s['run'].to_s.include?('sam deploy') }
+      smoke = index_of_step('restore-stage') { |s| s['run'].to_s.include?('bin/smoke') }
 
-      expect(needs('restore-dev')).to contain_exactly('resolve', 'deploy-dev', 'gate', 'k6', 'zap')
-      expect(restore['environment']).to eq('dev')
+      expect(needs('restore-stage')).to contain_exactly('resolve', 'deploy-stage', 'gate', 'k6', 'zap')
+      expect(restore['environment']).to eq('stage')
       expect(restore['permissions']).to eq({ 'id-token' => 'write', 'contents' => 'read' })
-      expect(runs('restore-dev').join("\n")).to include('gh release download')
-      expect(runs('restore-dev').join("\n")).to include('vars.DEV_STACK_NAME')
+      expect(runs('restore-stage').join("\n")).to include('gh release download')
+      expect(runs('restore-stage').join("\n")).to include('vars.STAGE_STACK_NAME')
       expect(ledger).to be < credentials # every refusal happens before AWS can be touched
       expect(credentials).to be < deploy
       expect(deploy).to be < smoke
@@ -222,42 +222,42 @@ RSpec.describe 'CD workflow structure' do
     it 'restores the ledger version when the gate passed and the k6 job failed',
        requirement: 'a-failed-gate-restores-dev-to-the-last-recorded-release',
        scenario: 'dev-is-restored-after-an-slo-load-test-failure' do
-      deploy = index_of_step('restore-dev') { |s| s['run'].to_s.include?('sam deploy') }
-      smoke = index_of_step('restore-dev') { |s| s['run'].to_s.include?('bin/smoke') }
+      deploy = index_of_step('restore-stage') { |s| s['run'].to_s.include?('sam deploy') }
+      smoke = index_of_step('restore-stage') { |s| s['run'].to_s.include?('bin/smoke') }
 
-      expect(needs('restore-dev')).to include('k6')
-      expect(condition(job('restore-dev')['if'])).to include("needs.k6.result == 'failure'")
-      expect(condition(job('restore-dev')['if'])).to include("needs.deploy-dev.result == 'success'")
-      expect(runs('restore-dev').join("\n")).to include('bin/last-good-release').and include('gh release download')
+      expect(needs('restore-stage')).to include('k6')
+      expect(condition(job('restore-stage')['if'])).to include("needs.k6.result == 'failure'")
+      expect(condition(job('restore-stage')['if'])).to include("needs.deploy-stage.result == 'success'")
+      expect(runs('restore-stage').join("\n")).to include('bin/last-good-release').and include('gh release download')
       expect(deploy).to be < smoke
     end
 
     it 'ends failed after a successful restore',
        requirement: 'a-failed-gate-restores-dev-to-the-last-recorded-release',
        scenario: 'restored-run-is-still-marked-failed' do
-      last = steps('restore-dev').last
+      last = steps('restore-stage').last
 
       expect(last['run']).to match(/\bexit 1\b/)
       expect(last).not_to have_key('continue-on-error')
-      expect(steps('restore-dev').none? { |s| s.key?('continue-on-error') }).to be(true)
-      expect(job('restore-dev')).not_to have_key('continue-on-error')
+      expect(steps('restore-stage').none? { |s| s.key?('continue-on-error') }).to be(true)
+      expect(job('restore-stage')).not_to have_key('continue-on-error')
     end
 
-    it 'runs only when dev deployed and the gate failed',
+    it 'runs only when stage deployed and the gate failed',
        requirement: 'a-failed-gate-restores-dev-to-the-last-recorded-release',
        scenario: 'restore-does-not-run-for-other-outcomes' do
-      expect(condition(job('restore-dev')['if'])).to eq(RESTORE_IF)
+      expect(condition(job('restore-stage')['if'])).to eq(RESTORE_IF)
     end
 
     it 'verifies the artifact checksum before anything is deployed',
        requirement: 'a-failed-gate-restores-dev-to-the-last-recorded-release',
        scenario: 'corrupt-artifact-is-not-deployed' do
-      verify = index_of_step('restore-dev') { |s| s['run'].to_s.include?('shasum -a 256 -c') }
-      deploy = index_of_step('restore-dev') { |s| s['run'].to_s.include?('sam deploy') }
+      verify = index_of_step('restore-stage') { |s| s['run'].to_s.include?('shasum -a 256 -c') }
+      deploy = index_of_step('restore-stage') { |s| s['run'].to_s.include?('sam deploy') }
 
       expect(verify).to be < deploy
-      expect(steps('restore-dev')[verify]['run']).not_to match(/\|\|\s*(true|:)/)
-      expect(steps('restore-dev')[verify]).not_to have_key('continue-on-error')
+      expect(steps('restore-stage')[verify]['run']).not_to match(/\|\|\s*(true|:)/)
+      expect(steps('restore-stage')[verify]).not_to have_key('continue-on-error')
     end
   end
 

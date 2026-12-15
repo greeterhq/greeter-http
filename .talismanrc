@@ -1,4 +1,20 @@
 fileignoreconfig:
+- filename: spec/infra/cd_trust_policy_spec.rb
+  checksum: b3d6c8f45724212f5d30af8c01e191acb12f1847e1caf82c6fb1cf4162e40378
+- filename: openspec/changes/rename-dev-to-stage/tasks.md
+  checksum: 37d5d67b891c62b58aa03c4b701883457fc604de0ad21facc2999d6bfe17feef
+- filename: openspec/changes/rename-dev-to-stage/specs/pact-provider-verification/spec.md
+  checksum: 72cce05c7fc3ecbd52c168505ffbe4119e12220dd05867a01d685fb7f332d598
+- filename: openspec/changes/rename-dev-stack-references/tasks.md
+  checksum: a77bc36b0b874d95a2e999e1b4c1249deda8417ea9eb9e969cf51b1094b5fd35
+- filename: openspec/changes/rename-dev-to-stage/specs/acceptance-gated-release/spec.md
+  checksum: 8ed3a7e1a5fe4cc6dd902e03cd2462b696d4e0a9aa232b69f3627baf42292b29
+- filename: openspec/changes/rename-dev-to-stage/design.md
+  checksum: e981b22ffff3e0c7b8decad4efe5a2a6180bfc257e37b20fc39f4e9303008e18
+- filename: openspec/changes/rename-dev-stack-references/design.md
+  checksum: 668e5977d36bfd61c301f1c1a044ed821dcb798085fb1553d2dd51fee288570c
+- filename: openspec/changes/rename-dev-to-stage/specs/dast-release-gate/spec.md
+  checksum: cd2af37fa2de0aaa07900836affb3f5bee42b6df26a48fa2a94a35437c417ba8
 - filename: openspec/changes/harden-http-ci-before-wave-2/design.md
   checksum: ea7ee1099d0ee43aab7fc05d9499e2b3c22bfa3376fc47eb557bddf6cee3c5da
 - filename: openspec/changes/harden-http-ci-before-wave-2/tasks.md
@@ -74,7 +90,7 @@ fileignoreconfig:
 - filename: Gemfile.lock
   checksum: fd50f014980f7661080861fb865126247b6b1518092f2bdbe3414f23c9df8bdb
 - filename: README.md
-  checksum: 565648196abf9cd2b2875bf3ca5a2479664cd771dc639599aea5a6020d160736
+  checksum: a399615b97ad13a0c4551c65347b5819e7e030a13c680aa2fef1a9e54b4f441c
 - filename: env.json.example
   checksum: c47854a93d461be8ceeb4f99d185ec7523b61623326e4d0742eed1d65d4100a5
 - filename: bin/cold-start-gate

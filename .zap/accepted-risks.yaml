@@ -1,4 +1,4 @@
-# Accepted ZAP risks for the dev scan in .github/workflows/cd.yml.
+# Accepted ZAP risks for the stage scan in .github/workflows/cd.yml.
 #
 # bin/zap-gate blocks a release when ZAP reports an alert of risk Medium or
 # higher (riskcode 2 or 3) that is not accepted here. This is the only place an

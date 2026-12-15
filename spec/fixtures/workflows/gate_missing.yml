@@ -3,7 +3,7 @@ name: CD
   repository_dispatch:
     types: [deploy-release]
 jobs:
-  deploy-dev:
+  deploy-stage:
     runs-on: ubuntu-latest
     steps:
       - run: echo deploy
