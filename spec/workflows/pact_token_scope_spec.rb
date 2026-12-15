@@ -108,8 +108,8 @@ RSpec.describe 'Pact broker token scope' do
         expect(s['run'].to_s).not_to include('${{'), "#{file} #{name}: #{s['name']}"
       end
     end
-    restored = steps('cd.yml', 'restore-dev').find { |s| s['id'] == 'restored' }
-    expect(restored).not_to be_nil, 'restore-dev has no step with id: restored'
+    restored = steps('cd.yml', 'restore-stage').find { |s| s['id'] == 'restored' }
+    expect(restored).not_to be_nil, 'restore-stage has no step with id: restored'
     expect(restored['run'].to_s).not_to include('${{')
   end
 

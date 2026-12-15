@@ -18,7 +18,7 @@ module SloIamCheck # rubocop:disable Metrics/ModuleLength
   ].freeze
   DASHBOARD_ACTIONS = %w[cloudwatch:PutDashboard cloudwatch:GetDashboard cloudwatch:DeleteDashboards].freeze
   DASHBOARDS = %w[
-    arn:aws:cloudwatch::757721680185:dashboard/greeter-http-dev-slo
+    arn:aws:cloudwatch::757721680185:dashboard/greeter-http-stage-slo
     arn:aws:cloudwatch::757721680185:dashboard/greeter-http-prod-slo
   ].freeze
   FORBIDDEN_KEYS = %w[Condition NotAction NotResource NotPrincipal].freeze

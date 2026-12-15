@@ -8,7 +8,7 @@ require 'stringio'
 # requirement "Restore refuses an unsafe or unknown target".
 #
 # bin/last-good-release reads the stage ledger and prints the http version that
-# restore-dev should redeploy. The script is loaded only when it exists, so
+# restore-stage should redeploy. The script is loaded only when it exists, so
 # before the implementation these examples fail with NameError on
 # LastGoodRelease. The ledger is never fetched over the network here: the
 # fetcher is injected.

@@ -7,14 +7,14 @@ require 'open3'
 #
 # bin/cold-start-gate BEFORE AFTER compares the "init mean" of two
 # perf/cloudwatch_init_duration.rb reports. The fixtures are real report text:
-# before-dev.txt is the 7-day baseline of greeter-http-dev (91 cold starts,
+# before-stage.txt is a 7-day baseline report (91 cold starts,
 # mean 670.1 ms). The within fixture sits exactly on the gate (670.1 + 50 =
 # 720.1), so the comparison must not fail on floating-point noise.
 RSpec.describe 'bin/cold-start-gate' do
   let(:root) { File.expand_path('../..', __dir__) }
   let(:script) { File.join(root, 'bin', 'cold-start-gate') }
   let(:fixtures) { File.join(root, 'spec', 'fixtures', 'cold_start') }
-  let(:before_report) { File.join(fixtures, 'before-dev.txt') }
+  let(:before_report) { File.join(fixtures, 'before-stage.txt') }
 
   def run_gate(before, after)
     expect(File.executable?(script)).to be(true), 'bin/cold-start-gate is missing or not executable'

@@ -202,7 +202,7 @@ RSpec.describe 'GreeterHttp::Adapters::OpenTelemetryTelemetry' do
 
     it 'writes one JSON line per metric with the _aws.CloudWatchMetrics block',
        requirement: 'metrics-are-emitted-as-cloudwatch-emf-lines', scenario: 'emf-line-shape' do
-      env['GREETER_STACK_NAME'] = 'greeter-http-dev'
+      env['GREETER_STACK_NAME'] = 'greeter-http-stage'
       telemetry.count('Requests', attributes: attributes)
       telemetry.record('Duration', value: 25.5, attributes: attributes)
 
@@ -212,7 +212,7 @@ RSpec.describe 'GreeterHttp::Adapters::OpenTelemetryTelemetry' do
         block = line.dig('_aws', 'CloudWatchMetrics', 0)
         expect(block).to include('Namespace' => 'greeterHQ/greeter-http',
                                  'Dimensions' => [%w[Service Stack Synthetic], %w[Service Stack Synthetic Outcome]])
-        expect(line).to include('Service' => 'greeter-http', 'Stack' => 'greeter-http-dev',
+        expect(line).to include('Service' => 'greeter-http', 'Stack' => 'greeter-http-stage',
                                 'Synthetic' => 'false', 'Outcome' => 'created')
         expect(line['_aws']['Timestamp']).to eq((clock.now.to_f * 1000).round)
       end
@@ -226,11 +226,11 @@ RSpec.describe 'GreeterHttp::Adapters::OpenTelemetryTelemetry' do
 
     it 'takes the Stack dimension from GREETER_STACK_NAME',
        requirement: 'metrics-are-emitted-as-cloudwatch-emf-lines', scenario: 'stack-comes-from-the-environment' do
-      env['GREETER_STACK_NAME'] = 'greeter-http-dev'
+      env['GREETER_STACK_NAME'] = 'greeter-http-stage'
       telemetry.count('Requests', attributes: attributes)
       line = emf_lines.first
 
-      expect(line['Stack']).to eq('greeter-http-dev')
+      expect(line['Stack']).to eq('greeter-http-stage')
       expect(line.dig('_aws', 'CloudWatchMetrics', 0, 'Dimensions'))
         .to eq([%w[Service Stack Synthetic], %w[Service Stack Synthetic Outcome]])
     end

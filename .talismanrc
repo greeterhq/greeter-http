@@ -1,6 +1,8 @@
 fileignoreconfig:
+- filename: spec/infra/cd_trust_policy_spec.rb
+  checksum: b3d6c8f45724212f5d30af8c01e191acb12f1847e1caf82c6fb1cf4162e40378
 - filename: openspec/changes/rename-dev-to-stage/tasks.md
-  checksum: 0c0b8e7ed36a08979a0311d42da3f3b07208869424858015ba0177ea362bec3f
+  checksum: 6ab9ca2f5b525b14b56359ffc7784c460023f82c12e432d85f18c42872d398a8
 - filename: openspec/changes/rename-dev-to-stage/specs/pact-provider-verification/spec.md
   checksum: 72cce05c7fc3ecbd52c168505ffbe4119e12220dd05867a01d685fb7f332d598
 - filename: openspec/changes/rename-dev-stack-references/tasks.md

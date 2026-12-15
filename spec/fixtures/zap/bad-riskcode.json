@@ -4,8 +4,8 @@
   "@generated": "Mon, 1 Jun 2026 09:00:00",
   "site": [
     {
-      "@name": "https://dev.example.com",
-      "@host": "dev.example.com",
+      "@name": "https://stage.example.com",
+      "@host": "stage.example.com",
       "@port": "443",
       "@ssl": "true",
       "alerts": [
@@ -19,7 +19,7 @@
           "riskdesc": "Unknown (High)",
           "count": "1",
           "instances": [
-            { "uri": "https://dev.example.com/greetings", "method": "POST", "evidence": "ZAP-MARKER-BODY-4c1e" }
+            { "uri": "https://stage.example.com/greetings", "method": "POST", "evidence": "ZAP-MARKER-BODY-4c1e" }
           ]
         }
       ]

@@ -37,26 +37,26 @@ RSpec.describe 'CD k6 job' do
     job(name)['if'].to_s.match?(/always\(\)|failure\(\)|cancelled\(\)/)
   end
 
-  it 'runs after deploy-dev and the gate, with the dev API URL taken from deploy-dev through env',
+  it 'runs after deploy-stage and the gate, with the stage API URL taken from deploy-stage through env',
      requirement: 'a-k6-job-gates-promotion-to-prod',
      scenario: 'k6-runs-after-the-gate-against-the-dev-stack' do
-    url = '${{ needs.deploy-dev.outputs.api_url }}'
+    url = '${{ needs.deploy-stage.outputs.api_url }}'
     check = steps('k6').find { |s| s['run'].to_s.include?('https://') }
 
-    expect(needs('k6')).to include('resolve', 'deploy-dev', 'gate')
+    expect(needs('k6')).to include('resolve', 'deploy-stage', 'gate')
     expect(check).not_to be_nil, 'k6 has no step that checks the URL starts with https://'
     expect(check.fetch('env', {}).values).to include(url)
     expect(step_using('k6', 'grafana/run-k6-action').fetch('env', {})['GREETER_BASE_URL']).to eq(url)
     expect(step_using('k6', 'grafana/run-k6-action').dig('with', 'path')).to eq('perf/k6/slo.js')
   end
 
-  it 'has deploy-dev expose the API URL from its smoke step as the job output api_url',
+  it 'has deploy-stage expose the API URL from its smoke step as the job output api_url',
      requirement: 'a-k6-job-gates-promotion-to-prod',
      scenario: 'deploy-dev-exposes-the-api-url' do
-    smoke = steps('deploy-dev').find { |s| s['id'] == 'smoke' }
+    smoke = steps('deploy-stage').find { |s| s['id'] == 'smoke' }
 
-    expect(job('deploy-dev').fetch('outputs', {})['api_url']).to eq('${{ steps.smoke.outputs.api_url }}')
-    expect(smoke).not_to be_nil, 'deploy-dev has no step with id: smoke'
+    expect(job('deploy-stage').fetch('outputs', {})['api_url']).to eq('${{ steps.smoke.outputs.api_url }}')
+    expect(smoke).not_to be_nil, 'deploy-stage has no step with id: smoke'
     expect(smoke['run']).to include('ApiBaseUrl').and include('api_url=').and include('GITHUB_OUTPUT')
   end
 
@@ -70,15 +70,15 @@ RSpec.describe 'CD k6 job' do
     expect(run).not_to have_key('if')
   end
 
-  it 'is needed by can-i-deploy-prod, deploy-prod, announce-stage and record-stage, and restores dev on failure',
+  it 'is needed by can-i-deploy-prod, deploy-prod, announce-stage and record-stage, and restores stage on failure',
      requirement: 'a-k6-job-gates-promotion-to-prod',
      scenario: 'breach-blocks-prod-announces-nothing-and-restores-dev' do
     gated.each do |name|
       expect(needs(name)).to include('k6'), "#{name} does not need k6"
       expect(overrides?(name)).to be(false), "#{name} runs even when k6 failed"
     end
-    expect(needs('restore-dev')).to include('k6')
-    expect(job('restore-dev')['if']).to include("needs.k6.result == 'failure'")
+    expect(needs('restore-stage')).to include('k6')
+    expect(job('restore-stage')['if']).to include("needs.k6.result == 'failure'")
   end
 
   it 'lets prod ask for approval once the gate and the k6 job pass',
