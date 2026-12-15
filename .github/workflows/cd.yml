@@ -255,9 +255,9 @@ jobs:
     needs: [resolve, deploy-stage]
     permissions:
       contents: read
-    uses: greeterhq/greeter-acceptance/.github/workflows/gate.yml@v1.0.0
+    uses: greeterhq/greeter-acceptance/.github/workflows/gate.yml@v1.0.1
     with:
-      acceptance_ref: v1.0.0
+      acceptance_ref: v1.0.1
       channel: http
       candidate_version: ${{ needs.resolve.outputs.tag }}
       candidate_sha: ${{ needs.resolve.outputs.sha }}
