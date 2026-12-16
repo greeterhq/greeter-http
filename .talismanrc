@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: .kiro/steering/terraform.md
+  checksum: 3d0d163f2147e455ddabd08f6469eabf3aa002c05dc3e9ef75e87616429038ba
 - filename: spec/infra/cd_trust_policy_spec.rb
   checksum: b3d6c8f45724212f5d30af8c01e191acb12f1847e1caf82c6fb1cf4162e40378
 - filename: openspec/changes/rename-dev-to-stage/tasks.md
