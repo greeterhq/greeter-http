@@ -1,4 +1,8 @@
 fileignoreconfig:
+- filename: openspec/changes/retain-stack-resources/design.md
+  checksum: 6e73acc386ebe13696b7fe742a65fb87e7caca3ecbfb52d28a8da5757d6d25c7
+- filename: openspec/changes/retain-stack-resources/proposal.md
+  checksum: b5552eb2a870280062e124bb37b5a41cacc7f0731e608f46c95a91386d9ceb74
 - filename: infra/terraform/inventory/greeter-http-prod.json
   checksum: a2dd992a84e6efc8760d8c876915d214aa45690a222c7319b9359b16a4299783
 - filename: infra/terraform/inventory/greeter-http-stage.json
