@@ -64,8 +64,8 @@ thresholds over them.
 
 ### Requirement: A k6 job gates promotion to prod
 
-`cd.yml` SHALL have a job `k6` that needs `resolve`, `deploy-dev` and `gate`, runs
-`perf/k6/slo.js` against the dev API URL that `deploy-dev` exposes as `api_url`,
+`cd.yml` SHALL have a job `k6` that needs `resolve`, `deploy-stage` and `gate`, runs
+`perf/k6/slo.js` against the stage API URL that `deploy-stage` exposes as `api_url`,
 holds no AWS credentials, and fails when a threshold is breached.
 `can-i-deploy-prod`, `deploy-prod`, `announce-stage` and `record-stage` SHALL
 each need `k6`.
@@ -73,11 +73,11 @@ each need `k6`.
 #### Scenario: k6 runs after the gate against the dev stack
 
 - **WHEN** the acceptance gate passes
-- **THEN** the `k6` job reads `needs.deploy-dev.outputs.api_url` through an `env:` entry, fails unless it starts with `https://`, and runs `perf/k6/slo.js` with that URL
+- **THEN** the `k6` job reads `needs.deploy-stage.outputs.api_url` through an `env:` entry, fails unless it starts with `https://`, and runs `perf/k6/slo.js` with that URL
 
 #### Scenario: deploy-dev exposes the API URL
 
-- **WHEN** the `deploy-dev` job is read
+- **WHEN** the `deploy-stage` job is read
 - **THEN** it has the job output `api_url` equal to `steps.smoke.outputs.api_url`, and the smoke step writes that output from the stack's `ApiBaseUrl` output, the value it already resolves for `bin/smoke`
 
 #### Scenario: A breach fails the job
@@ -88,7 +88,7 @@ each need `k6`.
 #### Scenario: Breach blocks prod, announces nothing and restores dev
 
 - **WHEN** k6 p95 is `300` ms or more against stage
-- **THEN** the pipeline fails, the `prod` environment approval is not requested, no `channel-released` event is sent, `record-stage` records nothing, and dev is restored to the last good release
+- **THEN** the pipeline fails, the `prod` environment approval is not requested, no `channel-released` event is sent, `record-stage` records nothing, and stage is restored to the last good release
 
 #### Scenario: A passing run allows prod approval
 

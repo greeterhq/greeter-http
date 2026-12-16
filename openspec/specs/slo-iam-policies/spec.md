@@ -24,7 +24,7 @@ allow exactly `cloudwatch:ListDashboards` on `*`, an action with no resource typ
 #### Scenario: The dashboard statement is exact
 
 - **WHEN** `infra/cd-deploy-policy.json` is parsed
-- **THEN** `CloudWatchSloDashboard` has Effect `Allow`, exactly the actions `cloudwatch:PutDashboard`, `cloudwatch:GetDashboard` and `cloudwatch:DeleteDashboards`, and exactly the resources `arn:aws:cloudwatch::757721680185:dashboard/greeter-http-dev-slo` and `arn:aws:cloudwatch::757721680185:dashboard/greeter-http-prod-slo`
+- **THEN** `CloudWatchSloDashboard` has Effect `Allow`, exactly the actions `cloudwatch:PutDashboard`, `cloudwatch:GetDashboard` and `cloudwatch:DeleteDashboards`, and exactly the resources `arn:aws:cloudwatch::757721680185:dashboard/greeter-http-stage-slo` and `arn:aws:cloudwatch::757721680185:dashboard/greeter-http-prod-slo`
 
 #### Scenario: The list statement is exact
 
