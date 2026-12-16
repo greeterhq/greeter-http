@@ -2,9 +2,9 @@
 
 ## 1. Red tests
 
-- [ ] 1.1 Write `spec/infra/template_retention_spec.rb` with the retention helper and three examples tagged `requirement: 'every-template-resource-is-retained'` and `scenario: 'every-resource-has-both-retain-attributes'`, `'a-resource-missing-either-attribute-is-reported-by-name'` and `'generated-resources-inherit-the-attributes'`; verify with `bundle exec rspec spec/infra/template_retention_spec.rb` that the first example fails with an expectation failure listing all 21 resource names, the third fails on `GreeterFunction` and `HttpApi`, and the second passes
-- [ ] 1.2 Run `bundle exec rubocop spec/infra/template_retention_spec.rb` and verify no offenses
-- [ ] 1.3 Load the template in `spec/infra/template_retention_spec.rb` with `YAML.safe_load_file(..., aliases: true)` and no `permitted_classes` (design.md S5); verify `grep -nE 'YAML\.(load|unsafe_load)|permitted_classes' spec/infra/template_retention_spec.rb` prints nothing
+- [x] 1.1 Write `spec/infra/template_retention_spec.rb` with the retention helper and three examples tagged `requirement: 'every-template-resource-is-retained'` and `scenario: 'every-resource-has-both-retain-attributes'`, `'a-resource-missing-either-attribute-is-reported-by-name'` and `'generated-resources-inherit-the-attributes'`; verify with `bundle exec rspec spec/infra/template_retention_spec.rb` that the first example fails with an expectation failure listing all 21 resource names, the third fails on `GreeterFunction` and `HttpApi`, and the second passes
+- [x] 1.2 Run `bundle exec rubocop spec/infra/template_retention_spec.rb` and verify no offenses
+- [x] 1.3 Load the template in `spec/infra/template_retention_spec.rb` with `YAML.safe_load_file(..., aliases: true)` and no `permitted_classes` (design.md S5); verify `grep -nE 'YAML\.(load|unsafe_load)|permitted_classes' spec/infra/template_retention_spec.rb` prints nothing
 
 ## 2. Add the attributes
 
