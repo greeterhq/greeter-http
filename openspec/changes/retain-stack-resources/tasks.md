@@ -8,12 +8,12 @@
 
 ## 2. Add the attributes
 
-- [ ] 2.1 Add `DeletionPolicy: Retain` and `UpdateReplacePolicy: Retain` to every resource in `infra/template.yaml`, including `PagingEmailSubscription`, `GreeterFunction` and `HttpApi`, without changing any other line; verify `bundle exec rspec spec/infra/template_retention_spec.rb` passes all three examples
-- [ ] 2.2 Leave the version unchanged; verify `git diff main --name-only` lists no version file
+- [x] 2.1 Add `DeletionPolicy: Retain` and `UpdateReplacePolicy: Retain` to every resource in `infra/template.yaml`, including `PagingEmailSubscription`, `GreeterFunction` and `HttpApi`, without changing any other line; verify `bundle exec rspec spec/infra/template_retention_spec.rb` passes all three examples
+- [x] 2.2 Leave the version unchanged; verify `git diff main --name-only` lists no version file
 
 ## 3. Verify and docs
 
-- [ ] 3.1 Run `sam validate --lint -t infra/template.yaml` and verify it reports the template as valid
-- [ ] 3.2 Run `git diff main -- infra/template.yaml` and verify every changed line is an added `DeletionPolicy: Retain` or `UpdateReplacePolicy: Retain` line (42 added lines, 0 removed)
-- [ ] 3.3 Run `bundle exec rspec`, `bundle exec cucumber` and `bundle exec rubocop` and verify all pass
-- [ ] 3.4 Run `openspec validate retain-stack-resources --strict` and verify it passes
+- [x] 3.1 Run `sam validate --lint -t infra/template.yaml` and verify it reports the template as valid
+- [x] 3.2 Run `git diff main -- infra/template.yaml` and verify every changed line is an added `DeletionPolicy: Retain` or `UpdateReplacePolicy: Retain` line (42 added lines, 0 removed)
+- [x] 3.3 Run `bundle exec rspec`, `bundle exec cucumber` and `bundle exec rubocop` and verify all pass
+- [x] 3.4 Run `openspec validate retain-stack-resources --strict` and verify it passes
