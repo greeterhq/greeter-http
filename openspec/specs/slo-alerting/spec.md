@@ -33,7 +33,7 @@ error ratio of 0 and SHALL NOT alarm.
 
 #### Scenario: Another stack's requests do not move the alarm
 
-- **WHEN** the alarms of the stack `greeter-http-dev` are read
+- **WHEN** the alarms of the stack `greeter-http-stage` are read
 - **THEN** no query of theirs omits the `Stack` dimension, so requests recorded with `Stack=greeter-http-prod` are outside their ratio
 
 #### Scenario: No traffic does not alarm
@@ -101,7 +101,7 @@ widget SHALL filter on `Stack` = the stack's own name.
 #### Scenario: Dashboard is named after the stack
 
 - **WHEN** the template is parsed
-- **THEN** the dashboard's `DashboardName` is `!Sub ${AWS::StackName}-slo`, which is `greeter-http-dev-slo` and `greeter-http-prod-slo` for the two stacks
+- **THEN** the dashboard's `DashboardName` is `!Sub ${AWS::StackName}-slo`, which is `greeter-http-stage-slo` and `greeter-http-prod-slo` for the two stacks
 
 #### Scenario: Dashboard uses the SLO's budget, metrics and stack
 

@@ -135,8 +135,8 @@ variable `GREETER_STACK_NAME`, or `unknown` when it is unset or empty.
 
 #### Scenario: Stack comes from the environment
 
-- **WHEN** the adapter is built with `GREETER_STACK_NAME` set to `greeter-http-dev` and records a metric
-- **THEN** the emitted line has `Stack` `greeter-http-dev`, and the dimension sets are `[Service, Stack, Synthetic]` and `[Service, Stack, Synthetic, Outcome]`
+- **WHEN** the adapter is built with `GREETER_STACK_NAME` set to `greeter-http-stage` and records a metric
+- **THEN** the emitted line has `Stack` `greeter-http-stage`, and the dimension sets are `[Service, Stack, Synthetic]` and `[Service, Stack, Synthetic, Outcome]`
 
 #### Scenario: A missing stack name is reported as unknown
 
@@ -303,11 +303,11 @@ authentication.
 ### Requirement: Cold start is gated on the mean Init Duration
 
 The script `bin/cold-start-gate BEFORE AFTER` SHALL compare the mean Init Duration
-in two `perf/cloudwatch_init_duration.rb` reports of `greeter-http-dev` (7 days,
+in two `perf/cloudwatch_init_duration.rb` reports of `greeter-http-stage` (7 days,
 `WINDOW_MINUTES=10080`). It reads the `cold starts` and `init mean` lines of each
-report. The release SHALL NOT go beyond dev unless the script exits 0, and an
-above-gate result SHALL stop for the owner's decision, either to accept the
-regression (recorded in `docs/adr/0003-telemetry-port-and-backends.md`) or to
+report. The release SHALL NOT go beyond stage unless the script exits 0, and an
+above-gate result SHALL stop for the owner's decision, to accept the
+regression (recorded in `docs/adr/0003-telemetry-port-and-backends.md`) or
 change the design.
 
 #### Scenario: After-mean within 50 ms of the baseline

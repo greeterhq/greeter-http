@@ -214,15 +214,15 @@ fileignoreconfig:
 - filename: openspec/specs/api-description/spec.md
   checksum: c5f82267423e0fd46eb6b27990c3cc7eb1eb00cc6273e0350990a0792dee86ca
 - filename: openspec/specs/dast-release-gate/spec.md
-  checksum: cccb8eea5c41df5890d9b8bcf061b8875c9fb73bda077afe72582aac5c9e1b80
+  checksum: 2a48696f4ca55aa7823ea0bac9eabc80a3de1faff367a581031ee9f817aa2a7e
 - filename: openspec/specs/live-docs-traceability/spec.md
   checksum: edc1a316370ec7e4348659d4708e7f6516ced7d1cd5b97874c6366bf25d3a700
 - filename: openspec/specs/acceptance-gated-release/spec.md
-  checksum: 8c1fc0a236bda3e34eb3402b3745158a9734af5f5261d3799dc3b5a5de8b3274  
+  checksum: 5c5b46d619037edff86e61917b44a50a48cdf32badb33a7c4cac5b3caf9c795b  
 - filename: openspec/specs/greeting-counter/spec.md
   checksum: 6f96e629eca6fc135e9dd6ba0f1bf247ca52b07dee832acb1ec17a36bffcd4b9
 - filename: openspec/specs/pact-provider-verification/spec.md
-  checksum: 3a5afecde5e9609b17d99248aa0e14e951020ca2972b678669bc8b0df67c92ad
+  checksum: 4226e55d9392b47673e15163c8903ec4370aa839c7979731214ad73a4eff55bd
 - filename: openspec/specs/slo-iam-policies/spec.md
   checksum: d908c1b64ebf6d3b1c16ee14224570db4a3d9cb9a815e379056c75bf22cd76b0
 - filename: openspec/specs/slo-report/spec.md
