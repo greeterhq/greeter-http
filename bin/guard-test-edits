@@ -30,7 +30,7 @@ payload=$(cat)
 tool=$(printf '%s' "$payload" | grep -oE '"tool_name"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/.*:[[:space:]]*"([^"]*)"$/\1/')
 
 PRE='[^[:alnum:]_-]'
-PROT_DIRS="(spec|features)/|\\.kiro/hooks/|bin/guard-test-edits"
+PROT_DIRS="(spec|features|infra/terraform/[a-z0-9-]+/tests)/|\\.kiro/hooks/|bin/guard-test-edits"
 PROT="${PRE}(${PROT_DIRS})"
 
 audit() { # decision reason target

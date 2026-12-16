@@ -1,0 +1,1617 @@
+{
+  "stack": "greeter-http-prod",
+  "resources": [
+    {
+      "LogicalResourceId": "CanaryArtifactsBucket",
+      "ResourceType": "AWS::S3::Bucket",
+      "PhysicalResourceId": "greeter-http-prod-canaryartifactsbucket-zfutxzcru1t1"
+    },
+    {
+      "LogicalResourceId": "CanaryRole",
+      "ResourceType": "AWS::IAM::Role",
+      "PhysicalResourceId": "greeter-http-prod-CanaryRole-tdg3M0QQPhC1"
+    },
+    {
+      "LogicalResourceId": "CanarySuccessAlarm",
+      "ResourceType": "AWS::CloudWatch::Alarm",
+      "PhysicalResourceId": "greeter-http-prod-CanarySuccessAlarm-1DPhumhqZm5b"
+    },
+    {
+      "LogicalResourceId": "EncryptionKey",
+      "ResourceType": "AWS::KMS::Key",
+      "PhysicalResourceId": "0bcfd03b-fc20-4683-b52c-0d5981e7b296"
+    },
+    {
+      "LogicalResourceId": "FastBurn1hAlarm",
+      "ResourceType": "AWS::CloudWatch::Alarm",
+      "PhysicalResourceId": "greeter-http-prod-FastBurn1hAlarm-3XpjlWXKHIJt"
+    },
+    {
+      "LogicalResourceId": "FastBurn5mAlarm",
+      "ResourceType": "AWS::CloudWatch::Alarm",
+      "PhysicalResourceId": "greeter-http-prod-FastBurn5mAlarm-uno5ARnfS22I"
+    },
+    {
+      "LogicalResourceId": "FastBurnPageAlarm",
+      "ResourceType": "AWS::CloudWatch::CompositeAlarm",
+      "PhysicalResourceId": "greeter-http-prod-FastBurnPageAlarm-6WsXZ810JFG2"
+    },
+    {
+      "LogicalResourceId": "GreeterFunction",
+      "ResourceType": "AWS::Lambda::Function",
+      "PhysicalResourceId": "greeter-http-prod-GreeterFunction-Uplk6xGT3iiH"
+    },
+    {
+      "LogicalResourceId": "GreeterFunctionLogGroup",
+      "ResourceType": "AWS::Logs::LogGroup",
+      "PhysicalResourceId": "/aws/lambda/greeter-http-prod-GreeterFunction-Uplk6xGT3iiH"
+    },
+    {
+      "LogicalResourceId": "GreeterFunctionPostGreetingPermission",
+      "ResourceType": "AWS::Lambda::Permission",
+      "PhysicalResourceId": "greeter-http-prod-GreeterFunctionPostGreetingPermission-8lANZkHaQz9h"
+    },
+    {
+      "LogicalResourceId": "GreeterFunctionRole",
+      "ResourceType": "AWS::IAM::Role",
+      "PhysicalResourceId": "greeter-http-prod-GreeterFunctionRole-GVo2ITsadOWG"
+    },
+    {
+      "LogicalResourceId": "GreetingsTable",
+      "ResourceType": "AWS::DynamoDB::Table",
+      "PhysicalResourceId": "greeter-http-prod-GreetingsTable-1UG4GQFCBKEED"
+    },
+    {
+      "LogicalResourceId": "HealthCanary",
+      "ResourceType": "AWS::Synthetics::Canary",
+      "PhysicalResourceId": "greeter-http-prod"
+    },
+    {
+      "LogicalResourceId": "Http5xxAlarm",
+      "ResourceType": "AWS::CloudWatch::Alarm",
+      "PhysicalResourceId": "greeter-http-prod-Http5xxAlarm-HUiYDfFasT4m"
+    },
+    {
+      "LogicalResourceId": "HttpApi",
+      "ResourceType": "AWS::ApiGatewayV2::Api",
+      "PhysicalResourceId": "dhsuw1brrc"
+    },
+    {
+      "LogicalResourceId": "HttpApiAccessLogGroup",
+      "ResourceType": "AWS::Logs::LogGroup",
+      "PhysicalResourceId": "/aws/apigateway/greeter-http-prod-access"
+    },
+    {
+      "LogicalResourceId": "HttpApiApiGatewayDefaultStage",
+      "ResourceType": "AWS::ApiGatewayV2::Stage",
+      "PhysicalResourceId": "$default"
+    },
+    {
+      "LogicalResourceId": "HttpLatencyP95Alarm",
+      "ResourceType": "AWS::CloudWatch::Alarm",
+      "PhysicalResourceId": "greeter-http-prod-HttpLatencyP95Alarm-CwXju4Yi0h4E"
+    },
+    {
+      "LogicalResourceId": "PagingTopic",
+      "ResourceType": "AWS::SNS::Topic",
+      "PhysicalResourceId": "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+    },
+    {
+      "LogicalResourceId": "SloDashboard",
+      "ResourceType": "AWS::CloudWatch::Dashboard",
+      "PhysicalResourceId": "greeter-http-prod-slo"
+    },
+    {
+      "LogicalResourceId": "SlowBurn30mAlarm",
+      "ResourceType": "AWS::CloudWatch::Alarm",
+      "PhysicalResourceId": "greeter-http-prod-SlowBurn30mAlarm-uc39K1g9E33W"
+    },
+    {
+      "LogicalResourceId": "SlowBurn6hAlarm",
+      "ResourceType": "AWS::CloudWatch::Alarm",
+      "PhysicalResourceId": "greeter-http-prod-SlowBurn6hAlarm-cE7kArmly5Ha"
+    },
+    {
+      "LogicalResourceId": "SlowBurnTicketAlarm",
+      "ResourceType": "AWS::CloudWatch::CompositeAlarm",
+      "PhysicalResourceId": "greeter-http-prod-SlowBurnTicketAlarm-UWcbAqFfMu16"
+    }
+  ],
+  "function": {
+    "FunctionName": "greeter-http-prod-GreeterFunction-Uplk6xGT3iiH",
+    "FunctionArn": "arn:aws:lambda:eu-west-2:757721680185:function:greeter-http-prod-GreeterFunction-Uplk6xGT3iiH",
+    "Runtime": "ruby3.3",
+    "Role": "arn:aws:iam::757721680185:role/greeter-http-prod-GreeterFunctionRole-GVo2ITsadOWG",
+    "Handler": "lambda_function.handler",
+    "CodeSize": 7667036,
+    "Description": "",
+    "Timeout": 10,
+    "MemorySize": 256,
+    "LastModified": "2026-12-15T23:49:26.000+0000",
+    "CodeSha256": "fGtCZ8EtGXp3jHuIQOyIORbCdupJ3wfKnP3IgZxmKMA=",
+    "Version": "$LATEST",
+    "VpcConfig": {
+      "SubnetIds": [],
+      "SecurityGroupIds": [],
+      "VpcId": "",
+      "Ipv6AllowedForDualStack": false
+    },
+    "Environment": {
+      "Variables": {
+        "OTEL_SERVICE_NAME": "greeter-http",
+        "GREETER_IDEMPOTENCY_TTL_SECONDS": "86400",
+        "GREETER_STACK_NAME": "greeter-http-prod",
+        "GREETER_TABLE_NAME": "greeter-http-prod-GreetingsTable-1UG4GQFCBKEED",
+        "OPENTELEMETRY_COLLECTOR_CONFIG_URI": "/var/task/collector.yaml",
+        "GREETER_DYNAMODB_ENDPOINT": "",
+        "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4318"
+      }
+    },
+    "KMSKeyArn": "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296",
+    "TracingConfig": {
+      "Mode": "Active"
+    },
+    "RevisionId": "bb98a526-0082-473e-9683-14e88e8e67d7",
+    "Layers": [
+      {
+        "Arn": "arn:aws:lambda:eu-west-2:901920570463:layer:aws-otel-collector-amd64-ver-0-156-0:4",
+        "CodeSize": 14519118
+      }
+    ],
+    "State": "Active",
+    "LastUpdateStatus": "Successful",
+    "PackageType": "Zip",
+    "Architectures": [
+      "x86_64"
+    ],
+    "EphemeralStorage": {
+      "Size": 512
+    },
+    "SnapStart": {
+      "ApplyOn": "None",
+      "OptimizationStatus": "Off"
+    },
+    "RuntimeVersionConfig": {
+      "RuntimeVersionArn": "arn:aws:lambda:eu-west-2::runtime:17b29dbbd3fa2daba6fe5caa42e018f8f8277919215f62b256f89da0a2254737"
+    },
+    "LoggingConfig": {
+      "LogFormat": "Text",
+      "LogGroup": "/aws/lambda/greeter-http-prod-GreeterFunction-Uplk6xGT3iiH"
+    }
+  },
+  "function_tags": {
+    "aws:cloudformation:logical-id": "GreeterFunction",
+    "aws:cloudformation:stack-id": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5",
+    "aws:cloudformation:stack-name": "greeter-http-prod",
+    "lambda:createdBy": "SAM"
+  },
+  "function_policy": {
+    "Version": "2012-10-17",
+    "Id": "default",
+    "Statement": [
+      {
+        "Sid": "greeter-http-prod-GreeterFunctionPostGreetingPermission-8lANZkHaQz9h",
+        "Effect": "Allow",
+        "Principal": {
+          "Service": "apigateway.amazonaws.com"
+        },
+        "Action": "lambda:InvokeFunction",
+        "Resource": "arn:aws:lambda:eu-west-2:757721680185:function:greeter-http-prod-GreeterFunction-Uplk6xGT3iiH",
+        "Condition": {
+          "ArnLike": {
+            "AWS:SourceArn": "arn:aws:execute-api:eu-west-2:757721680185:dhsuw1brrc/*/POST/greetings"
+          }
+        }
+      }
+    ]
+  },
+  "api": {
+    "ApiEndpoint": "https://dhsuw1brrc.execute-api.eu-west-2.amazonaws.com",
+    "ApiId": "dhsuw1brrc",
+    "ApiKeySelectionExpression": "$request.header.x-api-key",
+    "CreatedDate": "2026-10-27T20:34:46+00:00",
+    "DisableExecuteApiEndpoint": false,
+    "IpAddressType": "ipv4",
+    "Name": "greeter-http-prod",
+    "ProtocolType": "HTTP",
+    "RouteSelectionExpression": "$request.method $request.path",
+    "Tags": {
+      "aws:cloudformation:stack-name": "greeter-http-prod",
+      "aws:cloudformation:logical-id": "HttpApi",
+      "aws:cloudformation:stack-id": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5",
+      "httpapi:createdBy": "SAM"
+    },
+    "Version": "1.0"
+  },
+  "routes": [
+    {
+      "ApiKeyRequired": false,
+      "AuthorizationScopes": [],
+      "AuthorizationType": "NONE",
+      "RequestParameters": {},
+      "RouteId": "tw83gvq",
+      "RouteKey": "POST /greetings",
+      "Target": "integrations/li03wya"
+    }
+  ],
+  "integrations": [
+    {
+      "ConnectionType": "INTERNET",
+      "IntegrationId": "li03wya",
+      "IntegrationMethod": "POST",
+      "IntegrationType": "AWS_PROXY",
+      "IntegrationUri": "arn:aws:apigateway:eu-west-2:lambda:path/2015-03-31/functions/arn:aws:lambda:eu-west-2:757721680185:function:greeter-http-prod-GreeterFunction-Uplk6xGT3iiH/invocations",
+      "PayloadFormatVersion": "2.0",
+      "TimeoutInMillis": 30000
+    }
+  ],
+  "stage": {
+    "AccessLogSettings": {
+      "DestinationArn": "arn:aws:logs:eu-west-2:757721680185:log-group:/aws/apigateway/greeter-http-prod-access",
+      "Format": "{\"requestId\":\"$context.requestId\",\"ip\":\"$context.identity.sourceIp\", \"requestTime\":\"$context.requestTime\",\"httpMethod\":\"$context.httpMethod\", \"routeKey\":\"$context.routeKey\",\"status\":\"$context.status\", \"protocol\":\"$context.protocol\",\"responseLength\":\"$context.responseLength\", \"integrationLatency\":\"$context.integrationLatency\"}"
+    },
+    "AutoDeploy": true,
+    "CreatedDate": "2026-10-27T20:34:48+00:00",
+    "DefaultRouteSettings": {
+      "DetailedMetricsEnabled": false,
+      "ThrottlingBurstLimit": 50,
+      "ThrottlingRateLimit": 25.0
+    },
+    "DeploymentId": "x3nj5l",
+    "LastDeploymentStatusMessage": "Successfully deployed stage with deployment ID 'x3nj5l'",
+    "LastUpdatedDate": "2026-10-27T20:34:49+00:00",
+    "RouteSettings": {},
+    "StageName": "$default",
+    "StageVariables": {},
+    "Tags": {
+      "aws:cloudformation:stack-name": "greeter-http-prod",
+      "aws:cloudformation:logical-id": "HttpApiApiGatewayDefaultStage",
+      "aws:cloudformation:stack-id": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5",
+      "httpapi:createdBy": "SAM"
+    }
+  },
+  "kms_key": {
+    "AWSAccountId": "757721680185",
+    "KeyId": "0bcfd03b-fc20-4683-b52c-0d5981e7b296",
+    "Arn": "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296",
+    "CreationDate": "2026-10-27T20:34:06.021000+00:00",
+    "Enabled": true,
+    "Description": "greeter-http CMK for logs and Lambda env var encryption.",
+    "KeyUsage": "ENCRYPT_DECRYPT",
+    "KeyState": "Enabled",
+    "Origin": "AWS_KMS",
+    "KeyManager": "CUSTOMER",
+    "CustomerMasterKeySpec": "SYMMETRIC_DEFAULT",
+    "KeySpec": "SYMMETRIC_DEFAULT",
+    "EncryptionAlgorithms": [
+      "SYMMETRIC_DEFAULT"
+    ],
+    "MultiRegion": false,
+    "CurrentKeyMaterialId": "03510ac1fd654ed7324ab1499799324659396657b7601b87b706aeb552061989"
+  },
+  "kms_policy": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "EnableRootAccount",
+        "Effect": "Allow",
+        "Principal": {
+          "AWS": "arn:aws:iam::757721680185:root"
+        },
+        "Action": "kms:*",
+        "Resource": "*"
+      },
+      {
+        "Sid": "AllowCloudWatchLogs",
+        "Effect": "Allow",
+        "Principal": {
+          "Service": "logs.eu-west-2.amazonaws.com"
+        },
+        "Action": [
+          "kms:Encrypt",
+          "kms:Decrypt",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:Describe*"
+        ],
+        "Resource": "*",
+        "Condition": {
+          "ArnLike": {
+            "kms:EncryptionContext:aws:logs:arn": "arn:aws:logs:eu-west-2:757721680185:log-group:*"
+          }
+        }
+      },
+      {
+        "Sid": "AllowCloudWatchAlarmsToPublishToEncryptedTopic",
+        "Effect": "Allow",
+        "Principal": {
+          "Service": "cloudwatch.amazonaws.com"
+        },
+        "Action": [
+          "kms:Decrypt",
+          "kms:GenerateDataKey*"
+        ],
+        "Resource": "*"
+      }
+    ]
+  },
+  "kms_rotation": {
+    "KeyRotationEnabled": true,
+    "KeyId": "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296",
+    "RotationPeriodInDays": 365,
+    "NextRotationDate": "2027-10-27T21:34:06.102000+01:00"
+  },
+  "kms_tags": [],
+  "table": {
+    "AttributeDefinitions": [
+      {
+        "AttributeName": "PK",
+        "AttributeType": "S"
+      },
+      {
+        "AttributeName": "SK",
+        "AttributeType": "S"
+      }
+    ],
+    "TableName": "greeter-http-prod-GreetingsTable-1UG4GQFCBKEED",
+    "KeySchema": [
+      {
+        "AttributeName": "PK",
+        "KeyType": "HASH"
+      },
+      {
+        "AttributeName": "SK",
+        "KeyType": "RANGE"
+      }
+    ],
+    "TableStatus": "ACTIVE",
+    "CreationDateTime": "2026-10-27T20:34:07.778000+00:00",
+    "ProvisionedThroughput": {
+      "NumberOfDecreasesToday": 0,
+      "ReadCapacityUnits": 0,
+      "WriteCapacityUnits": 0
+    },
+    "TableSizeBytes": 2758654,
+    "ItemCount": 21049,
+    "TableArn": "arn:aws:dynamodb:eu-west-2:757721680185:table/greeter-http-prod-GreetingsTable-1UG4GQFCBKEED",
+    "TableId": "857a8020-fb85-4a7b-a92f-20adfce7e67f",
+    "BillingModeSummary": {
+      "BillingMode": "PAY_PER_REQUEST",
+      "LastUpdateToPayPerRequestDateTime": "2026-10-27T20:34:07.778000+00:00"
+    },
+    "SSEDescription": {
+      "Status": "ENABLED",
+      "SSEType": "KMS",
+      "KMSMasterKeyArn": "arn:aws:kms:eu-west-2:757721680185:key/1d129a36-1bc0-4c9a-b410-97abbd28777c"
+    },
+    "DeletionProtectionEnabled": false,
+    "WarmThroughput": {
+      "ReadUnitsPerSecond": 12000,
+      "WriteUnitsPerSecond": 4000,
+      "Status": "ACTIVE"
+    }
+  },
+  "table_ttl": {
+    "TimeToLiveDescription": {
+      "TimeToLiveStatus": "ENABLED",
+      "AttributeName": "expires_at"
+    }
+  },
+  "table_backups": {
+    "ContinuousBackupsDescription": {
+      "ContinuousBackupsStatus": "ENABLED",
+      "PointInTimeRecoveryDescription": {
+        "PointInTimeRecoveryStatus": "ENABLED",
+        "RecoveryPeriodInDays": 35,
+        "EarliestRestorableDateTime": "2026-11-11T07:01:36.465000+00:00",
+        "LatestRestorableDateTime": "2026-12-16T06:56:36.465000+00:00"
+      }
+    }
+  },
+  "table_tags": [],
+  "topic": {
+    "Policy": "{\"Version\":\"2008-10-17\",\"Id\":\"__default_policy_ID\",\"Statement\":[{\"Sid\":\"__default_statement_ID\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"*\"},\"Action\":[\"SNS:GetTopicAttributes\",\"SNS:SetTopicAttributes\",\"SNS:AddPermission\",\"SNS:RemovePermission\",\"SNS:DeleteTopic\",\"SNS:Subscribe\",\"SNS:ListSubscriptionsByTopic\",\"SNS:Publish\"],\"Resource\":\"arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH\",\"Condition\":{\"StringEquals\":{\"AWS:SourceOwner\":\"757721680185\"}}}]}",
+    "Owner": "757721680185",
+    "SubscriptionsPending": "0",
+    "KmsMasterKeyId": "0bcfd03b-fc20-4683-b52c-0d5981e7b296",
+    "TopicArn": "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH",
+    "EffectiveDeliveryPolicy": "{\"http\":{\"defaultHealthyRetryPolicy\":{\"minDelayTarget\":20,\"maxDelayTarget\":20,\"numRetries\":3,\"numMaxDelayRetries\":0,\"numNoDelayRetries\":0,\"numMinDelayRetries\":0,\"backoffFunction\":\"linear\"},\"disableSubscriptionOverrides\":false,\"defaultRequestPolicy\":{\"headerContentType\":\"text/plain; charset=UTF-8\"}}}",
+    "SubscriptionsConfirmed": "0",
+    "DisplayName": "greeter-http paging alarms",
+    "SubscriptionsDeleted": "0"
+  },
+  "topic_tags": [
+    {
+      "Key": "aws:cloudformation:stack-id",
+      "Value": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5"
+    },
+    {
+      "Key": "aws:cloudformation:stack-name",
+      "Value": "greeter-http-prod"
+    },
+    {
+      "Key": "aws:cloudformation:logical-id",
+      "Value": "PagingTopic"
+    }
+  ],
+  "topic_subscriptions": [],
+  "alarms": {
+    "MetricAlarms": [
+      {
+        "AlarmName": "greeter-http-prod-CanarySuccessAlarm-1DPhumhqZm5b",
+        "AlarmArn": "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-CanarySuccessAlarm-1DPhumhqZm5b",
+        "AlarmDescription": "greeter-http health canary is failing its checks.",
+        "AlarmConfigurationUpdatedTimestamp": "2026-10-27T20:35:29.750000+00:00",
+        "ActionsEnabled": true,
+        "OKActions": [
+          "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+        ],
+        "AlarmActions": [
+          "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+        ],
+        "InsufficientDataActions": [],
+        "StateValue": "OK",
+        "StateReason": "Threshold Crossed: 1 datapoint [100.0 (27/10/26 20:32:00)] was not less than the threshold (100.0).",
+        "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-10-27T20:37:02.337+0000\",\"startDate\":\"2026-10-27T20:32:00.000+0000\",\"statistic\":\"Average\",\"period\":300,\"recentDatapoints\":[100.0],\"threshold\":100.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-10-27T20:32:00.000+0000\",\"sampleCount\":1.0,\"value\":100.0}]}",
+        "StateUpdatedTimestamp": "2026-10-27T20:37:02.339000+00:00",
+        "MetricName": "SuccessPercent",
+        "Namespace": "CloudWatchSynthetics",
+        "Statistic": "Average",
+        "Dimensions": [
+          {
+            "Name": "CanaryName",
+            "Value": "greeter-http-prod"
+          }
+        ],
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "Threshold": 100.0,
+        "ComparisonOperator": "LessThanThreshold",
+        "TreatMissingData": "breaching",
+        "StateTransitionedTimestamp": "2026-10-27T20:37:02.339000+00:00"
+      },
+      {
+        "AlarmName": "greeter-http-prod-FastBurn1hAlarm-3XpjlWXKHIJt",
+        "AlarmArn": "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurn1hAlarm-3XpjlWXKHIJt",
+        "AlarmDescription": "Availability error budget burning at 14.4x over 1 hour.",
+        "AlarmConfigurationUpdatedTimestamp": "2026-12-05T05:24:10.601000+00:00",
+        "ActionsEnabled": true,
+        "OKActions": [],
+        "AlarmActions": [],
+        "InsufficientDataActions": [],
+        "StateValue": "OK",
+        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
+        "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T05:25:40.249+0000\",\"period\":3600,\"recentDatapoints\":[],\"threshold\":0.0144,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T04:25:00.000+0000\"}]}",
+        "StateUpdatedTimestamp": "2026-12-05T05:25:40.252000+00:00",
+        "Dimensions": [],
+        "EvaluationPeriods": 1,
+        "DatapointsToAlarm": 1,
+        "Threshold": 0.0144,
+        "ComparisonOperator": "GreaterThanThreshold",
+        "TreatMissingData": "notBreaching",
+        "Metrics": [
+          {
+            "Id": "ratio",
+            "Expression": "IF(total > 0, FILL(errors, 0) / total, 0)",
+            "Label": "error ratio",
+            "ReturnData": true
+          },
+          {
+            "Id": "errors",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "greeterHQ/greeter-http",
+                "MetricName": "Requests",
+                "Dimensions": [
+                  {
+                    "Name": "Service",
+                    "Value": "greeter-http"
+                  },
+                  {
+                    "Name": "Stack",
+                    "Value": "greeter-http-prod"
+                  },
+                  {
+                    "Name": "Synthetic",
+                    "Value": "false"
+                  },
+                  {
+                    "Name": "Outcome",
+                    "Value": "server_error"
+                  }
+                ]
+              },
+              "Period": 3600,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          },
+          {
+            "Id": "total",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "greeterHQ/greeter-http",
+                "MetricName": "Requests",
+                "Dimensions": [
+                  {
+                    "Name": "Service",
+                    "Value": "greeter-http"
+                  },
+                  {
+                    "Name": "Stack",
+                    "Value": "greeter-http-prod"
+                  },
+                  {
+                    "Name": "Synthetic",
+                    "Value": "false"
+                  }
+                ]
+              },
+              "Period": 3600,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          }
+        ],
+        "StateTransitionedTimestamp": "2026-12-05T05:25:40.252000+00:00"
+      },
+      {
+        "AlarmName": "greeter-http-prod-FastBurn5mAlarm-uno5ARnfS22I",
+        "AlarmArn": "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurn5mAlarm-uno5ARnfS22I",
+        "AlarmDescription": "Availability error budget burning at 14.4x over 5 minutes.",
+        "AlarmConfigurationUpdatedTimestamp": "2026-12-05T05:24:10.413000+00:00",
+        "ActionsEnabled": true,
+        "OKActions": [],
+        "AlarmActions": [],
+        "InsufficientDataActions": [],
+        "StateValue": "OK",
+        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
+        "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T05:25:54.417+0000\",\"period\":300,\"recentDatapoints\":[],\"threshold\":0.0144,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T05:20:00.000+0000\"}]}",
+        "StateUpdatedTimestamp": "2026-12-05T05:25:54.419000+00:00",
+        "Dimensions": [],
+        "EvaluationPeriods": 1,
+        "DatapointsToAlarm": 1,
+        "Threshold": 0.0144,
+        "ComparisonOperator": "GreaterThanThreshold",
+        "TreatMissingData": "notBreaching",
+        "Metrics": [
+          {
+            "Id": "ratio",
+            "Expression": "IF(total > 0, FILL(errors, 0) / total, 0)",
+            "Label": "error ratio",
+            "ReturnData": true
+          },
+          {
+            "Id": "errors",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "greeterHQ/greeter-http",
+                "MetricName": "Requests",
+                "Dimensions": [
+                  {
+                    "Name": "Service",
+                    "Value": "greeter-http"
+                  },
+                  {
+                    "Name": "Stack",
+                    "Value": "greeter-http-prod"
+                  },
+                  {
+                    "Name": "Synthetic",
+                    "Value": "false"
+                  },
+                  {
+                    "Name": "Outcome",
+                    "Value": "server_error"
+                  }
+                ]
+              },
+              "Period": 300,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          },
+          {
+            "Id": "total",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "greeterHQ/greeter-http",
+                "MetricName": "Requests",
+                "Dimensions": [
+                  {
+                    "Name": "Service",
+                    "Value": "greeter-http"
+                  },
+                  {
+                    "Name": "Stack",
+                    "Value": "greeter-http-prod"
+                  },
+                  {
+                    "Name": "Synthetic",
+                    "Value": "false"
+                  }
+                ]
+              },
+              "Period": 300,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          }
+        ],
+        "StateTransitionedTimestamp": "2026-12-05T05:25:54.419000+00:00"
+      },
+      {
+        "AlarmName": "greeter-http-prod-Http5xxAlarm-HUiYDfFasT4m",
+        "AlarmArn": "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-Http5xxAlarm-HUiYDfFasT4m",
+        "AlarmDescription": "HTTP API 5xx error rate is elevated.",
+        "AlarmConfigurationUpdatedTimestamp": "2026-10-27T20:34:49.452000+00:00",
+        "ActionsEnabled": true,
+        "OKActions": [
+          "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+        ],
+        "AlarmActions": [
+          "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+        ],
+        "InsufficientDataActions": [],
+        "StateValue": "OK",
+        "StateReason": "Threshold Crossed: no datapoints were received for 5 periods and 5 missing datapoints were treated as [NonBreaching].",
+        "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-10-27T20:35:05.347+0000\",\"statistic\":\"Average\",\"period\":60,\"recentDatapoints\":[],\"threshold\":0.05,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-10-27T20:34:00.000+0000\"}]}",
+        "StateUpdatedTimestamp": "2026-10-27T20:35:05.348000+00:00",
+        "MetricName": "5xx",
+        "Namespace": "AWS/ApiGateway",
+        "Statistic": "Average",
+        "Dimensions": [
+          {
+            "Name": "ApiId",
+            "Value": "dhsuw1brrc"
+          }
+        ],
+        "Period": 60,
+        "EvaluationPeriods": 5,
+        "Threshold": 0.05,
+        "ComparisonOperator": "GreaterThanThreshold",
+        "TreatMissingData": "notBreaching",
+        "StateTransitionedTimestamp": "2026-10-27T20:35:05.348000+00:00"
+      },
+      {
+        "AlarmName": "greeter-http-prod-HttpLatencyP95Alarm-CwXju4Yi0h4E",
+        "AlarmArn": "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-HttpLatencyP95Alarm-CwXju4Yi0h4E",
+        "AlarmDescription": "HTTP API p95 latency is elevated.",
+        "AlarmConfigurationUpdatedTimestamp": "2026-12-05T11:43:33.212000+00:00",
+        "ActionsEnabled": true,
+        "OKActions": [
+          "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+        ],
+        "AlarmActions": [
+          "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+        ],
+        "InsufficientDataActions": [],
+        "StateValue": "OK",
+        "StateReason": "Threshold Crossed: no datapoints were received for 5 periods and 5 missing datapoints were treated as [NonBreaching].",
+        "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-10-27T20:35:05.855+0000\",\"statistic\":\"p95\",\"period\":60,\"recentDatapoints\":[],\"threshold\":1000.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-10-27T20:34:00.000+0000\"}]}",
+        "StateUpdatedTimestamp": "2026-10-27T20:35:05.857000+00:00",
+        "MetricName": "Latency",
+        "Namespace": "AWS/ApiGateway",
+        "ExtendedStatistic": "p95",
+        "Dimensions": [
+          {
+            "Name": "ApiId",
+            "Value": "dhsuw1brrc"
+          }
+        ],
+        "Period": 60,
+        "EvaluationPeriods": 5,
+        "Threshold": 300.0,
+        "ComparisonOperator": "GreaterThanThreshold",
+        "TreatMissingData": "notBreaching",
+        "StateTransitionedTimestamp": "2026-10-27T20:35:05.857000+00:00"
+      },
+      {
+        "AlarmName": "greeter-http-prod-SlowBurn30mAlarm-uc39K1g9E33W",
+        "AlarmArn": "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurn30mAlarm-uc39K1g9E33W",
+        "AlarmDescription": "Availability error budget burning at 6x over 30 minutes.",
+        "AlarmConfigurationUpdatedTimestamp": "2026-12-05T05:24:10.483000+00:00",
+        "ActionsEnabled": true,
+        "OKActions": [],
+        "AlarmActions": [],
+        "InsufficientDataActions": [],
+        "StateValue": "OK",
+        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
+        "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T05:25:19.573+0000\",\"period\":1800,\"recentDatapoints\":[],\"threshold\":0.006,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-05T04:55:00.000+0000\"}]}",
+        "StateUpdatedTimestamp": "2026-12-05T05:25:19.575000+00:00",
+        "Dimensions": [],
+        "EvaluationPeriods": 1,
+        "DatapointsToAlarm": 1,
+        "Threshold": 0.006,
+        "ComparisonOperator": "GreaterThanThreshold",
+        "TreatMissingData": "notBreaching",
+        "Metrics": [
+          {
+            "Id": "ratio",
+            "Expression": "IF(total > 0, FILL(errors, 0) / total, 0)",
+            "Label": "error ratio",
+            "ReturnData": true
+          },
+          {
+            "Id": "errors",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "greeterHQ/greeter-http",
+                "MetricName": "Requests",
+                "Dimensions": [
+                  {
+                    "Name": "Service",
+                    "Value": "greeter-http"
+                  },
+                  {
+                    "Name": "Stack",
+                    "Value": "greeter-http-prod"
+                  },
+                  {
+                    "Name": "Synthetic",
+                    "Value": "false"
+                  },
+                  {
+                    "Name": "Outcome",
+                    "Value": "server_error"
+                  }
+                ]
+              },
+              "Period": 1800,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          },
+          {
+            "Id": "total",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "greeterHQ/greeter-http",
+                "MetricName": "Requests",
+                "Dimensions": [
+                  {
+                    "Name": "Service",
+                    "Value": "greeter-http"
+                  },
+                  {
+                    "Name": "Stack",
+                    "Value": "greeter-http-prod"
+                  },
+                  {
+                    "Name": "Synthetic",
+                    "Value": "false"
+                  }
+                ]
+              },
+              "Period": 1800,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          }
+        ],
+        "StateTransitionedTimestamp": "2026-12-05T05:25:19.575000+00:00"
+      },
+      {
+        "AlarmName": "greeter-http-prod-SlowBurn6hAlarm-cE7kArmly5Ha",
+        "AlarmArn": "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurn6hAlarm-cE7kArmly5Ha",
+        "AlarmDescription": "Availability error budget burning at 6x over 6 hours.",
+        "AlarmConfigurationUpdatedTimestamp": "2026-12-05T05:24:10.405000+00:00",
+        "ActionsEnabled": true,
+        "OKActions": [],
+        "AlarmActions": [],
+        "InsufficientDataActions": [],
+        "StateValue": "OK",
+        "StateReason": "Threshold Crossed: no datapoints were received for 1 period and 1 missing datapoint was treated as [NonBreaching].",
+        "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-05T05:24:47.694+0000\",\"period\":21600,\"recentDatapoints\":[],\"threshold\":0.006,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-04T23:24:00.000+0000\"}]}",
+        "StateUpdatedTimestamp": "2026-12-05T05:24:47.695000+00:00",
+        "Dimensions": [],
+        "EvaluationPeriods": 1,
+        "DatapointsToAlarm": 1,
+        "Threshold": 0.006,
+        "ComparisonOperator": "GreaterThanThreshold",
+        "TreatMissingData": "notBreaching",
+        "Metrics": [
+          {
+            "Id": "ratio",
+            "Expression": "IF(total > 0, FILL(errors, 0) / total, 0)",
+            "Label": "error ratio",
+            "ReturnData": true
+          },
+          {
+            "Id": "errors",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "greeterHQ/greeter-http",
+                "MetricName": "Requests",
+                "Dimensions": [
+                  {
+                    "Name": "Service",
+                    "Value": "greeter-http"
+                  },
+                  {
+                    "Name": "Stack",
+                    "Value": "greeter-http-prod"
+                  },
+                  {
+                    "Name": "Synthetic",
+                    "Value": "false"
+                  },
+                  {
+                    "Name": "Outcome",
+                    "Value": "server_error"
+                  }
+                ]
+              },
+              "Period": 21600,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          },
+          {
+            "Id": "total",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "greeterHQ/greeter-http",
+                "MetricName": "Requests",
+                "Dimensions": [
+                  {
+                    "Name": "Service",
+                    "Value": "greeter-http"
+                  },
+                  {
+                    "Name": "Stack",
+                    "Value": "greeter-http-prod"
+                  },
+                  {
+                    "Name": "Synthetic",
+                    "Value": "false"
+                  }
+                ]
+              },
+              "Period": 21600,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          }
+        ],
+        "StateTransitionedTimestamp": "2026-12-05T05:24:47.695000+00:00"
+      }
+    ],
+    "CompositeAlarms": [
+      {
+        "ActionsEnabled": true,
+        "AlarmActions": [
+          "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+        ],
+        "AlarmArn": "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurnPageAlarm-6WsXZ810JFG2",
+        "AlarmConfigurationUpdatedTimestamp": "2026-12-05T05:24:11.859000+00:00",
+        "AlarmDescription": "PAGE - availability error budget burning at 14.4x (1h and 5m).",
+        "AlarmName": "greeter-http-prod-FastBurnPageAlarm-6WsXZ810JFG2",
+        "AlarmRule": "ALARM(\"greeter-http-prod-FastBurn1hAlarm-3XpjlWXKHIJt\") AND ALARM(\"greeter-http-prod-FastBurn5mAlarm-uno5ARnfS22I\")",
+        "InsufficientDataActions": [],
+        "OKActions": [
+          "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+        ],
+        "StateReason": "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurnPageAlarm-6WsXZ810JFG2 was created and its alarm rule evaluates to OK",
+        "StateReasonData": "{\"triggeringAlarms\":[{\"arn\":\"arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurn1hAlarm-3XpjlWXKHIJt\",\"state\":{\"value\":\"INSUFFICIENT_DATA\",\"timestamp\":\"2026-12-05T05:24:10.601+0000\"}},{\"arn\":\"arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurn5mAlarm-uno5ARnfS22I\",\"state\":{\"value\":\"INSUFFICIENT_DATA\",\"timestamp\":\"2026-12-05T05:24:10.413+0000\"}}]}",
+        "StateUpdatedTimestamp": "2026-12-05T05:24:11.859000+00:00",
+        "StateValue": "OK",
+        "StateTransitionedTimestamp": "2026-12-05T05:24:11.859000+00:00"
+      },
+      {
+        "ActionsEnabled": true,
+        "AlarmActions": [
+          "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+        ],
+        "AlarmArn": "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurnTicketAlarm-UWcbAqFfMu16",
+        "AlarmConfigurationUpdatedTimestamp": "2026-12-05T05:24:11.755000+00:00",
+        "AlarmDescription": "TICKET - availability error budget burning at 6x (6h and 30m).",
+        "AlarmName": "greeter-http-prod-SlowBurnTicketAlarm-UWcbAqFfMu16",
+        "AlarmRule": "ALARM(\"greeter-http-prod-SlowBurn6hAlarm-cE7kArmly5Ha\") AND ALARM(\"greeter-http-prod-SlowBurn30mAlarm-uc39K1g9E33W\")",
+        "InsufficientDataActions": [],
+        "OKActions": [
+          "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+        ],
+        "StateReason": "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurnTicketAlarm-UWcbAqFfMu16 was created and its alarm rule evaluates to OK",
+        "StateReasonData": "{\"triggeringAlarms\":[{\"arn\":\"arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurn30mAlarm-uc39K1g9E33W\",\"state\":{\"value\":\"INSUFFICIENT_DATA\",\"timestamp\":\"2026-12-05T05:24:10.483+0000\"}},{\"arn\":\"arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurn6hAlarm-cE7kArmly5Ha\",\"state\":{\"value\":\"INSUFFICIENT_DATA\",\"timestamp\":\"2026-12-05T05:24:10.405+0000\"}}]}",
+        "StateUpdatedTimestamp": "2026-12-05T05:24:11.755000+00:00",
+        "StateValue": "OK",
+        "StateTransitionedTimestamp": "2026-12-05T05:24:11.755000+00:00"
+      }
+    ],
+    "LogAlarms": []
+  },
+  "alarm_tags": {
+    "greeter-http-prod-CanarySuccessAlarm-1DPhumhqZm5b": [
+      {
+        "Key": "aws:cloudformation:stack-id",
+        "Value": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5"
+      },
+      {
+        "Key": "aws:cloudformation:stack-name",
+        "Value": "greeter-http-prod"
+      },
+      {
+        "Key": "aws:cloudformation:logical-id",
+        "Value": "CanarySuccessAlarm"
+      }
+    ],
+    "greeter-http-prod-FastBurn1hAlarm-3XpjlWXKHIJt": [
+      {
+        "Key": "aws:cloudformation:stack-id",
+        "Value": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5"
+      },
+      {
+        "Key": "aws:cloudformation:stack-name",
+        "Value": "greeter-http-prod"
+      },
+      {
+        "Key": "aws:cloudformation:logical-id",
+        "Value": "FastBurn1hAlarm"
+      }
+    ],
+    "greeter-http-prod-FastBurn5mAlarm-uno5ARnfS22I": [
+      {
+        "Key": "aws:cloudformation:stack-id",
+        "Value": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5"
+      },
+      {
+        "Key": "aws:cloudformation:stack-name",
+        "Value": "greeter-http-prod"
+      },
+      {
+        "Key": "aws:cloudformation:logical-id",
+        "Value": "FastBurn5mAlarm"
+      }
+    ],
+    "greeter-http-prod-Http5xxAlarm-HUiYDfFasT4m": [
+      {
+        "Key": "aws:cloudformation:stack-id",
+        "Value": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5"
+      },
+      {
+        "Key": "aws:cloudformation:stack-name",
+        "Value": "greeter-http-prod"
+      },
+      {
+        "Key": "aws:cloudformation:logical-id",
+        "Value": "Http5xxAlarm"
+      }
+    ],
+    "greeter-http-prod-HttpLatencyP95Alarm-CwXju4Yi0h4E": [
+      {
+        "Key": "aws:cloudformation:stack-id",
+        "Value": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5"
+      },
+      {
+        "Key": "aws:cloudformation:stack-name",
+        "Value": "greeter-http-prod"
+      },
+      {
+        "Key": "aws:cloudformation:logical-id",
+        "Value": "HttpLatencyP95Alarm"
+      }
+    ],
+    "greeter-http-prod-SlowBurn30mAlarm-uc39K1g9E33W": [
+      {
+        "Key": "aws:cloudformation:stack-id",
+        "Value": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5"
+      },
+      {
+        "Key": "aws:cloudformation:stack-name",
+        "Value": "greeter-http-prod"
+      },
+      {
+        "Key": "aws:cloudformation:logical-id",
+        "Value": "SlowBurn30mAlarm"
+      }
+    ],
+    "greeter-http-prod-SlowBurn6hAlarm-cE7kArmly5Ha": [
+      {
+        "Key": "aws:cloudformation:stack-id",
+        "Value": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5"
+      },
+      {
+        "Key": "aws:cloudformation:stack-name",
+        "Value": "greeter-http-prod"
+      },
+      {
+        "Key": "aws:cloudformation:logical-id",
+        "Value": "SlowBurn6hAlarm"
+      }
+    ],
+    "greeter-http-prod-FastBurnPageAlarm-6WsXZ810JFG2": [
+      {
+        "Key": "aws:cloudformation:stack-id",
+        "Value": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5"
+      },
+      {
+        "Key": "aws:cloudformation:stack-name",
+        "Value": "greeter-http-prod"
+      },
+      {
+        "Key": "aws:cloudformation:logical-id",
+        "Value": "FastBurnPageAlarm"
+      }
+    ],
+    "greeter-http-prod-SlowBurnTicketAlarm-UWcbAqFfMu16": [
+      {
+        "Key": "aws:cloudformation:stack-id",
+        "Value": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5"
+      },
+      {
+        "Key": "aws:cloudformation:stack-name",
+        "Value": "greeter-http-prod"
+      },
+      {
+        "Key": "aws:cloudformation:logical-id",
+        "Value": "SlowBurnTicketAlarm"
+      }
+    ]
+  },
+  "dashboard": {
+    "start": "-P28D",
+    "widgets": [
+      {
+        "type": "metric",
+        "x": 0,
+        "y": 0,
+        "width": 6,
+        "height": 6,
+        "properties": {
+          "title": "Availability SLI (28d)",
+          "view": "singleValue",
+          "stat": "Sum",
+          "period": 2419200,
+          "setPeriodToTimeRange": true,
+          "region": "eu-west-2",
+          "metrics": [
+            [
+              {
+                "expression": "1 - FILL(m1, 0) / m2",
+                "label": "SLI",
+                "id": "e1"
+              }
+            ],
+            [
+              "greeterHQ/greeter-http",
+              "Requests",
+              "Service",
+              "greeter-http",
+              "Stack",
+              "greeter-http-prod",
+              "Synthetic",
+              "false",
+              "Outcome",
+              "server_error",
+              {
+                "id": "m1",
+                "visible": false
+              }
+            ],
+            [
+              "greeterHQ/greeter-http",
+              "Requests",
+              "Service",
+              "greeter-http",
+              "Stack",
+              "greeter-http-prod",
+              "Synthetic",
+              "false",
+              {
+                "id": "m2",
+                "visible": false
+              }
+            ]
+          ]
+        }
+      },
+      {
+        "type": "metric",
+        "x": 6,
+        "y": 0,
+        "width": 6,
+        "height": 6,
+        "properties": {
+          "title": "Error budget remaining (28d)",
+          "view": "singleValue",
+          "stat": "Sum",
+          "period": 2419200,
+          "setPeriodToTimeRange": true,
+          "region": "eu-west-2",
+          "metrics": [
+            [
+              {
+                "expression": "100 * (1 - (FILL(m1, 0) / m2) / 0.001)",
+                "label": "Budget remaining %",
+                "id": "e1"
+              }
+            ],
+            [
+              "greeterHQ/greeter-http",
+              "Requests",
+              "Service",
+              "greeter-http",
+              "Stack",
+              "greeter-http-prod",
+              "Synthetic",
+              "false",
+              "Outcome",
+              "server_error",
+              {
+                "id": "m1",
+                "visible": false
+              }
+            ],
+            [
+              "greeterHQ/greeter-http",
+              "Requests",
+              "Service",
+              "greeter-http",
+              "Stack",
+              "greeter-http-prod",
+              "Synthetic",
+              "false",
+              {
+                "id": "m2",
+                "visible": false
+              }
+            ]
+          ]
+        }
+      },
+      {
+        "type": "metric",
+        "x": 12,
+        "y": 0,
+        "width": 12,
+        "height": 6,
+        "properties": {
+          "title": "Burn rate",
+          "view": "timeSeries",
+          "stat": "Sum",
+          "period": 3600,
+          "region": "eu-west-2",
+          "metrics": [
+            [
+              {
+                "expression": "(FILL(m1, 0) / m2) / 0.001",
+                "label": "Burn rate (1h)",
+                "id": "e1"
+              }
+            ],
+            [
+              "greeterHQ/greeter-http",
+              "Requests",
+              "Service",
+              "greeter-http",
+              "Stack",
+              "greeter-http-prod",
+              "Synthetic",
+              "false",
+              "Outcome",
+              "server_error",
+              {
+                "id": "m1",
+                "visible": false,
+                "period": 3600
+              }
+            ],
+            [
+              "greeterHQ/greeter-http",
+              "Requests",
+              "Service",
+              "greeter-http",
+              "Stack",
+              "greeter-http-prod",
+              "Synthetic",
+              "false",
+              {
+                "id": "m2",
+                "visible": false,
+                "period": 3600
+              }
+            ],
+            [
+              {
+                "expression": "(FILL(m3, 0) / m4) / 0.001",
+                "label": "Burn rate (6h)",
+                "id": "e2"
+              }
+            ],
+            [
+              "greeterHQ/greeter-http",
+              "Requests",
+              "Service",
+              "greeter-http",
+              "Stack",
+              "greeter-http-prod",
+              "Synthetic",
+              "false",
+              "Outcome",
+              "server_error",
+              {
+                "id": "m3",
+                "visible": false,
+                "period": 21600
+              }
+            ],
+            [
+              "greeterHQ/greeter-http",
+              "Requests",
+              "Service",
+              "greeter-http",
+              "Stack",
+              "greeter-http-prod",
+              "Synthetic",
+              "false",
+              {
+                "id": "m4",
+                "visible": false,
+                "period": 21600
+              }
+            ]
+          ],
+          "annotations": {
+            "horizontal": [
+              {
+                "label": "Page (14.4x)",
+                "value": 14.4
+              },
+              {
+                "label": "Ticket (6x)",
+                "value": 6
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "metric",
+        "x": 0,
+        "y": 6,
+        "width": 24,
+        "height": 6,
+        "properties": {
+          "title": "Latency p95",
+          "view": "timeSeries",
+          "period": 60,
+          "region": "eu-west-2",
+          "metrics": [
+            [
+              "AWS/ApiGateway",
+              "Latency",
+              "ApiId",
+              "dhsuw1brrc",
+              {
+                "stat": "p95",
+                "label": "p95 (ms)"
+              }
+            ]
+          ],
+          "annotations": {
+            "horizontal": [
+              {
+                "label": "Objective (300 ms)",
+                "value": 300
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "log_groups": {
+    "/aws/lambda/greeter-http-prod-GreeterFunction-Uplk6xGT3iiH": {
+      "group": {
+        "logGroupName": "/aws/lambda/greeter-http-prod-GreeterFunction-Uplk6xGT3iiH",
+        "creationTime": 1793133286152,
+        "retentionInDays": 14,
+        "metricFilterCount": 0,
+        "arn": "arn:aws:logs:eu-west-2:757721680185:log-group:/aws/lambda/greeter-http-prod-GreeterFunction-Uplk6xGT3iiH:*",
+        "storedBytes": 8695202,
+        "kmsKeyId": "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296",
+        "logGroupClass": "STANDARD",
+        "logGroupArn": "arn:aws:logs:eu-west-2:757721680185:log-group:/aws/lambda/greeter-http-prod-GreeterFunction-Uplk6xGT3iiH",
+        "deletionProtectionEnabled": false,
+        "bearerTokenAuthenticationEnabled": false
+      },
+      "tags": {
+        "aws:cloudformation:stack-name": "greeter-http-prod",
+        "aws:cloudformation:stack-id": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5",
+        "aws:cloudformation:logical-id": "GreeterFunctionLogGroup"
+      }
+    },
+    "/aws/apigateway/greeter-http-prod-access": {
+      "group": {
+        "logGroupName": "/aws/apigateway/greeter-http-prod-access",
+        "creationTime": 1793133249108,
+        "retentionInDays": 14,
+        "metricFilterCount": 0,
+        "arn": "arn:aws:logs:eu-west-2:757721680185:log-group:/aws/apigateway/greeter-http-prod-access:*",
+        "storedBytes": 3230972,
+        "kmsKeyId": "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296",
+        "logGroupClass": "STANDARD",
+        "logGroupArn": "arn:aws:logs:eu-west-2:757721680185:log-group:/aws/apigateway/greeter-http-prod-access",
+        "deletionProtectionEnabled": false,
+        "bearerTokenAuthenticationEnabled": false
+      },
+      "tags": {
+        "aws:cloudformation:stack-name": "greeter-http-prod",
+        "aws:cloudformation:stack-id": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5",
+        "aws:cloudformation:logical-id": "HttpApiAccessLogGroup"
+      }
+    }
+  },
+  "bucket": {
+    "name": "greeter-http-prod-canaryartifactsbucket-zfutxzcru1t1",
+    "encryption": {
+      "ServerSideEncryptionConfiguration": {
+        "Rules": [
+          {
+            "ApplyServerSideEncryptionByDefault": {
+              "SSEAlgorithm": "aws:kms",
+              "KMSMasterKeyID": "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296"
+            },
+            "BucketKeyEnabled": false,
+            "BlockedEncryptionTypes": {
+              "EncryptionType": [
+                "SSE-C"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "public_access_block": {
+      "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+      }
+    },
+    "lifecycle": {
+      "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K",
+      "Rules": [
+        {
+          "Expiration": {
+            "Days": 30
+          },
+          "ID": "expire-canary-artifacts",
+          "Filter": {
+            "Prefix": ""
+          },
+          "Status": "Enabled"
+        }
+      ]
+    },
+    "versioning": {},
+    "ownership": {
+      "OwnershipControls": {
+        "Rules": [
+          {
+            "ObjectOwnership": "BucketOwnerEnforced"
+          }
+        ]
+      }
+    },
+    "tagging": {
+      "TagSet": [
+        {
+          "Key": "aws:cloudformation:stack-id",
+          "Value": "arn:aws:cloudformation:eu-west-2:757721680185:stack/greeter-http-prod/1a960280-d23e-11f1-9968-0a43c83e0dc5"
+        },
+        {
+          "Key": "aws:cloudformation:stack-name",
+          "Value": "greeter-http-prod"
+        },
+        {
+          "Key": "aws:cloudformation:logical-id",
+          "Value": "CanaryArtifactsBucket"
+        }
+      ]
+    },
+    "policy": null
+  },
+  "canary": {
+    "Id": "d4c8b8cc-3918-4d62-ac5c-66573a149015",
+    "Name": "greeter-http-prod",
+    "Code": {
+      "SourceLocationArn": "arn:aws:lambda:eu-west-2:757721680185:layer:cwsyn-greeter-http-prod-d4c8b8cc-3918-4d62-ac5c-66573a149015:2",
+      "Handler": "index.handler"
+    },
+    "ExecutionRoleArn": "arn:aws:iam::757721680185:role/greeter-http-prod-CanaryRole-tdg3M0QQPhC1",
+    "Schedule": {
+      "Expression": "rate(5 minutes)",
+      "DurationInSeconds": 0,
+      "RetryConfig": {
+        "MaxRetries": 0
+      }
+    },
+    "RunConfig": {
+      "TimeoutInSeconds": 60,
+      "MemoryInMB": 960,
+      "ActiveTracing": false,
+      "EphemeralStorage": 1024
+    },
+    "SuccessRetentionPeriodInDays": 31,
+    "FailureRetentionPeriodInDays": 31,
+    "Status": {
+      "State": "RUNNING",
+      "StateReasonCode": "UPDATE_COMPLETE"
+    },
+    "Timeline": {
+      "Created": "2026-10-27T20:34:55.624000+00:00",
+      "LastModified": "2026-10-28T21:59:44.188000+00:00",
+      "LastStarted": "2026-10-28T21:59:44.188000+00:00"
+    },
+    "ArtifactS3Location": "greeter-http-prod-canaryartifactsbucket-zfutxzcru1t1/canary",
+    "EngineArn": "arn:aws:lambda:eu-west-2:757721680185:function:cwsyn-greeter-http-prod-d4c8b8cc-3918-4d62-ac5c-66573a149015:2",
+    "RuntimeVersion": "syn-nodejs-puppeteer-9.0",
+    "ProvisionedResourceCleanup": "AUTOMATIC",
+    "EngineConfigs": [
+      {
+        "EngineArn": "arn:aws:lambda:eu-west-2:757721680185:function:cwsyn-greeter-http-prod-d4c8b8cc-3918-4d62-ac5c-66573a149015:2"
+      }
+    ],
+    "VisualReferences": [],
+    "Tags": {}
+  },
+  "roles": {
+    "greeter-http-prod-CanaryRole-tdg3M0QQPhC1": {
+      "role": {
+        "Path": "/",
+        "RoleName": "greeter-http-prod-CanaryRole-tdg3M0QQPhC1",
+        "RoleId": "AROA3A253JE45QJAXFNEC",
+        "Arn": "arn:aws:iam::757721680185:role/greeter-http-prod-CanaryRole-tdg3M0QQPhC1",
+        "CreateDate": "2026-10-27T20:34:37+00:00",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Description": "",
+        "MaxSessionDuration": 3600,
+        "MaxSigninSessionDuration": 3600,
+        "RoleLastUsed": {
+          "LastUsedDate": "2026-12-16T06:49:49+00:00",
+          "Region": "eu-west-2"
+        }
+      },
+      "inline_policies": {
+        "canary-permissions": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Action": [
+                "s3:PutObject",
+                "s3:GetObject",
+                "s3:GetBucketLocation"
+              ],
+              "Resource": [
+                "arn:aws:s3:::greeter-http-prod-canaryartifactsbucket-zfutxzcru1t1",
+                "arn:aws:s3:::greeter-http-prod-canaryartifactsbucket-zfutxzcru1t1/*"
+              ],
+              "Effect": "Allow"
+            },
+            {
+              "Action": [
+                "s3:ListAllMyBuckets",
+                "cloudwatch:PutMetricData"
+              ],
+              "Resource": "*",
+              "Effect": "Allow"
+            },
+            {
+              "Action": [
+                "logs:CreateLogGroup",
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+              ],
+              "Resource": "arn:aws:logs:eu-west-2:757721680185:log-group:/aws/lambda/cwsyn-*",
+              "Effect": "Allow"
+            },
+            {
+              "Action": [
+                "kms:GenerateDataKey",
+                "kms:Decrypt"
+              ],
+              "Resource": "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296",
+              "Effect": "Allow"
+            }
+          ]
+        }
+      },
+      "attached_policies": []
+    },
+    "greeter-http-prod-GreeterFunctionRole-GVo2ITsadOWG": {
+      "role": {
+        "Path": "/",
+        "RoleName": "greeter-http-prod-GreeterFunctionRole-GVo2ITsadOWG",
+        "RoleId": "AROA3A253JE4UD7NTE6G6",
+        "Arn": "arn:aws:iam::757721680185:role/greeter-http-prod-GreeterFunctionRole-GVo2ITsadOWG",
+        "CreateDate": "2026-10-27T20:34:23+00:00",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Description": "",
+        "MaxSessionDuration": 3600,
+        "MaxSigninSessionDuration": 3600,
+        "Tags": [
+          {
+            "Key": "lambda:createdBy",
+            "Value": "SAM"
+          }
+        ],
+        "RoleLastUsed": {
+          "LastUsedDate": "2026-12-16T06:49:50+00:00",
+          "Region": "eu-west-2"
+        }
+      },
+      "inline_policies": {
+        "GreeterFunctionRolePolicy0": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Action": [
+                "dynamodb:GetItem",
+                "dynamodb:PutItem",
+                "dynamodb:UpdateItem"
+              ],
+              "Resource": "arn:aws:dynamodb:eu-west-2:757721680185:table/greeter-http-prod-GreetingsTable-1UG4GQFCBKEED",
+              "Effect": "Allow"
+            },
+            {
+              "Action": [
+                "kms:Decrypt"
+              ],
+              "Resource": "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296",
+              "Effect": "Allow"
+            }
+          ]
+        },
+        "GreeterFunctionRolePolicy1": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Action": [
+                "xray:PutTraceSegments",
+                "xray:PutSpans",
+                "xray:PutSpansForIndexing"
+              ],
+              "Resource": "*",
+              "Effect": "Allow"
+            }
+          ]
+        }
+      },
+      "attached_policies": [
+        {
+          "PolicyName": "AWSXrayWriteOnlyAccess",
+          "PolicyArn": "arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess"
+        },
+        {
+          "PolicyName": "AWSLambdaBasicExecutionRole",
+          "PolicyArn": "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        }
+      ]
+    }
+  }
+}
