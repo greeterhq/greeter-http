@@ -1,4 +1,8 @@
 fileignoreconfig:
+- filename: infra/terraform/inventory/greeter-http-prod.json
+  checksum: a2dd992a84e6efc8760d8c876915d214aa45690a222c7319b9359b16a4299783
+- filename: infra/terraform/inventory/greeter-http-stage.json
+  checksum: 82599fc293e0d30bfb1abe5e720c825ccb24dea81557ef22323fb0b43dc5bbdf
 - filename: .kiro/steering/terraform.md
   checksum: 3d0d163f2147e455ddabd08f6469eabf3aa002c05dc3e9ef75e87616429038ba
 - filename: spec/infra/cd_trust_policy_spec.rb
