@@ -1,4 +1,14 @@
 fileignoreconfig:
+- filename: openspec/changes/adopt-terraform/tasks.md
+  checksum: 24f6a3e361bccbd60e66cf7c9defe7e23d5e27d53f03ad22a4f2cad4209f802b
+- filename: openspec/changes/adopt-terraform/specs/terraform-cutover/spec.md
+  checksum: e8bd979e62779f78e18b05baf2eae7379c7af5dec4e0175a711b9145442c9392
+- filename: openspec/changes/adopt-terraform/design.md
+  checksum: 5e90a34ef3a43a6ed07d4f6f23bb26999837402c9d6649dbf24ba5a661e3fb86
+- filename: openspec/changes/adopt-terraform/proposal.md
+  checksum: e3e2c4935e0fefad7c7480d19c1592b32ac1d68128ff782ac42beb8bfb320c4b
+- filename: openspec/changes/adopt-terraform/specs/terraform-stack/spec.md
+  checksum: 84ed6d85b13e1f3ed204842dbf1e1527ae9bc43f3f6170130dc2648c4e94800c
 - filename: openspec/changes/retain-stack-resources/design.md
   checksum: 6e73acc386ebe13696b7fe742a65fb87e7caca3ecbfb52d28a8da5757d6d25c7
 - filename: openspec/changes/retain-stack-resources/proposal.md
