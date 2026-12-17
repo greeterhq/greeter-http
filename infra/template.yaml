@@ -55,6 +55,8 @@ Resources:
   # the role via the Lambda service at runtime; see the function policy).
   EncryptionKey:
     Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       Description: greeter-http CMK for logs and Lambda env var encryption.
       EnableKeyRotation: true
@@ -93,6 +95,8 @@ Resources:
   # --- DynamoDB table: counter items + TTL'd dedupe items -------------------
   GreetingsTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Metadata:
       checkov:
         skip:
@@ -126,6 +130,8 @@ Resources:
   # comment). Encryption (env vars) and logging are addressed, not skipped.
   GreeterFunction:
     Type: AWS::Serverless::Function
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Metadata:
       checkov:
         skip:
@@ -215,6 +221,8 @@ Resources:
   # Lambda log group with 14-day retention, CMK-encrypted (CKV_AWS_158).
   GreeterFunctionLogGroup:
     Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       LogGroupName: !Sub /aws/lambda/${GreeterFunction}
       RetentionInDays: 14
@@ -225,6 +233,8 @@ Resources:
   # not collide on this account-global log-group name.
   HttpApiAccessLogGroup:
     Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       LogGroupName: !Sub /aws/apigateway/${AWS::StackName}-access
       RetentionInDays: 14
@@ -233,6 +243,8 @@ Resources:
   # --- HTTP API with route-level throttling + access logging ----------------
   HttpApi:
     Type: AWS::Serverless::HttpApi
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       StageName: $default
       DefaultRouteSettings:
@@ -255,6 +267,8 @@ Resources:
   # An optional email subscription is created when AlarmEmail is provided.
   PagingTopic:
     Type: AWS::SNS::Topic
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       DisplayName: greeter-http paging alarms
       KmsMasterKeyId: !Ref EncryptionKey   # CKV_AWS_26: encrypt the topic
@@ -262,6 +276,8 @@ Resources:
   PagingEmailSubscription:
     Type: AWS::SNS::Subscription
     Condition: HasAlarmEmail
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TopicArn: !Ref PagingTopic
       Protocol: email
@@ -270,6 +286,8 @@ Resources:
   # --- CloudWatch alarms (all three page via PagingTopic) -------------------
   Http5xxAlarm:
     Type: AWS::CloudWatch::Alarm
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AlarmDescription: HTTP API 5xx error rate is elevated.
       Namespace: AWS/ApiGateway
@@ -290,6 +308,8 @@ Resources:
 
   HttpLatencyP95Alarm:
     Type: AWS::CloudWatch::Alarm
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AlarmDescription: HTTP API p95 latency is elevated.
       Namespace: AWS/ApiGateway
@@ -314,6 +334,8 @@ Resources:
   # both burn.
   FastBurn1hAlarm:
     Type: AWS::CloudWatch::Alarm
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AlarmDescription: Availability error budget burning at 14.4x over 1 hour.
       Metrics:
@@ -354,6 +376,8 @@ Resources:
 
   FastBurn5mAlarm:
     Type: AWS::CloudWatch::Alarm
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AlarmDescription: Availability error budget burning at 14.4x over 5 minutes.
       Metrics:
@@ -394,6 +418,8 @@ Resources:
 
   SlowBurn6hAlarm:
     Type: AWS::CloudWatch::Alarm
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AlarmDescription: Availability error budget burning at 6x over 6 hours.
       Metrics:
@@ -434,6 +460,8 @@ Resources:
 
   SlowBurn30mAlarm:
     Type: AWS::CloudWatch::Alarm
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AlarmDescription: Availability error budget burning at 6x over 30 minutes.
       Metrics:
@@ -474,6 +502,8 @@ Resources:
 
   FastBurnPageAlarm:
     Type: AWS::CloudWatch::CompositeAlarm
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AlarmDescription: PAGE - availability error budget burning at 14.4x (1h and 5m).
       AlarmRule: !Sub 'ALARM("${FastBurn1hAlarm}") AND ALARM("${FastBurn5mAlarm}")'
@@ -484,6 +514,8 @@ Resources:
 
   SlowBurnTicketAlarm:
     Type: AWS::CloudWatch::CompositeAlarm
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AlarmDescription: TICKET - availability error budget burning at 6x (6h and 30m).
       AlarmRule: !Sub 'ALARM("${SlowBurn6hAlarm}") AND ALARM("${SlowBurn30mAlarm}")'
@@ -496,6 +528,8 @@ Resources:
   # a template cannot read docs/slos.yaml, so spec/slo compares them instead.
   SloDashboard:
     Type: AWS::CloudWatch::Dashboard
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       DashboardName: !Sub ${AWS::StackName}-slo
       DashboardBody: !Sub '{"start":"-P28D","widgets":[{"type":"metric","x":0,"y":0,"width":6,"height":6,"properties":{"title":"Availability SLI (28d)","view":"singleValue","stat":"Sum","period":2419200,"setPeriodToTimeRange":true,"region":"${AWS::Region}","metrics":[[{"expression":"1 - FILL(m1, 0) / m2","label":"SLI","id":"e1"}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false","Outcome","server_error",{"id":"m1","visible":false}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false",{"id":"m2","visible":false}]]}},{"type":"metric","x":6,"y":0,"width":6,"height":6,"properties":{"title":"Error budget remaining (28d)","view":"singleValue","stat":"Sum","period":2419200,"setPeriodToTimeRange":true,"region":"${AWS::Region}","metrics":[[{"expression":"100 * (1 - (FILL(m1, 0) / m2) / 0.001)","label":"Budget remaining %","id":"e1"}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false","Outcome","server_error",{"id":"m1","visible":false}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false",{"id":"m2","visible":false}]]}},{"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Burn rate","view":"timeSeries","stat":"Sum","period":3600,"region":"${AWS::Region}","metrics":[[{"expression":"(FILL(m1, 0) / m2) / 0.001","label":"Burn rate (1h)","id":"e1"}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false","Outcome","server_error",{"id":"m1","visible":false,"period":3600}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false",{"id":"m2","visible":false,"period":3600}],[{"expression":"(FILL(m3, 0) / m4) / 0.001","label":"Burn rate (6h)","id":"e2"}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false","Outcome","server_error",{"id":"m3","visible":false,"period":21600}],["greeterHQ/greeter-http","Requests","Service","greeter-http","Stack","${AWS::StackName}","Synthetic","false",{"id":"m4","visible":false,"period":21600}]],"annotations":{"horizontal":[{"label":"Page (14.4x)","value":14.4},{"label":"Ticket (6x)","value":6}]}}},{"type":"metric","x":0,"y":6,"width":24,"height":6,"properties":{"title":"Latency p95","view":"timeSeries","period":60,"region":"${AWS::Region}","metrics":[["AWS/ApiGateway","Latency","ApiId","${HttpApi}",{"stat":"p95","label":"p95 (ms)"}]],"annotations":{"horizontal":[{"label":"Objective (300 ms)","value":300}]}}}]}'
@@ -503,6 +537,8 @@ Resources:
   # --- Synthetics canary: runs the same checks as bin/smoke every 5 min -----
   CanaryArtifactsBucket:
     Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Metadata:
       checkov:
         skip:
@@ -534,6 +570,8 @@ Resources:
 
   CanaryRole:
     Type: AWS::IAM::Role
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
@@ -574,6 +612,8 @@ Resources:
 
   HealthCanary:
     Type: AWS::Synthetics::Canary
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       # Canary names are account/region-global and capped at 21 chars, lowercase
       # alnum/hyphen/underscore. Use the stack name so stage and prod do not
@@ -655,6 +695,8 @@ Resources:
 
   CanarySuccessAlarm:
     Type: AWS::CloudWatch::Alarm
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AlarmDescription: greeter-http health canary is failing its checks.
       Namespace: CloudWatchSynthetics
