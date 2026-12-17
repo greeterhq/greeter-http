@@ -13,8 +13,9 @@ the ADR and runbook that describe the cutover.
 
 `bin/tf-plan-check <plan.json>` SHALL read `terraform show -json` output, print
 `plan-check: import N, add A, change M, destroy D` and exit 0 only when A and D
-are 0, no resource is replaced, and every update is the Lambda function's
-`source_code_hash` or `filename`, or the canary's `zip_file`. It SHALL name
+are 0, no resource is replaced, and every update is on its allow-list: the
+Lambda function's code, the canary's zip and the import-only values the
+scenarios give, each with its exact before and after value. It SHALL name
 every other change and the attributes it touches.
 
 #### Scenario: An import-only plan passes
@@ -26,6 +27,26 @@ every other change and the attributes it touches.
 
 - **WHEN** the plan imports 33 resources and updates only the Lambda function's `source_code_hash` and `filename` and the canary's `zip_file`
 - **THEN** it prints `plan-check: import 33, add 0, change 2, destroy 0` and exits 0
+
+#### Scenario: Import-only arguments at their configured values pass
+
+- **WHEN** the plan updates the Lambda function's `publish` from null to false, and the canary's `delete_lambda` from null to false and `start_canary` from null to true, with the allowed code and zip updates
+- **THEN** it exits 0
+
+#### Scenario: The canary base URL restored from the API endpoint passes
+
+- **WHEN** the canary's `run_config` differs only in `environment_variables`, from `{}` to exactly `{"GREETER_BASE_URL" = X}`, where X is the `before.api_endpoint` of the plan's `aws_apigatewayv2_api`
+- **THEN** it exits 0
+
+#### Scenario: The SAM API version cleared from 1.0 passes
+
+- **WHEN** the plan updates the `aws_apigatewayv2_api` `version` from `"1.0"` to null and nothing else
+- **THEN** it exits 0
+
+#### Scenario: Other values of the allowed attributes fail
+
+- **WHEN** `publish` becomes true, `delete_lambda` becomes true, `start_canary` becomes false, `GREETER_BASE_URL` is a different URL, a second environment variable is added, `run_config` also changes `timeout_in_seconds`, or `version` goes from `"1.0"` to `"2.0"` or from `"2.0"` to null
+- **THEN** each plan exits 1 and names the resource address and the attribute
 
 #### Scenario: A create fails and is named
 

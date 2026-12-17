@@ -262,11 +262,26 @@ does not count.
 For an update, the changed attributes are the top-level keys whose `after`
 value is known and differs from `before`.
 
-Allowed updates, matched by resource type:
-- `aws_lambda_function`: changed keys ⊆ {`source_code_hash`, `filename`}
-- `aws_synthetics_canary`: changed keys ⊆ {`zip_file`}
+Allowed updates, matched by resource type. Every changed key must be on its
+type's list, and a key with an exact value passes only with that before and
+after value:
 
-For these two types, attributes known only after apply (in `after_unknown`)
+| Type | Attribute | Allowed change | Why |
+| --- | --- | --- | --- |
+| `aws_lambda_function` | `source_code_hash`, `filename` | any | the package upload (D7); AWS does not return the stored hash |
+| `aws_lambda_function` | `publish` | null to `false` | a Terraform-only argument that import leaves null |
+| `aws_synthetics_canary` | `zip_file` | any | the module packages the canary script itself |
+| `aws_synthetics_canary` | `delete_lambda` | null to `false` | a Terraform-only argument that import leaves null |
+| `aws_synthetics_canary` | `start_canary` | null to `true` | a Terraform-only argument that import leaves null |
+| `aws_synthetics_canary` | `run_config` | `before[0]` and `after[0]` differ only in `environment_variables`, from `{}` to exactly `{"GREETER_BASE_URL" = X}`, where X is `change.before.api_endpoint` of the plan's `aws_apigatewayv2_api` | GetCanary does not return environment variables, so import reads them as empty; the module sets the live API endpoint again |
+| `aws_apigatewayv2_api` | `version` | `"1.0"` to null | the OpenAPI `info.version` that SAM set, which module v0.1.0 cannot set |
+
+Any other value of these attributes fails: for example `publish = true`,
+`start_canary = false`, a different `GREETER_BASE_URL`, a second environment
+variable, a `run_config` that also changes `timeout_in_seconds`, or `version`
+going to anything but null from `"1.0"`.
+
+For the allowed types, attributes known only after apply (in `after_unknown`)
 are computed attributes that the allowed change makes the provider
 recalculate, such as `last_modified` after a code upload. They are ignored.
 
