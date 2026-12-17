@@ -58,7 +58,9 @@ root, with credentials for account 757721680185 in eu-west-2.
 ## Rehearsal (both environments, nothing applied)
 
 Do this once for each environment while both stacks still exist. It proves the
-plan is imports plus the two allowed updates before any stack is deleted.
+plan is imports plus only the updates on the allow-list (design.md D6: the
+Lambda package, the canary zip and the import side effects, each with its exact
+before and after value) before any stack is deleted.
 
 1. Build the package of the release the environment runs:
    `bin/package-lambda <tag> "$PWD/tmp/lambda-<tag>.zip"`.
@@ -76,9 +78,9 @@ plan is imports plus the two allowed updates before any stack is deleted.
    credentials. Nothing has changed.
 
 3. Gate the plan: `bin/tf-plan-check "$PWD/tmp/plan-<env>.json"`.
-   Check: it prints `plan-check: import 33, add 0, change 2, destroy 0` (or
-   `change 0` or `change 1`), exits 0, and its `lambda source_code_hash` equals
-   the hash from step 1.
+   Check: it prints `plan-check: import 33, add 0, change 3, destroy 0` (the
+   Lambda function, the canary and the API, each holding only allowed changes),
+   exits 0, and its `lambda source_code_hash` equals the hash from step 1.
    If it fails: stop the whole cutover. Each line it prints names a resource and
    the attributes that would change; the fix belongs in the root or, if a module
    cannot avoid it, in a new module release. No stack has been deleted.

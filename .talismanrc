@@ -14,7 +14,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/prod.tfvars
   checksum: d260271e2d91932257b24409331ce1520d94d2ee8491866e57e469fcfd965ab0
 - filename: bin/tf-plan-check
-  checksum: 02db614176cc8720b6e56db6a538b0e9eef445914aeeaa2e694ebb8e0e65ffef
+  checksum: 562d0296159054b3478874c4daf5aa16a80ab11565c79d5329adb0750a920272
 - filename: bin/data-snapshot
   checksum: a1fbf9078b4f3a8e7804834fed6b59fc574f8505524ae273984b7a78da9d7497
 - filename: bin/tf-check

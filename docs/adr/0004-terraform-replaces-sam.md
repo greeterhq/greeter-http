@@ -33,14 +33,21 @@ with no owner.
   The import ids come from `stage.tfvars` and `prod.tfvars`. The root never
   runs `terraform import`; the import blocks are part of the plan, and the
   first apply adopts the resources.
-- **Two allowed updates.** The first plan may update exactly two things, and
-  `bin/tf-plan-check` fails on anything else (a create, a destroy, a
-  replacement or any other attribute):
+- **An allow-list of updates.** The first plan may update only what the
+  allow-list in design.md D6 names, each attribute with its exact before and
+  after value, and `bin/tf-plan-check` fails on anything else (a create, a
+  destroy, a replacement, any other attribute or any other value):
   - the Lambda function's `source_code_hash` and `filename`: AWS does not give
     back the stored hash, so Terraform uploads the package built from the
     release the environment already runs (`bin/package-lambda`);
   - the canary's `zip_file`: the module packages the canary script itself, so
-    Terraform uploads its zip.
+    Terraform uploads its zip;
+  - import side effects that set the configured value again: the Lambda
+    function's `publish` and the canary's `delete_lambda` and `start_canary`
+    (Terraform-only arguments that import leaves null), the canary's
+    `GREETER_BASE_URL` restored from the live API endpoint (GetCanary does not
+    return environment variables), and the API's `version` cleared from the
+    `"1.0"` SAM set.
 - **State in S3 with lock files.** The state bucket
   `greeterhq-tfstate-757721680185-eu-west-2` was created with the AWS CLI,
   outside Terraform, so the state never holds the bucket that stores it. Each
@@ -56,7 +63,7 @@ with no owner.
 ## Consequences
 
 - The deployed resources keep their names, ids, data and URLs. The only
-  changes on the first apply are the two allowed updates.
+  changes on the first apply are the updates on the allow-list (design.md D6).
 - The state bucket's settings are not managed by any code here. The runbook
   checks its versioning, public access block, default encryption and TLS-only
   policy before first use.
