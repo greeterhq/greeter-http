@@ -33,10 +33,15 @@ RSpec.describe 'bin/package-lambda' do
 
   after { FileUtils.remove_entry(dir) }
 
-  # The unpacked release: the built function and the built template.
+  # The unpacked release, laid out as ci.yml's "Package versioned Lambda
+  # artifact" step builds it: everything under a top folder greeter-http-<tag>/,
+  # with the built function and the built template in .aws-sam/build/.
   def write_build(source, with_function)
-    files = { '.aws-sam/build/template.yaml' => "Resources: {}\n" }
-    function_files.each { |name, content| files[".aws-sam/build/GreeterFunction/#{name}"] = content } if with_function
+    top = "greeter-http-#{tag}"
+    files = { "#{top}/.aws-sam/build/template.yaml" => "Resources: {}\n" }
+    if with_function
+      function_files.each { |name, content| files["#{top}/.aws-sam/build/GreeterFunction/#{name}"] = content }
+    end
     files.each do |name, content|
       path = File.join(source, name)
       FileUtils.mkdir_p(File.dirname(path))
@@ -44,12 +49,13 @@ RSpec.describe 'bin/package-lambda' do
     end
   end
 
-  # Writes the release tarball and its .sha256 into the fake gh's asset directory.
+  # Writes the release tarball and its .sha256 into the fake gh's asset directory,
+  # as `tar -czf dist/greeter-http-<tag>.tar.gz -C dist greeter-http-<tag>` does.
   def publish_release(with_function: true, checksum: nil)
     source = File.join(dir, 'release')
     write_build(source, with_function)
     FileUtils.mkdir_p(assets)
-    _out, status = Open3.capture2e('tar', '-czf', File.join(assets, tarball), '-C', source, '.aws-sam')
+    _out, status = Open3.capture2e('tar', '-czf', File.join(assets, tarball), '-C', source, "greeter-http-#{tag}")
     raise 'tar failed' unless status.success?
 
     digest = checksum || Digest::SHA256.file(File.join(assets, tarball)).hexdigest
