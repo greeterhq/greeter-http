@@ -1,4 +1,8 @@
 fileignoreconfig:
+- filename: openspec/specs/terraform-cutover/spec.md
+  checksum: 4d65d3674dbb9f54f00e860089fe6713240b6abd49db67c7eec71e9b2fcb1bcf
+- filename: openspec/specs/terraform-stack/spec.md
+  checksum: b118f0ae36fa234dd7f9ad91f174425792b3165142765160d95fb71940e0730b
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
