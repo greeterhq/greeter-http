@@ -1,0 +1,163 @@
+# Spec Delta
+
+## Purpose
+
+Defines the Terraform root that owns one greeter-http environment: which
+modules it composes, where its state lives, how it adopts the live resources
+left by the deleted SAM stack, and the checks it passes without AWS access.
+
+## ADDED Requirements
+
+### Requirement: The Terraform root composes the four modules for one environment
+
+`infra/terraform/greeter-http` SHALL compose the modules `kms-key`,
+`dynamodb-counter`, `lambda-http-api` and `observability` from
+`git::https://github.com/greeterhq/greeter-infra-modules.git//modules/<name>?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8`
+for one environment, set by `stage.tfvars` or `prod.tfvars`. It SHALL require
+Terraform `~> 1.17` and the modules' provider ranges, and commit
+`.terraform.lock.hcl`.
+
+#### Scenario: Modules are pinned to the v0.1.0 commit
+
+- **WHEN** the root's `.tf` files are read
+- **THEN** there are exactly four module blocks, for `kms-key`, `dynamodb-counter`, `lambda-http-api` and `observability`, and each source is the greeter-infra-modules git URL with `?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8`
+
+#### Scenario: Terraform and provider versions are constrained
+
+- **WHEN** the root's `terraform` block is read
+- **THEN** `required_version` is `~> 1.17`, `hashicorp/aws` is `>= 6.0, < 7.0` and `hashicorp/archive` is `>= 2.4, < 3.0`
+
+#### Scenario: The lock file covers both platforms
+
+- **WHEN** `.terraform.lock.hcl` is read
+- **THEN** it locks `hashicorp/aws` and `hashicorp/archive` at versions inside the constraints, each with at least two `h1:` hashes, and `bin/tf-check` and the CI job run `terraform init` with `-lockfile=readonly`
+
+#### Scenario: Each tfvars file selects one environment
+
+- **WHEN** `stage.tfvars` and `prod.tfvars` are planned under the mock provider
+- **THEN** each plan succeeds, `environment` is `stage` or `prod` respectively, and every name output by the modules contains `greeter-http-<environment>` and never the other environment's name
+
+### Requirement: State is kept in S3 with lock files
+
+The root SHALL declare an empty `backend "s3"` block. `backend/stage.hcl` and
+`backend/prod.hcl` SHALL set bucket `greeterhq-tfstate-757721680185-eu-west-2`,
+keys `greeter-http/stage.tfstate` and `greeter-http/prod.tfstate`, region
+`eu-west-2`, `encrypt = true` and `use_lockfile = true`. No DynamoDB lock table
+SHALL be configured.
+
+#### Scenario: Each environment has its own state key
+
+- **WHEN** the backend block and both partial configs are read
+- **THEN** the backend block sets no argument, both files set the same bucket, region `eu-west-2` and `encrypt = true`, and `stage.hcl` sets key `greeter-http/stage.tfstate` while `prod.hcl` sets key `greeter-http/prod.tfstate`
+
+#### Scenario: Locking uses the S3 lock file
+
+- **WHEN** both partial configs are read
+- **THEN** each sets `use_lockfile = true` and neither sets `dynamodb_table`
+
+### Requirement: Every live resource is adopted by exactly one import block
+
+Every live resource of an environment in
+`infra/terraform/inventory/greeter-http-<environment>.json` SHALL be the target
+of exactly one import block, including resources CloudFormation does not list:
+the route, the integration, the role policies and policy attachments, and the
+S3 bucket configuration resources. Import ids SHALL come from the tfvars. No
+other managed resource SHALL exist in the root.
+
+#### Scenario: Import targets are exactly the module resources
+
+- **WHEN** the root's import blocks are read
+- **THEN** their `to` addresses are exactly the 33 resource addresses of the four modules (13 in `lambda-http-api`, 18 in `observability`, 1 each in `kms-key` and `dynamodb-counter`), each appearing once
+
+#### Scenario: Every inventory resource has one import block with its live id
+
+- **WHEN** the import ids are resolved from `stage.tfvars` and from `prod.tfvars`
+- **THEN** each id equals the id recorded for that resource in the environment's inventory, and each of the 33 inventory resources is covered exactly once
+
+#### Scenario: Import ids are not written in the configuration
+
+- **WHEN** the root's import blocks are read
+- **THEN** every `id` is a reference to a root variable and none is a string literal
+
+#### Scenario: Unmanaged inventory entries are named
+
+- **WHEN** the coverage check finds an inventory entry with no import block
+- **THEN** it passes only for the fixed list of unmanaged entries (bucket ownership controls, bucket versioning, bucket policy, the topic's default access policy, and the Lambda function and layer that Synthetics owns for the canary), each recorded with its reason, and it fails naming any other entry
+
+### Requirement: Every module input reproduces the live value
+
+Every module input SHALL equal the live value in the environment's inventory,
+including names, tags, runtime, memory 256, timeout, layers, environment
+variables, log retention, the KMS key description, table settings with
+deletion protection as it is today, alarms, dashboard, canary and bucket.
+`alarm_email` SHALL be `""` because neither environment has a live
+subscription.
+
+#### Scenario: Physical names match the inventory
+
+- **WHEN** each tfvars file is planned under the mock provider
+- **THEN** the key, table, function, role, policy, API, log group, statement, topic, alarm, dashboard, bucket, canary role and canary names equal the environment's inventory values
+
+#### Scenario: Function configuration matches the inventory
+
+- **WHEN** each tfvars file is planned under the mock provider
+- **THEN** handler, runtime `ruby3.3`, memory 256, timeout 10, the layer ARNs, all seven environment variables and the managed policy ARNs equal the environment's inventory values
+
+#### Scenario: Logs, table and API stage settings match the inventory
+
+- **WHEN** each tfvars file is planned under the mock provider
+- **THEN** log retention is 14 days, deletion protection is `false`, the TTL attribute is `expires_at`, the throttle burst is 50, the throttle rate is 25 and the access log format equals the live stage's format
+
+#### Scenario: Tags match the inventory
+
+- **WHEN** each tfvars file is planned under the mock provider
+- **THEN** the function tags are `lambda:createdBy = SAM`, the API tags are `httpapi:createdBy = SAM`, the shared tags are empty and no provider default tags are set
+
+#### Scenario: No alarm email is subscribed
+
+- **WHEN** each tfvars file is planned under the mock provider
+- **THEN** `alarm_email` is `""` and the environment's inventory lists no topic subscription
+
+### Requirement: Local Terraform checks run without AWS
+
+`bin/tf-check` SHALL run, for the root, `terraform fmt -check -recursive`,
+`terraform init -backend=false`, `terraform validate`, tflint, checkov and
+`terraform test` with the mock provider and `command = plan`, and stop at the
+first failure. Every checkov skip SHALL state its reason. A CI job named
+"Terraform" SHALL run it without AWS credentials, with every action pinned by
+commit SHA.
+
+#### Scenario: The checks run in order and stop at the first failure
+
+- **WHEN** `bin/tf-check` runs with stubbed tools and one of them fails
+- **THEN** the tools ran in the order fmt, init, validate, tflint, checkov, test up to the failing one, no later tool ran, and the script exits non-zero naming the failed check
+
+#### Scenario: All checks pass
+
+- **WHEN** `bin/tf-check` runs with stubbed tools that all succeed
+- **THEN** it exits 0 and every tool ran once against `infra/terraform/greeter-http`
+
+#### Scenario: Every checkov skip has a reason
+
+- **WHEN** the root's `.tf` files are read
+- **THEN** every `checkov:skip` comment has the form `checkov:skip=<ID>:<reason>` with a non-blank reason
+
+#### Scenario: Terraform tests use only the mock provider
+
+- **WHEN** the files in `infra/terraform/greeter-http/tests/` are read
+- **THEN** each declares `mock_provider "aws"` and every `run` block sets `command = plan`
+
+#### Scenario: Local Terraform files stay out of git
+
+- **WHEN** `.gitignore` is read
+- **THEN** it ignores `.terraform/`, `*.tfstate`, `*.tfstate.*`, `*.tfplan` and `crash.log`, and `git check-ignore` does not ignore `infra/terraform/greeter-http/.terraform.lock.hcl` or any file in `infra/terraform/greeter-http/tests/fixtures/`
+
+#### Scenario: Tool versions are pinned
+
+- **WHEN** `.tflint.hcl` and the "Terraform" CI job are read
+- **THEN** the tflint aws ruleset has an exact `version`, the job installs Terraform at an exact `1.17.<patch>` version, tflint at an exact version and checkov at an exact version
+
+#### Scenario: The CI job has no AWS access
+
+- **WHEN** `.github/workflows/ci.yml` is read
+- **THEN** the job named "Terraform" runs `bin/tf-check`, has `permissions: contents: read` only, no `id-token: write`, no AWS credentials action, no secret and no environment, and every `uses:` is pinned to a 40-character commit SHA with a version comment

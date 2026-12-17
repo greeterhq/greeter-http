@@ -1,0 +1,2 @@
+Stand-in for the Lambda package. The tests hash it with filebase64sha256;
+the real package is built by bin/package-lambda. Not a .zip, because .gitignore ignores *.zip.

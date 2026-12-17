@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Stand-in for bundle, sam and gem in spec/bin/package_lambda_spec.rb (they are
+# symlinks to this file). bin/package-lambda must never run a build, so any call
+# is logged to FAKE_BUILD_LOG and fails.
+
+File.open(ENV.fetch('FAKE_BUILD_LOG'), 'a') { |log| log.puts([File.basename($PROGRAM_NAME), *ARGV].join(' ')) }
+exit 1

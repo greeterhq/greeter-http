@@ -34,4 +34,9 @@ RSpec.configure do |config|
 
   # Integration specs (e.g. DynamoDB Local) only run when explicitly enabled.
   config.filter_run_excluding(:integration) unless ENV['DYNAMODB_ENDPOINT']
+
+  # Terraform test wrappers (spec/infra/terraform_tests_spec.rb) need Terraform
+  # and module downloads, so they run only when explicitly enabled, as the
+  # "Terraform" CI job does.
+  config.filter_run_excluding(:terraform) unless ENV['GREETER_TERRAFORM_TESTS'] == '1'
 end

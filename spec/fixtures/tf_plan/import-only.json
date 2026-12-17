@@ -1,0 +1,857 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.17.3",
+  "resource_changes": [
+    {
+      "address": "module.kms_key.aws_kms_key.this",
+      "module_address": "module.kms_key",
+      "mode": "managed",
+      "type": "aws_kms_key",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-1"
+        },
+        "after": {
+          "id": "fixture-id-1"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-1"
+        }
+      }
+    },
+    {
+      "address": "module.counter.aws_dynamodb_table.this",
+      "module_address": "module.counter",
+      "mode": "managed",
+      "type": "aws_dynamodb_table",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-2"
+        },
+        "after": {
+          "id": "fixture-id-2"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-2"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_iam_role.this",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-3"
+        },
+        "after": {
+          "id": "fixture-id-3"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-3"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_iam_role_policy.data",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_iam_role_policy",
+      "name": "data",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-4"
+        },
+        "after": {
+          "id": "fixture-id-4"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-4"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_iam_role_policy.tracing",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_iam_role_policy",
+      "name": "tracing",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-5"
+        },
+        "after": {
+          "id": "fixture-id-5"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-5"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_iam_role_policy_attachment.managed[\"arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole\"]",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_iam_role_policy_attachment",
+      "name": "managed",
+      "index": "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-6"
+        },
+        "after": {
+          "id": "fixture-id-6"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-6"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_iam_role_policy_attachment.managed[\"arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess\"]",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_iam_role_policy_attachment",
+      "name": "managed",
+      "index": "arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-7"
+        },
+        "after": {
+          "id": "fixture-id-7"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-7"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_cloudwatch_log_group.function",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_cloudwatch_log_group",
+      "name": "function",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-8"
+        },
+        "after": {
+          "id": "fixture-id-8"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-8"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_lambda_function.this",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-9"
+        },
+        "after": {
+          "id": "fixture-id-9"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-9"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_cloudwatch_log_group.access",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_cloudwatch_log_group",
+      "name": "access",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-10"
+        },
+        "after": {
+          "id": "fixture-id-10"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-10"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_apigatewayv2_api.this",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_apigatewayv2_api",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-11"
+        },
+        "after": {
+          "id": "fixture-id-11"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-11"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_apigatewayv2_integration.this[\"POST /greetings\"]",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_apigatewayv2_integration",
+      "name": "this",
+      "index": "POST /greetings",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-12"
+        },
+        "after": {
+          "id": "fixture-id-12"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-12"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_apigatewayv2_route.this[\"POST /greetings\"]",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_apigatewayv2_route",
+      "name": "this",
+      "index": "POST /greetings",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-13"
+        },
+        "after": {
+          "id": "fixture-id-13"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-13"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_apigatewayv2_stage.default",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_apigatewayv2_stage",
+      "name": "default",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-14"
+        },
+        "after": {
+          "id": "fixture-id-14"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-14"
+        }
+      }
+    },
+    {
+      "address": "module.api.aws_lambda_permission.api",
+      "module_address": "module.api",
+      "mode": "managed",
+      "type": "aws_lambda_permission",
+      "name": "api",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-15"
+        },
+        "after": {
+          "id": "fixture-id-15"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-15"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_sns_topic.paging",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_sns_topic",
+      "name": "paging",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-16"
+        },
+        "after": {
+          "id": "fixture-id-16"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-16"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_cloudwatch_metric_alarm.http_5xx",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_cloudwatch_metric_alarm",
+      "name": "http_5xx",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-17"
+        },
+        "after": {
+          "id": "fixture-id-17"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-17"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_cloudwatch_metric_alarm.http_latency_p95",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_cloudwatch_metric_alarm",
+      "name": "http_latency_p95",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-18"
+        },
+        "after": {
+          "id": "fixture-id-18"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-18"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_cloudwatch_metric_alarm.fast_burn_long",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_cloudwatch_metric_alarm",
+      "name": "fast_burn_long",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-19"
+        },
+        "after": {
+          "id": "fixture-id-19"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-19"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_cloudwatch_metric_alarm.fast_burn_short",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_cloudwatch_metric_alarm",
+      "name": "fast_burn_short",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-20"
+        },
+        "after": {
+          "id": "fixture-id-20"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-20"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_cloudwatch_metric_alarm.slow_burn_long",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_cloudwatch_metric_alarm",
+      "name": "slow_burn_long",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-21"
+        },
+        "after": {
+          "id": "fixture-id-21"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-21"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_cloudwatch_metric_alarm.slow_burn_short",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_cloudwatch_metric_alarm",
+      "name": "slow_burn_short",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-22"
+        },
+        "after": {
+          "id": "fixture-id-22"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-22"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_cloudwatch_metric_alarm.canary_success",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_cloudwatch_metric_alarm",
+      "name": "canary_success",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-23"
+        },
+        "after": {
+          "id": "fixture-id-23"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-23"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_cloudwatch_composite_alarm.fast_burn_page",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_cloudwatch_composite_alarm",
+      "name": "fast_burn_page",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-24"
+        },
+        "after": {
+          "id": "fixture-id-24"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-24"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_cloudwatch_composite_alarm.slow_burn_ticket",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_cloudwatch_composite_alarm",
+      "name": "slow_burn_ticket",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-25"
+        },
+        "after": {
+          "id": "fixture-id-25"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-25"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_cloudwatch_dashboard.slo",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_cloudwatch_dashboard",
+      "name": "slo",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-26"
+        },
+        "after": {
+          "id": "fixture-id-26"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-26"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_s3_bucket.artifacts",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "artifacts",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-27"
+        },
+        "after": {
+          "id": "fixture-id-27"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-27"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_s3_bucket_server_side_encryption_configuration.artifacts",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_s3_bucket_server_side_encryption_configuration",
+      "name": "artifacts",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-28"
+        },
+        "after": {
+          "id": "fixture-id-28"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-28"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_s3_bucket_public_access_block.artifacts",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "artifacts",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-29"
+        },
+        "after": {
+          "id": "fixture-id-29"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-29"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_s3_bucket_lifecycle_configuration.artifacts",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_s3_bucket_lifecycle_configuration",
+      "name": "artifacts",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-30"
+        },
+        "after": {
+          "id": "fixture-id-30"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-30"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_iam_role.canary",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "canary",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-31"
+        },
+        "after": {
+          "id": "fixture-id-31"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-31"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_iam_role_policy.canary",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_iam_role_policy",
+      "name": "canary",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-32"
+        },
+        "after": {
+          "id": "fixture-id-32"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-32"
+        }
+      }
+    },
+    {
+      "address": "module.observability.aws_synthetics_canary.health",
+      "module_address": "module.observability",
+      "mode": "managed",
+      "type": "aws_synthetics_canary",
+      "name": "health",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "id": "fixture-id-33"
+        },
+        "after": {
+          "id": "fixture-id-33"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "importing": {
+          "id": "fixture-id-33"
+        }
+      }
+    },
+    {
+      "address": "module.observability.data.archive_file.canary",
+      "module_address": "module.observability",
+      "mode": "data",
+      "type": "archive_file",
+      "name": "canary",
+      "provider_name": "registry.terraform.io/hashicorp/archive",
+      "change": {
+        "actions": [
+          "read"
+        ],
+        "before": null,
+        "after": {
+          "type": "zip"
+        },
+        "after_unknown": {
+          "output_sha": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    }
+  ]
+}

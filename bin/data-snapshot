@@ -1,0 +1,108 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Records the greeting table before and after a cutover (design.md D8).
+#
+#   bin/data-snapshot <table> "$PWD/tmp/<env>-before.json"
+#
+# Writes { table, taken_at, item_count, sample }:
+#   item_count  the counter item count: the sum of Count over a paginated Scan
+#               with Select: COUNT filtered to SK = COUNTER. Synthetic counters
+#               are included, since no counter is ever deleted. Idempotency
+#               items are left out: they expire by TTL, so counting them could
+#               make data-compare report a drop that is not data loss.
+#   sample      the counts of up to 20 real counter items (SK = COUNTER, PK not
+#               starting with synthetic#), keyed by the SHA-256 of their PK: the
+#               20 smallest hashes, so the same items are sampled on every run
+# Guests appear only as SHA-256 hashes, never by name.
+#
+# It reads the table with the default AWS credential chain; the operator runs it.
+# DataSnapshot.run takes the client, so the specs pass a stubbed one.
+
+require 'digest'
+require 'json'
+require 'time'
+
+module DataSnapshot
+  SAMPLE_SIZE = 20
+  TABLE = /\A[a-zA-Z0-9_.-]{3,255}\z/
+
+  module_function
+
+  def run(table, out_path, client:, clock: Time)
+    raise ArgumentError, 'table must be a DynamoDB table name' unless table.to_s.match?(TABLE)
+
+    snapshot = {
+      'table' => table,
+      'taken_at' => clock.now.utc.iso8601,
+      'item_count' => item_count(client, table),
+      'sample' => sample(client, table)
+    }
+    File.write(out_path, "#{JSON.pretty_generate(snapshot)}\n")
+    snapshot
+  end
+
+  # The counter item count (synthetic counters included); dedupe items are not counted.
+  def item_count(client, table)
+    pages(client, table_name: table, select: 'COUNT', filter_expression: 'SK = :counter',
+                  expression_attribute_values: { ':counter' => 'COUNTER' }).sum { |page| page.count.to_i }
+  end
+
+  def sample(client, table)
+    params = {
+      table_name: table,
+      projection_expression: 'PK, SK, #count',
+      filter_expression: 'SK = :counter AND NOT begins_with(PK, :synthetic)',
+      expression_attribute_names: { '#count' => 'count' },
+      expression_attribute_values: { ':counter' => 'COUNTER', ':synthetic' => 'synthetic#' }
+    }
+    counts = {}
+    pages(client, **params).each do |page|
+      Array(page.items).each do |item|
+        next unless real_counter?(item)
+
+        counts[Digest::SHA256.hexdigest(item['PK'])] = item['count'].to_i
+      end
+    end
+    counts.sort.first(SAMPLE_SIZE).to_h
+  end
+
+  # The filter runs in DynamoDB too; this check keeps the sample right even if
+  # a response holds other items.
+  def real_counter?(item)
+    item['SK'] == 'COUNTER' && item['PK'].is_a?(String) && !item['PK'].start_with?('synthetic#') &&
+      !item['count'].nil?
+  end
+
+  def pages(client, **params)
+    results = []
+    start_key = nil
+    loop do
+      request = start_key ? params.merge(exclusive_start_key: start_key) : params
+      page = client.scan(**request)
+      results << page
+      start_key = page.last_evaluated_key
+      break if start_key.nil? || start_key.empty?
+    end
+    results
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  if ARGV.size != 2
+    warn 'usage: bin/data-snapshot <table> <out.json>'
+    exit 2
+  end
+  require 'aws-sdk-dynamodb'
+  begin
+    snapshot = DataSnapshot.run(ARGV[0], ARGV[1], client: Aws::DynamoDB::Client.new)
+    puts "data-snapshot: #{snapshot['table']} counter item count #{snapshot['item_count']}, " \
+         "#{snapshot['sample'].size} sampled guests"
+  rescue ArgumentError => e
+    warn "data-snapshot: #{e.message}"
+    exit 2
+  rescue Aws::Errors::ServiceError => e
+    warn "data-snapshot: DynamoDB request failed (#{e.class.name.split('::').last})"
+    exit 1
+  end
+end

@@ -1,0 +1,234 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Gate on the adoption plan (design.md D6).
+#
+#   terraform -chdir=infra/terraform/greeter-http show -json "$PWD/tmp/<env>.tfplan" > tmp/plan-<env>.json
+#   bin/tf-plan-check tmp/plan-<env>.json
+#
+# Prints "plan-check: import N, add A, change M, destroy D" and exits 0 only
+# when nothing is created, destroyed or replaced, and every update holds only
+# changes on the allow-list of design.md D6, each with its exact before and
+# after value:
+#   aws_lambda_function    source_code_hash, filename (any: the package upload);
+#                          publish null -> false
+#   aws_synthetics_canary  zip_file (any: the module's canary zip);
+#                          delete_lambda null -> false; start_canary null -> true;
+#                          run_config only when before[0] and after[0] differ
+#                          solely in environment_variables, {} -> exactly
+#                          {"GREETER_BASE_URL" => X}, X being the plan's
+#                          aws_apigatewayv2_api change.before.api_endpoint
+#   aws_apigatewayv2_api   version "1.0" -> null
+# For these types, attributes known only after apply are computed and ignored.
+# An update to any other resource type fails, even when every difference is
+# only known after apply. Every other change is one line on stderr:
+# "<address>: <action> <attr>, <attr>", naming each attribute that is not
+# allowed, with "(known after apply)" after an attribute whose new value is not
+# known at plan time.
+#
+# It never prints a value from the plan (before, after or their _sensitive
+# maps): only addresses, actions and attribute names, plus the planned Lambda
+# source_code_hash, a public hash the operator compares with bin/package-lambda.
+#
+# Exit codes: 0 pass, 1 the gate fails, 2 the plan cannot be read.
+# Standard library only.
+
+require 'json'
+
+module TfPlanCheck
+  # The allow-list of design.md D6: per resource type, the attributes an update
+  # may change and the exact before and after value each may have.
+  module AllowList
+    ANY = ->(_before, _after, _context) { true }
+
+    # The canary's run_config: one block on each side, equal but for
+    # environment_variables, which go from {} to exactly the API's live endpoint.
+    RUN_CONFIG = lambda do |before, after, context|
+      endpoint = context[:api_endpoint]
+      next false unless endpoint.is_a?(String) && !endpoint.empty?
+      next false unless before.is_a?(Array) && after.is_a?(Array) && before.size == 1 && after.size == 1
+
+      old = before.first
+      new = after.first
+      next false unless old.is_a?(Hash) && new.is_a?(Hash)
+
+      old.except('environment_variables') == new.except('environment_variables') &&
+        old['environment_variables'] == {} && new['environment_variables'] == { 'GREETER_BASE_URL' => endpoint }
+    end
+
+    # Type => { attribute => rule(before, after, context) }. design.md D6 gives
+    # the reason for each entry.
+    RULES = {
+      'aws_lambda_function' => {
+        'source_code_hash' => ANY,
+        'filename' => ANY,
+        'publish' => ->(before, after, _context) { before.nil? && after == false }
+      },
+      'aws_synthetics_canary' => {
+        'zip_file' => ANY,
+        'delete_lambda' => ->(before, after, _context) { before.nil? && after == false },
+        'start_canary' => ->(before, after, _context) { before.nil? && after == true },
+        'run_config' => RUN_CONFIG
+      },
+      'aws_apigatewayv2_api' => {
+        'version' => ->(before, after, _context) { before == '1.0' && after.nil? }
+      }
+    }.freeze
+
+    module_function
+
+    def type?(type) = RULES.key?(type)
+
+    # Whether one changed attribute of an allowed type passes its rule.
+    def allowed?(type, name, change, context)
+      rule = RULES.fetch(type, {})[name]
+      return false unless rule
+
+      before = change['before'].is_a?(Hash) ? change['before'][name] : nil
+      after = change['after'].is_a?(Hash) ? change['after'][name] : nil
+      rule.call(before, after, context) == true
+    end
+
+    # change.before.api_endpoint of the plan's aws_apigatewayv2_api, or nil.
+    def api_endpoint(changes)
+      api = changes.find { |resource| resource['mode'] != 'data' && resource['type'] == 'aws_apigatewayv2_api' }
+      before = api&.dig('change', 'before')
+      before.is_a?(Hash) ? before['api_endpoint'] : nil
+    end
+  end
+
+  HASH_FORMAT = %r{\A[A-Za-z0-9+/]{43}=\z}
+
+  class Unreadable < StandardError; end
+
+  module_function
+
+  def call(path, out: $stdout, err: $stderr)
+    changes = load(path)
+    counts = { import: 0, add: 0, change: 0, destroy: 0 }
+    failures = []
+    hash = nil
+    context = { api_endpoint: AllowList.api_endpoint(changes) }
+    changes.each do |resource|
+      next if resource['mode'] == 'data'
+
+      failures.concat(classify(resource, counts, context))
+      hash ||= planned_hash(resource)
+    end
+    out.puts "plan-check: import #{counts[:import]}, add #{counts[:add]}, change #{counts[:change]}, " \
+             "destroy #{counts[:destroy]}"
+    out.puts "plan-check: lambda source_code_hash #{hash}" if hash
+    failures.each { |line| err.puts line }
+    failures.empty? ? 0 : 1
+  rescue Unreadable => e
+    err.puts "plan-check: #{e.message}"
+    2
+  end
+
+  def load(path)
+    data = JSON.parse(File.read(path))
+    changes = data.is_a?(Hash) ? data['resource_changes'] : nil
+    raise Unreadable, "#{File.basename(path)} has no resource_changes list" unless changes.is_a?(Array)
+
+    changes
+  rescue Errno::ENOENT, Errno::EISDIR, Errno::EACCES
+    raise Unreadable, "cannot read #{File.basename(path)}"
+  rescue JSON::ParserError
+    raise Unreadable, "#{File.basename(path)} is not JSON"
+  end
+
+  # Counts one resource change and returns its failure lines.
+  def classify(resource, counts, context)
+    change = resource['change'] || {}
+    actions = Array(change['actions'])
+    address = printable(resource['address'])
+    counts[:import] += 1 if change['importing']
+
+    if actions.include?('create') && actions.include?('delete')
+      counts[:add] += 1
+      counts[:destroy] += 1
+      ["#{address}: replace #{replace_attributes(change).join(', ')}".rstrip]
+    elsif actions == ['create']
+      counts[:add] += 1
+      ["#{address}: create"]
+    elsif actions == ['delete']
+      counts[:destroy] += 1
+      ["#{address}: delete"]
+    elsif actions == ['update']
+      counts[:change] += 1
+      update_failure(resource, change, address, context)
+    else
+      []
+    end
+  end
+
+  # An allowed type passes when every known difference satisfies its rule with
+  # the exact before and after value; the line names each one that does not.
+  # Any other type fails on any update, even when every difference is only known
+  # after apply; those attributes are named "(known after apply)".
+  def update_failure(resource, change, address, context)
+    changed = changed_attributes(change)
+    type = resource['type']
+    if AllowList.type?(type)
+      not_allowed = changed.reject { |name| AllowList.allowed?(type, name, change, context) }
+      return [] if not_allowed.empty?
+
+      return ["#{address}: update #{not_allowed.map { |name| printable(name) }.join(', ')}"]
+    end
+
+    names = changed.map { |name| printable(name) }
+    names += unknown_attributes(change).map { |name| "#{printable(name)} (known after apply)" }
+    ["#{address}: update #{names.join(', ')}".rstrip]
+  end
+
+  # Top-level attributes that are unknown after apply, in whole or in part.
+  def unknown_attributes(change)
+    unknown = change['after_unknown'].is_a?(Hash) ? change['after_unknown'] : {}
+    unknown.select { |_name, value| contains_unknown?(value) }.keys.sort
+  end
+
+  def contains_unknown?(value)
+    case value
+    when true then true
+    when Hash then value.values.any? { |item| contains_unknown?(item) }
+    when Array then value.any? { |item| contains_unknown?(item) }
+    else false
+    end
+  end
+
+  # Top-level attributes whose known after value differs from before. Keys that
+  # are only unknown after apply are left out here; for an allowed type they are
+  # computed attributes the allowed change recalculates (last_modified, version).
+  def changed_attributes(change)
+    before = change['before'].is_a?(Hash) ? change['before'] : {}
+    after = change['after'].is_a?(Hash) ? change['after'] : {}
+    unknown = change['after_unknown'].is_a?(Hash) ? change['after_unknown'] : {}
+    (before.keys | after.keys).reject { |key| unknown[key] == true || before[key] == after[key] }.sort
+  end
+
+  def replace_attributes(change)
+    Array(change['replace_paths']).map { |path| printable(Array(path).first.to_s) }.uniq.sort
+  end
+
+  def planned_hash(resource)
+    return unless resource['type'] == 'aws_lambda_function'
+
+    after = resource.dig('change', 'after')
+    value = after.is_a?(Hash) ? after['source_code_hash'] : nil
+    value if value.is_a?(String) && value.match?(HASH_FORMAT)
+  end
+
+  # Addresses and attribute names come from the plan; control characters are
+  # replaced so they cannot rewrite the terminal or forge a line.
+  def printable(text)
+    text.to_s.gsub(/[^[:print:]]/, '?')
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  if ARGV.size != 1
+    warn 'usage: bin/tf-plan-check PLAN_JSON'
+    exit 2
+  end
+  exit TfPlanCheck.call(ARGV.first)
+end
