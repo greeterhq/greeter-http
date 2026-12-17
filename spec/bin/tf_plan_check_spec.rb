@@ -21,6 +21,8 @@ RSpec.describe 'bin/tf-plan-check' do
   let(:lambda_address) { 'module.api.aws_lambda_function.this' }
   let(:canary_address) { 'module.observability.aws_synthetics_canary.health' }
   let(:package_hash) { 'q2vQb1n0yS7k0W0gAqv1Xz3m8b4cU5r6t7y8u9i0o1E=' }
+  let(:api_address) { 'module.api.aws_apigatewayv2_api.this' }
+  let(:api_endpoint) { 'https://lt3r6l2x4k.execute-api.eu-west-2.amazonaws.com' }
 
   def run_gate(plan_or_path)
     expect(File.executable?(script)).to be(true), 'bin/tf-plan-check is missing or not executable'
@@ -87,6 +89,115 @@ RSpec.describe 'bin/tf-plan-check' do
 
     expect(result[:stdout]).to include('plan-check: import 33, add 0, change 2, destroy 0')
     expect(result[:exit]).to eq(0), result[:stderr]
+  end
+
+  # --- Import side effects seen in the rehearsal plans (design.md D6) ---------
+
+  def fresh_plan = JSON.parse(File.read(File.join(repo_root, 'spec', 'fixtures', 'tf_plan', 'import-only.json')))
+
+  # The imported API with its live endpoint, unchanged unless an example updates it.
+  def with_api_endpoint(plan)
+    change = entry(plan, api_address)['change']
+    change['before'] = change['before'].merge('api_endpoint' => api_endpoint)
+    change['after'] = change['after'].merge('api_endpoint' => api_endpoint)
+    plan
+  end
+
+  def canary_run_config(environment_variables, timeout: 60)
+    [{ 'timeout_in_seconds' => timeout, 'memory_in_mb' => 960, 'active_tracing' => false,
+       'environment_variables' => environment_variables }]
+  end
+
+  # The stage rehearsal shape: 33 imports and three updates, each holding only
+  # allowed changes.
+  def rehearsal_plan
+    plan = with_api_endpoint(fresh_plan)
+    update(plan, lambda_address,
+           before: { 'filename' => nil, 'source_code_hash' => nil, 'publish' => nil },
+           after: { 'filename' => '/repo/tmp/lambda-v0.5.32.zip', 'source_code_hash' => package_hash,
+                    'publish' => false },
+           after_unknown: { 'last_modified' => true, 'version' => true, 'qualified_arn' => true })
+    update(plan, canary_address,
+           before: { 'zip_file' => nil, 'delete_lambda' => nil, 'start_canary' => nil,
+                     'run_config' => canary_run_config({}) },
+           after: { 'zip_file' => '.terraform/modules/observability/modules/observability/.canary-0123456789ab.zip',
+                    'delete_lambda' => false, 'start_canary' => true,
+                    'run_config' => canary_run_config({ 'GREETER_BASE_URL' => api_endpoint }) })
+    update(plan, api_address, before: { 'version' => '1.0' }, after: { 'version' => nil })
+  end
+
+  it 'passes the stage rehearsal shape: 33 imports and the three allowed updates',
+     requirement: 'the-plan-gate-allows-only-imports-and-two-known-updates',
+     scenario: 'the-two-allowed-updates-pass' do
+    result = run_gate(rehearsal_plan)
+
+    expect(result[:stdout]).to include('plan-check: import 33, add 0, change 3, destroy 0')
+    expect(result[:exit]).to eq(0), result[:stderr]
+  end
+
+  it 'passes publish, delete_lambda and start_canary at their configured values',
+     requirement: 'the-plan-gate-allows-only-imports-and-two-known-updates',
+     scenario: 'import-only-arguments-at-their-configured-values-pass' do
+    plan = allowed_updates(fresh_plan)
+    update(plan, lambda_address, before: { 'publish' => nil }, after: { 'publish' => false })
+    update(plan, canary_address, before: { 'delete_lambda' => nil, 'start_canary' => nil },
+                                 after: { 'delete_lambda' => false, 'start_canary' => true })
+    result = run_gate(plan)
+
+    expect(result[:exit]).to eq(0), result[:stderr]
+  end
+
+  it 'passes the canary GREETER_BASE_URL restored from the API endpoint',
+     requirement: 'the-plan-gate-allows-only-imports-and-two-known-updates',
+     scenario: 'the-canary-base-url-restored-from-the-api-endpoint-passes' do
+    plan = with_api_endpoint(fresh_plan)
+    update(plan, canary_address, before: { 'run_config' => canary_run_config({}) },
+                                 after: { 'run_config' => canary_run_config({ 'GREETER_BASE_URL' => api_endpoint }) })
+    result = run_gate(plan)
+
+    expect(result[:exit]).to eq(0), result[:stderr]
+  end
+
+  it 'passes the API version cleared from 1.0',
+     requirement: 'the-plan-gate-allows-only-imports-and-two-known-updates',
+     scenario: 'the-sam-api-version-cleared-from-1-0-passes' do
+    plan = update(fresh_plan, api_address, before: { 'version' => '1.0' }, after: { 'version' => nil })
+    result = run_gate(plan)
+
+    expect(result[:exit]).to eq(0), result[:stderr]
+  end
+
+  it 'fails every other value of the allowed attributes and names it',
+     requirement: 'the-plan-gate-allows-only-imports-and-two-known-updates',
+     scenario: 'other-values-of-the-allowed-attributes-fail' do
+    other_url = 'https://abcdefghij.execute-api.eu-west-2.amazonaws.com'
+    cases = {
+      'publish true' => [lambda_address, 'publish', { 'publish' => nil }, { 'publish' => true }],
+      'delete_lambda true' => [canary_address, 'delete_lambda', { 'delete_lambda' => nil },
+                               { 'delete_lambda' => true }],
+      'start_canary false' => [canary_address, 'start_canary', { 'start_canary' => nil }, { 'start_canary' => false }],
+      'a different GREETER_BASE_URL' => [canary_address, 'run_config', { 'run_config' => canary_run_config({}) },
+                                         { 'run_config' => canary_run_config({ 'GREETER_BASE_URL' => other_url }) }],
+      'a second environment variable' => [
+        canary_address, 'run_config', { 'run_config' => canary_run_config({}) },
+        { 'run_config' => canary_run_config({ 'GREETER_BASE_URL' => api_endpoint, 'EXTRA' => 'x' }) }
+      ],
+      'run_config also changing timeout_in_seconds' => [
+        canary_address, 'run_config', { 'run_config' => canary_run_config({}) },
+        { 'run_config' => canary_run_config({ 'GREETER_BASE_URL' => api_endpoint }, timeout: 120) }
+      ],
+      'version 1.0 to 2.0' => [api_address, 'version', { 'version' => '1.0' }, { 'version' => '2.0' }],
+      'version 2.0 to null' => [api_address, 'version', { 'version' => '2.0' }, { 'version' => nil }]
+    }
+
+    cases.each do |label, (address, attribute, before, after)|
+      plan = update(with_api_endpoint(fresh_plan), address, before: before, after: after)
+      result = run_gate(plan)
+
+      expect(result[:exit]).to eq(1), "#{label}: expected exit 1, got #{result[:exit]}"
+      line = result[:stderr].lines.find { |text| text.include?(address) }
+      expect(line).to include(attribute), "#{label}: no stderr line names #{address} #{attribute}"
+    end
   end
 
   it 'fails a create and names it',

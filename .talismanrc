@@ -52,7 +52,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/tests/no-alarm-email-is-subscribed.tftest.hcl
   checksum: 28cd0c3d7cc9d596b3096b937b58c306e502d7808f7fe0dfdc4a87db2ce8fbd3
 - filename: spec/bin/tf_plan_check_spec.rb
-  checksum: 0f1eac824cecf183e3bf5ed912a517fe0576873fcf15169b197779dbabd4be6f
+  checksum: 7923b63dfd62f41961507e96e29d670e3e4c27e6b0b5d612d01331865c98314f
 - filename: spec/infra/terraform_root_spec.rb
   checksum: 6e39160664d2d376f2360ea6ed338899a90157dbaeec7736cbd6d888b649c682
 - filename: infra/terraform/greeter-http/tests/each-tfvars-file-selects-one-environment.tftest.hcl
