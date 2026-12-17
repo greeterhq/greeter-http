@@ -67,8 +67,9 @@ every other change and the attributes it touches.
 The root SHALL take the package path as variable `lambda_zip` and compute
 `source_code_hash` from that file. `bin/package-lambda <tag> <out.zip>` SHALL
 download `greeter-http-<tag>.tar.gz` and its `.sha256` from the GitHub release
-with `gh`, verify the checksum, and zip the function directory from
-`.aws-sam/build` into `out.zip`. It SHALL never build gems or run a build.
+with `gh`, verify the checksum, and zip
+`greeter-http-<tag>/.aws-sam/build/GreeterFunction/` into `out.zip`. It SHALL
+never build gems or run a build.
 
 #### Scenario: The root hashes the given package
 
@@ -78,7 +79,7 @@ with `gh`, verify the checksum, and zip the function directory from
 #### Scenario: A verified release becomes the function zip
 
 - **WHEN** `bin/package-lambda v0.5.32 out.zip` runs with a stubbed `gh` that returns a tarball and a matching checksum
-- **THEN** `gh release download` was called for `greeter-http-v0.5.32.tar.gz` and its `.sha256`, and `out.zip` holds exactly the files of `.aws-sam/build/GreeterFunction/` at its root
+- **THEN** `gh release download` was called for `greeter-http-v0.5.32.tar.gz` and its `.sha256`, and `out.zip` holds exactly the files of the tarball's `greeter-http-v0.5.32/.aws-sam/build/GreeterFunction/` at its root
 
 #### Scenario: The package hash is printed
 
@@ -92,7 +93,7 @@ with `gh`, verify the checksum, and zip the function directory from
 
 #### Scenario: A tarball without the built function stops packaging
 
-- **WHEN** the tarball has no `.aws-sam/build/GreeterFunction/` directory
+- **WHEN** the tarball has no `greeter-http-<tag>/.aws-sam/build/GreeterFunction/` directory
 - **THEN** it exits non-zero naming the missing directory, does not write `out.zip`, and runs no `bundle`, `sam` or other build command
 
 #### Scenario: A malformed tag is rejected

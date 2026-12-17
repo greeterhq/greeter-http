@@ -7,8 +7,9 @@
 #
 # Downloads greeter-http-<tag>.tar.gz and its .sha256 from the GitHub release
 # with gh, the same call CD makes, verifies the checksum, and zips the contents
-# of .aws-sam/build/GreeterFunction/ (the function as SAM built it in CI, gems
-# included) into OUT_ZIP. It never builds: no bundle, sam or gem. On any failure
+# of greeter-http-<tag>/.aws-sam/build/GreeterFunction/ in the tarball (the
+# function as SAM built it in CI, gems included, and as cd.yml deploys it) into
+# OUT_ZIP. It never builds: no bundle, sam or gem. On any failure
 # OUT_ZIP is not written. Prints the zip's base64 SHA-256, the value
 # filebase64sha256 gives, to compare with bin/tf-plan-check.
 #
@@ -33,7 +34,7 @@ module PackageLambda
 
     Dir.mktmpdir('package-lambda') do |dir|
       tarball = download(tag, dir)
-      function_dir = extract(tarball, dir)
+      function_dir = extract(tarball, tag, dir)
       write_zip(function_dir, dir, out_zip)
     end
     puts "package-lambda: #{out_zip} source_code_hash #{Digest::SHA256.base64digest(File.binread(out_zip))}"
@@ -58,12 +59,15 @@ module PackageLambda
     raise Failure, "checksum mismatch for #{File.basename(path)}" unless !expected.empty? && expected == actual
   end
 
-  def extract(tarball, dir)
+  # ci.yml builds the tarball with `tar -C dist greeter-http-<tag>`, so every
+  # file sits under the top folder greeter-http-<tag>/.
+  def extract(tarball, tag, dir)
     target = File.join(dir, 'release')
     FileUtils.mkdir_p(target)
     run!('tar', '-xzf', tarball, '-C', target)
-    function_dir = File.join(target, FUNCTION_DIR)
-    raise Failure, "the release has no #{FUNCTION_DIR}/ directory" unless File.directory?(function_dir)
+    function_path = "greeter-http-#{tag}/#{FUNCTION_DIR}"
+    function_dir = File.join(target, function_path)
+    raise Failure, "the release has no #{function_path}/ directory" unless File.directory?(function_dir)
 
     function_dir
   end

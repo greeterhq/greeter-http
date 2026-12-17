@@ -285,7 +285,9 @@ Steps:
    `gh release download <tag> --repo greeterhq/greeter-http --pattern ...`,
    the same call CD makes.
 3. Verify the tarball with SHA-256 against the `.sha256` file.
-4. Extract the tarball. Require `.aws-sam/build/GreeterFunction/`.
+4. Extract the tarball. Require `greeter-http-<tag>/.aws-sam/build/GreeterFunction/`:
+   ci.yml builds the tarball with `tar -C dist greeter-http-<tag>`, so every file
+   sits under that top folder, as cd.yml deploys it.
 5. Zip that directory's contents (paths relative to it) into `out.zip` with
    `zip -r -X`. The file is written to a temporary name and renamed, so a
    failure leaves no `out.zip`.
