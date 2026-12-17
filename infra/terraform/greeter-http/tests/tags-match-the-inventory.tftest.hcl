@@ -185,34 +185,34 @@ run "tags_match_the_inventory" {
   command = plan
 
   assert {
-    condition = var.function_tags == { "lambda:createdBy" = "SAM" } && var.function_tags == {
+    condition = var.function_tags == tomap({ "lambda:createdBy" = "SAM" }) && var.function_tags == tomap({
       for key, value in jsondecode(file("../inventory/greeter-http-${var.environment}.json")).function_tags :
       key => value if !startswith(key, "aws:")
-    }
+    })
     error_message = "function_tags must be lambda:createdBy = SAM, the function's tags without aws: keys."
   }
 
   assert {
-    condition = var.function_tags == {
+    condition = var.function_tags == tomap({
       for tag in jsondecode(file("../inventory/greeter-http-${var.environment}.json")).roles[module.api.role_name].role.Tags :
       tag.Key => tag.Value if !startswith(tag.Key, "aws:")
-    }
+    })
     error_message = "function_tags must also be the function role's tags without aws: keys."
   }
 
   assert {
-    condition = var.api_tags == { "httpapi:createdBy" = "SAM" } && var.api_tags == {
+    condition = var.api_tags == tomap({ "httpapi:createdBy" = "SAM" }) && var.api_tags == tomap({
       for key, value in jsondecode(file("../inventory/greeter-http-${var.environment}.json")).api.Tags :
       key => value if !startswith(key, "aws:")
-    }
+    })
     error_message = "api_tags must be httpapi:createdBy = SAM, the API's tags without aws: keys."
   }
 
   assert {
-    condition = var.api_tags == {
+    condition = var.api_tags == tomap({
       for key, value in jsondecode(file("../inventory/greeter-http-${var.environment}.json")).stage.Tags :
       key => value if !startswith(key, "aws:")
-    }
+    })
     error_message = "api_tags must also be the stage's tags without aws: keys."
   }
 

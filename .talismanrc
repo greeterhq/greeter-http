@@ -2,7 +2,7 @@ fileignoreconfig:
 - filename: spec/infra/terraform_imports_spec.rb
   checksum: f4bd55b35b0e290db77d5c45abc58c55094de851bbde68f49ebaf869a79f71e9
 - filename: spec/bin/data_snapshot_spec.rb
-  checksum: 285abff6b8e0263e0977233c92577e3f8b24bf58402df3c52cee85befe99ce76
+  checksum: 1c575f4b7503a03a1d599cbe80ebc7e0946fc44bad821a6fe768e6a75e6363c1
 - filename: spec/bin/availability_watch_spec.rb
   checksum: dabd4f6d80d4b6f5ecdced5dfd31cdfafb53cf8748d8a68e7de548f87cd1eb4c
 - filename: spec/infra/terraform_tests_spec.rb

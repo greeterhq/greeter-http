@@ -205,12 +205,12 @@ run "function_configuration_matches_the_inventory" {
   }
 
   assert {
-    condition     = var.function_layers == [for layer in jsondecode(file("../inventory/greeter-http-${var.environment}.json")).function.Layers : layer.Arn]
+    condition     = var.function_layers == tolist([for layer in jsondecode(file("../inventory/greeter-http-${var.environment}.json")).function.Layers : layer.Arn])
     error_message = "function_layers must be the inventory function's layer ARNs, in order."
   }
 
   assert {
-    condition     = length(var.function_environment) == 7 && var.function_environment == jsondecode(file("../inventory/greeter-http-${var.environment}.json")).function.Environment.Variables
+    condition     = length(var.function_environment) == 7 && var.function_environment == tomap(jsondecode(file("../inventory/greeter-http-${var.environment}.json")).function.Environment.Variables)
     error_message = "function_environment must be the seven inventory environment variables."
   }
 

@@ -218,7 +218,7 @@ run "logs_table_and_api_stage_settings_match_the_inventory" {
   }
 
   assert {
-    condition     = var.routes == [for route in jsondecode(file("../inventory/greeter-http-${var.environment}.json")).routes : route.RouteKey]
+    condition     = var.routes == tolist([for route in jsondecode(file("../inventory/greeter-http-${var.environment}.json")).routes : route.RouteKey])
     error_message = "routes must be the inventory route keys."
   }
 

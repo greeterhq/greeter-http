@@ -66,8 +66,10 @@ RSpec.describe 'bin/data-snapshot' do
     expect(counts.size).to eq(3)
     expect(counts.map { |params| params[:table_name] }).to all(eq(table))
     expect(counts[0]).not_to have_key(:exclusive_start_key)
-    expect(counts[1][:exclusive_start_key]).to eq(first)
-    expect(counts[2][:exclusive_start_key]).to eq(second)
+    # The SDK marshals the key before the stub sees it ({ 'PK' => { s: 'GUEST#Ada' } }).
+    plain = ->(key) { key.transform_values { |value| value.is_a?(Hash) ? value[:s] : value } }
+    expect(plain.call(counts[1][:exclusive_start_key])).to eq(first)
+    expect(plain.call(counts[2][:exclusive_start_key])).to eq(second)
     expect(data['item_count']).to eq(21)
   end
 

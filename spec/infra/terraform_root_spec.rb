@@ -85,7 +85,9 @@ RSpec.describe 'Terraform root infra/terraform/greeter-http' do
       ranges = { 'aws' => ['6.0', '7.0'], 'archive' => ['2.4', '3.0'] }
 
       ranges.each do |name, (low, high)|
-        body = blocks(lock, %(provider "registry.terraform.io/hashicorp/#{name}")).map(&:last).first
+        body = blocks(lock, 'provider').find do |header, _body|
+          header.include?(%("registry.terraform.io/hashicorp/#{name}"))
+        end&.last
         expect(body).not_to be_nil, "the lock file does not lock hashicorp/#{name}"
         version = Gem::Version.new(attribute(body, 'version').delete('"'))
         expect(version).to be >= Gem::Version.new(low)
