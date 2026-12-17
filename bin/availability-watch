@@ -1,0 +1,123 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Watches availability during a cutover (design.md D9).
+#
+#   bin/availability-watch <base-url> <max-seconds> "$PWD/tmp/<env>-watch.txt"
+#
+# Every 5 seconds it sends POST <base-url>/greetings with a body that is not
+# valid JSON, a fresh Idempotency-Key and X-Greeter-Synthetic: true. The service
+# rejects the body with 400 before storage, so a probe writes nothing. A probe
+# is ok only when the answer is 400 with a well-formed x-greeter-version.
+#
+# Each probe appends "<UTC ISO 8601> <status|error> <version|-|invalid>" to the
+# output file. On Ctrl-C or after max-seconds it prints
+#   availability: <ok> ok, <failed> failed, longest gap <s>s
+# where the longest gap is the longest time with no ok response.
+#
+# This is the one tool allowed to probe prod, during the prod cutover only, for
+# at most 3600 seconds (design.md S1). A version header that is not
+# <digits>.<digits>.<digits> of at most 32 characters is recorded as "invalid"
+# and never written (design.md S7).
+
+require 'net/http'
+require 'securerandom'
+require 'time'
+require 'uri'
+
+module AvailabilityWatch
+  INTERVAL = 5
+  BODY = '{"name": '
+  VERSION = /\A\d+\.\d+\.\d+\z/
+  MAX_VERSION_LENGTH = 32
+
+  # Net::HTTP client with short timeouts; returns [status, headers].
+  class Http
+    def post(url, body, headers)
+      uri = URI(url)
+      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 3, read_timeout: 3) do |http|
+        response = http.post(uri.request_uri, body, headers)
+        [response.code.to_i, response.each_header.to_h]
+      end
+    end
+  end
+
+  module_function
+
+  # deps: http:, clock:, sleeper: and io: (all required).
+  def run(base_url, max_seconds, out_path, **deps)
+    out = deps.fetch(:io)
+    unless valid_url?(base_url) && max_seconds.to_i.positive?
+      out.puts 'availability-watch: base URL must be https:// and max-seconds a positive number'
+      return 2
+    end
+
+    stats = watch("#{base_url.chomp('/')}/greetings", max_seconds.to_i, out_path, deps)
+    out.puts "availability: #{stats[:ok]} ok, #{stats[:failed]} failed, longest gap #{stats[:gap].round}s"
+    0
+  end
+
+  def valid_url?(url)
+    url.is_a?(String) && url.match?(%r{\Ahttps://[^\s/?#]+(/[^\s?#]*)?\z})
+  end
+
+  def watch(url, max_seconds, out_path, deps)
+    clock = deps.fetch(:clock)
+    stop = false
+    previous = Signal.trap('INT') { stop = true }
+    start = clock.now
+    stats = { ok: 0, failed: 0, gap: 0, last_ok: start }
+    File.open(out_path, 'a') do |out|
+      while !stop && clock.now - start < max_seconds
+        record(probe(url, deps.fetch(:http), clock), out, stats)
+        deps.fetch(:sleeper).call(INTERVAL) unless stop
+      end
+    end
+    stats[:gap] = [stats[:gap], clock.now - stats[:last_ok]].max
+    stats
+  ensure
+    Signal.trap('INT', previous) if previous
+  end
+
+  def probe(url, http, clock)
+    time = clock.now
+    headers = { 'Content-Type' => 'application/json', 'Idempotency-Key' => SecureRandom.uuid,
+                'X-Greeter-Synthetic' => 'true' }
+    status, response_headers = http.post(url, BODY, headers)
+    { time: time, status: status.to_i, version: version(response_headers) }
+  rescue StandardError
+    { time: time, status: nil, version: nil }
+  end
+
+  # The version header, '-' when absent, 'invalid' when not well formed.
+  def version(headers)
+    raw = (headers || {}).find { |name, _value| name.to_s.casecmp?('x-greeter-version') }&.last
+    raw = raw.first if raw.is_a?(Array)
+    return nil if raw.nil?
+    return 'invalid' unless raw.is_a?(String) && raw.length <= MAX_VERSION_LENGTH && raw.match?(VERSION)
+
+    raw
+  end
+
+  def record(result, out, stats)
+    ok = result[:status] == 400 && result[:version] && result[:version] != 'invalid'
+    out.puts "#{result[:time].utc.iso8601} #{result[:status] || 'error'} #{result[:version] || '-'}"
+    out.flush
+    if ok
+      stats[:ok] += 1
+      stats[:gap] = [stats[:gap], result[:time] - stats[:last_ok]].max
+      stats[:last_ok] = result[:time]
+    else
+      stats[:failed] += 1
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  if ARGV.size != 3
+    warn 'usage: bin/availability-watch <base-url> <max-seconds> <out.txt>'
+    exit 2
+  end
+  deps = { http: AvailabilityWatch::Http.new, clock: Time, sleeper: ->(seconds) { sleep seconds }, io: $stdout }
+  exit AvailabilityWatch.run(ARGV[0], ARGV[1], ARGV[2], **deps)
+end

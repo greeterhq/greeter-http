@@ -260,16 +260,19 @@ does not count.
 | `["no-op"]`, `["read"]` | nothing |
 
 For an update, the changed attributes are the top-level keys whose `after`
-value is known and differs from `before`. Keys that are only in
-`after_unknown` are not counted. In an in-place update with nothing created
-or replaced, every configured value is known at plan time, so an unknown key
-is a computed attribute the provider recalculates (for example
-`last_modified` after a code change). A configured change still shows as a
-known difference.
+value is known and differs from `before`.
 
 Allowed updates, matched by resource type:
 - `aws_lambda_function`: changed keys ⊆ {`source_code_hash`, `filename`}
 - `aws_synthetics_canary`: changed keys ⊆ {`zip_file`}
+
+For these two types, attributes known only after apply (in `after_unknown`)
+are computed attributes that the allowed change makes the provider
+recalculate, such as `last_modified` after a code upload. They are ignored.
+
+An update to any other resource type fails, even when every difference is
+known only after apply. The failure line names the known differences, plus
+each attribute known only after apply followed by `(known after apply)`.
 
 Exit codes: 0 pass, 1 gate failure, 2 unreadable input. The summary goes to
 stdout. Each failure is one line on stderr: `<address>: <action> <attr>, <attr>`.
@@ -296,11 +299,15 @@ shell string. It never calls `bundle`, `sam` or `gem`.
 script's entry point with the default credential chain. It writes:
 
 ```json
-{ "table": "...", "taken_at": "<UTC ISO 8601>", "item_count": 2189,
+{ "table": "...", "taken_at": "<UTC ISO 8601>", "item_count": 1042,
   "sample": { "<sha256 of PK>": 7 } }
 ```
 
-- **Item count:** a paginated Scan with `Select: COUNT`, summing `Count`.
+- **Counter item count** (`item_count`): a paginated Scan with `Select: COUNT`
+  filtered to `SK = COUNTER`, summing `Count`. Synthetic counters are included,
+  because no counter is ever deleted. Idempotency items are left out: they
+  expire by TTL, so counting them could make `data-compare` report a drop that
+  is not data loss.
 - **Sample:** a paginated Scan with `ProjectionExpression` PK, SK and `count`,
   filtered to `SK = COUNTER` and not `begins_with(PK, "synthetic#")`. The
   script hashes each PK and keeps the 20 smallest hashes. The sample is the
@@ -308,8 +315,8 @@ script's entry point with the default credential chain. It writes:
 - **Privacy:** guests are stored and printed only as SHA-256 hashes, following
   the rule that guest names appear only hashed.
 
-`data-compare` reads two snapshot files. It exits 1 when the after item count
-is lower, or when a before-sampled hash is missing from the after sample or
+`data-compare` reads two snapshot files. It exits 1 when the after counter item
+count is lower, or when a before-sampled hash is missing from the after sample or
 has a different count. It prints one line per difference. It exits 2 on
 unreadable input.
 

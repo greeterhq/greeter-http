@@ -102,16 +102,17 @@ with `gh`, verify the checksum, and zip the function directory from
 
 ### Requirement: A data check compares the table before and after cutover
 
-`bin/data-snapshot <table> <out.json>` SHALL record the table's item count from
-a paginated Scan with `Select: COUNT`, and the counts of up to 20 counter items
-whose keys do not start with `synthetic#`. `bin/data-compare <before> <after>`
-SHALL exit 0 only when the item count did not drop and every sampled guest's
-count is unchanged, and print each difference.
+`bin/data-snapshot <table> <out.json>` SHALL record the counter item count from
+a paginated Scan with `Select: COUNT` filtered to `SK = COUNTER`, and the counts
+of up to 20 counter items whose keys do not start with `synthetic#`.
+`bin/data-compare <before> <after>` SHALL exit 0 only when the counter item count
+did not drop and every sampled guest's count is unchanged, and print each
+difference.
 
 #### Scenario: The item count covers every page
 
 - **WHEN** `bin/data-snapshot` runs against a stubbed DynamoDB client that returns three Scan pages
-- **THEN** every request uses `Select: COUNT`, each `LastEvaluatedKey` is passed as `ExclusiveStartKey`, and the recorded item count is the sum of the three pages
+- **THEN** every request uses `Select: COUNT`, each `LastEvaluatedKey` is passed as `ExclusiveStartKey`, and the recorded counter item count is the sum of the three pages
 
 #### Scenario: Only real counter items are sampled
 
@@ -120,12 +121,12 @@ count is unchanged, and print each difference.
 
 #### Scenario: Unchanged data passes
 
-- **WHEN** the after snapshot has an item count equal to or greater than the before snapshot and the same counts for every sampled guest
+- **WHEN** the after snapshot has a counter item count equal to or greater than the before snapshot and the same counts for every sampled guest
 - **THEN** `bin/data-compare` exits 0
 
 #### Scenario: A dropped item count fails
 
-- **WHEN** the after item count is lower than the before item count
+- **WHEN** the after counter item count is lower than the before counter item count
 - **THEN** `bin/data-compare` exits 1 and prints both counts
 
 #### Scenario: A changed or missing guest count fails

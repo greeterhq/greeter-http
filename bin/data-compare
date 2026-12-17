@@ -1,0 +1,77 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Compares two bin/data-snapshot files (design.md D8).
+#
+#   bin/data-compare "$PWD/tmp/<env>-before.json" "$PWD/tmp/<env>-after.json"
+#
+# Exits 0 only when the counter item count did not drop and every guest sampled before
+# has the same count after. Prints one line per difference. A guest missing from
+# the after sample is a difference: either it was lost, or a new guest whose key
+# hashes lower entered the sample (the runbook explains how to tell).
+# Exit codes: 0 unchanged, 1 a difference, 2 a snapshot cannot be read.
+# Standard library only.
+
+require 'json'
+
+module DataCompare
+  HASH = /\A\h{64}\z/
+
+  class Unreadable < StandardError; end
+
+  module_function
+
+  def call(before_path, after_path, out: $stdout)
+    before = load(before_path)
+    after = load(after_path)
+    differences = count_difference(before, after) + guest_differences(before, after)
+    if differences.empty?
+      out.puts "data-compare: counter item count #{before['item_count']} -> #{after['item_count']}, " \
+               "#{before['sample'].size} sampled guests unchanged"
+      0
+    else
+      differences.each { |line| out.puts line }
+      1
+    end
+  rescue Unreadable => e
+    warn "data-compare: #{e.message}"
+    2
+  end
+
+  def load(path)
+    data = JSON.parse(File.read(path))
+    valid = data.is_a?(Hash) && data['item_count'].is_a?(Integer) && data['sample'].is_a?(Hash) &&
+            data['sample'].all? { |hash, count| hash.match?(HASH) && count.is_a?(Integer) }
+    raise Unreadable, "#{File.basename(path)} is not a data snapshot" unless valid
+
+    data
+  rescue Errno::ENOENT, Errno::EISDIR, Errno::EACCES
+    raise Unreadable, "cannot read #{File.basename(path)}"
+  rescue JSON::ParserError
+    raise Unreadable, "#{File.basename(path)} is not JSON"
+  end
+
+  def count_difference(before, after)
+    return [] unless after['item_count'] < before['item_count']
+
+    ["data-compare: counter item count dropped from #{before['item_count']} to #{after['item_count']}"]
+  end
+
+  def guest_differences(before, after)
+    before['sample'].filter_map do |hash, count|
+      if !after['sample'].key?(hash)
+        "data-compare: guest #{hash} missing from the after sample (count before #{count})"
+      elsif after['sample'][hash] != count
+        "data-compare: guest #{hash} count changed from #{count} to #{after['sample'][hash]}"
+      end
+    end
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  if ARGV.size != 2
+    warn 'usage: bin/data-compare <before.json> <after.json>'
+    exit 2
+  end
+  exit DataCompare.call(*ARGV)
+end

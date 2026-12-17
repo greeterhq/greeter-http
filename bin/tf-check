@@ -1,0 +1,44 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Local checks of the Terraform root, with no AWS access (design.md D10).
+#
+#   bin/tf-check
+#
+# Runs, in infra/terraform/greeter-http, and stops at the first failure:
+#   fmt       terraform fmt -check -recursive
+#   init      terraform init -backend=false -lockfile=readonly
+#   validate  terraform validate
+#   tflint    tflint --init, then tflint (aws ruleset pinned in .tflint.hcl)
+#   checkov   checkov on the root only (the modules are scanned in their own repo)
+#   test      terraform test, once per tfvars file, under the mock provider
+#
+# AWS credentials are removed from the environment of every tool.
+
+ROOT = File.expand_path('../infra/terraform/greeter-http', __dir__)
+
+NO_AWS = {
+  'AWS_ACCESS_KEY_ID' => nil, 'AWS_SECRET_ACCESS_KEY' => nil, 'AWS_SESSION_TOKEN' => nil,
+  'AWS_PROFILE' => nil, 'AWS_CONFIG_FILE' => File::NULL, 'AWS_SHARED_CREDENTIALS_FILE' => File::NULL,
+  'AWS_EC2_METADATA_DISABLED' => 'true', 'TF_IN_AUTOMATION' => '1'
+}.freeze
+
+terraform = ['terraform', "-chdir=#{ROOT}"]
+CHECKS = [
+  ['fmt', [[*terraform, 'fmt', '-check', '-recursive']]],
+  ['init', [[*terraform, 'init', '-backend=false', '-lockfile=readonly', '-input=false', '-no-color']]],
+  ['validate', [[*terraform, 'validate', '-no-color']]],
+  ['tflint', [['tflint', "--chdir=#{ROOT}", '--init'], ['tflint', "--chdir=#{ROOT}"]]],
+  ['checkov', [['checkov', '-d', ROOT, '--framework', 'terraform', '--quiet', '--compact',
+                '--skip-path', '.terraform']]],
+  ['test', %w[stage prod].map { |env| [*terraform, 'test', "-var-file=#{env}.tfvars", '-no-color'] }]
+].freeze
+
+CHECKS.each do |name, commands|
+  puts "tf-check: #{name}"
+  next if commands.all? { |command| system(NO_AWS, *command) }
+
+  warn "tf-check: #{name} failed"
+  exit 1
+end
+puts 'tf-check: all checks passed'

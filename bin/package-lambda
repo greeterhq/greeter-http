@@ -1,0 +1,98 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Builds the Lambda package for the Terraform root from a release (design.md D7).
+#
+#   bin/package-lambda <tag> "$PWD/tmp/lambda-<tag>.zip"
+#
+# Downloads greeter-http-<tag>.tar.gz and its .sha256 from the GitHub release
+# with gh, the same call CD makes, verifies the checksum, and zips the contents
+# of .aws-sam/build/GreeterFunction/ (the function as SAM built it in CI, gems
+# included) into OUT_ZIP. It never builds: no bundle, sam or gem. On any failure
+# OUT_ZIP is not written. Prints the zip's base64 SHA-256, the value
+# filebase64sha256 gives, to compare with bin/tf-plan-check.
+#
+# gh, tar and zip run with argument arrays, never through a shell.
+
+require 'digest'
+require 'fileutils'
+require 'tmpdir'
+
+module PackageLambda
+  REPO = 'greeterhq/greeter-http'
+  TAG = /\Av\d+\.\d+\.\d+\z/
+  FUNCTION_DIR = '.aws-sam/build/GreeterFunction'
+
+  class Failure < StandardError; end
+
+  module_function
+
+  def call(tag, out_zip)
+    raise Failure, 'tag must be v<major>.<minor>.<patch>' unless tag.is_a?(String) && tag.match?(TAG)
+    raise Failure, 'output path must end in .zip' unless out_zip.to_s.end_with?('.zip')
+
+    Dir.mktmpdir('package-lambda') do |dir|
+      tarball = download(tag, dir)
+      function_dir = extract(tarball, dir)
+      write_zip(function_dir, dir, out_zip)
+    end
+    puts "package-lambda: #{out_zip} source_code_hash #{Digest::SHA256.base64digest(File.binread(out_zip))}"
+    0
+  end
+
+  def download(tag, dir)
+    tarball = "greeter-http-#{tag}.tar.gz"
+    run!('gh', 'release', 'download', tag, '--repo', REPO,
+         '--pattern', tarball, '--pattern', "#{tarball}.sha256", '--dir', dir)
+    path = File.join(dir, tarball)
+    verify(path, File.join(dir, "#{tarball}.sha256"))
+    path
+  end
+
+  def verify(path, checksum_path)
+    raise Failure, "release has no #{File.basename(path)}" unless File.file?(path)
+    raise Failure, "release has no #{File.basename(checksum_path)}" unless File.file?(checksum_path)
+
+    expected = File.read(checksum_path)[/\A\h{64}/].to_s.downcase
+    actual = Digest::SHA256.file(path).hexdigest
+    raise Failure, "checksum mismatch for #{File.basename(path)}" unless !expected.empty? && expected == actual
+  end
+
+  def extract(tarball, dir)
+    target = File.join(dir, 'release')
+    FileUtils.mkdir_p(target)
+    run!('tar', '-xzf', tarball, '-C', target)
+    function_dir = File.join(target, FUNCTION_DIR)
+    raise Failure, "the release has no #{FUNCTION_DIR}/ directory" unless File.directory?(function_dir)
+
+    function_dir
+  end
+
+  # Zips into the temporary directory first, so a failure leaves no OUT_ZIP.
+  def write_zip(function_dir, dir, out_zip)
+    staged = File.join(dir, 'function.zip')
+    run!('zip', '-q', '-r', '-X', staged, '.', chdir: function_dir)
+    FileUtils.mkdir_p(File.dirname(out_zip))
+    FileUtils.mv(staged, out_zip)
+  end
+
+  def run!(*command, chdir: nil)
+    options = chdir ? { chdir: chdir } : {}
+    return if system(*command, **options)
+
+    raise Failure, "#{command.first} #{command[1]} failed"
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  if ARGV.size != 2
+    warn 'usage: bin/package-lambda <tag> <out.zip>'
+    exit 2
+  end
+  begin
+    exit PackageLambda.call(*ARGV)
+  rescue PackageLambda::Failure => e
+    warn "package-lambda: #{e.message}"
+    exit 1
+  end
+end

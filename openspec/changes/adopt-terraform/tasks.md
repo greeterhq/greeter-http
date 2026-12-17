@@ -25,41 +25,41 @@ first.
 
 ## 2. Terraform root
 
-- [ ] 2.1 Write `versions.tf`, `providers.tf`, `main.tf`, `variables.tf` and `outputs.tf` in `infra/terraform/greeter-http/` as design.md D1 and D2 describe. Read the module interfaces with `git -C ../greeter-infra-modules show v0.1.0:modules/<name>/variables.tf`. Verify the version, module-source and package examples of `spec/infra/terraform_root_spec.rb` pass.
-- [ ] 2.2 Write `imports.tf` with the 33 import blocks of design.md D3, every id built from root variables. Verify "Import targets are exactly the module resources" and "Import ids are not written in the configuration" pass.
-- [ ] 2.3 Write `.tflint.hcl` with the aws ruleset pinned to an exact `version` (S11; greeter-infra-modules uses `0.50.0`), then run `terraform init -backend=false` and `terraform validate` in the root. Verify both succeed.
-- [ ] 2.4 Lock the providers for darwin_arm64 and linux_amd64. The user runs `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64` in the root, because the command is not on the agent's allowed list. Verify "The lock file covers both platforms" passes.
-- [ ] 2.5 Add `.terraform/`, `*.tfstate`, `*.tfstate.*`, `*.tfplan` and `crash.log` to `.gitignore` (S8), without ignoring `.terraform.lock.hcl` or `infra/terraform/greeter-http/tests/fixtures/`. Verify "Local Terraform files stay out of git" passes and `git status --short` lists no file under `.terraform/`.
+- [x] 2.1 Write `versions.tf`, `providers.tf`, `main.tf`, `variables.tf` and `outputs.tf` in `infra/terraform/greeter-http/` as design.md D1 and D2 describe. Read the module interfaces with `git -C ../greeter-infra-modules show v0.1.0:modules/<name>/variables.tf`. Verify the version, module-source and package examples of `spec/infra/terraform_root_spec.rb` pass.
+- [x] 2.2 Write `imports.tf` with the 33 import blocks of design.md D3, every id built from root variables. Verify "Import targets are exactly the module resources" and "Import ids are not written in the configuration" pass.
+- [x] 2.3 Write `.tflint.hcl` with the aws ruleset pinned to an exact `version` (S11; greeter-infra-modules uses `0.50.0`), then run `terraform init -backend=false` and `terraform validate` in the root. Verify both succeed.
+- [x] 2.4 Lock the providers for darwin_arm64 and linux_amd64. The user runs `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64` in the root, because the command is not on the agent's allowed list. Verify "The lock file covers both platforms" passes.
+- [x] 2.5 Add `.terraform/`, `*.tfstate`, `*.tfstate.*`, `*.tfplan` and `crash.log` to `.gitignore` (S8), without ignoring `.terraform.lock.hcl` or `infra/terraform/greeter-http/tests/fixtures/`. Verify "Local Terraform files stay out of git" passes and `git status --short` lists no file under `.terraform/`.
 
 ## 3. Environment values
 
-- [ ] 3.1 Write `stage.tfvars` and `prod.tfvars` from the inventory files only, every value traceable to the source column of design.md D2 and D3, with `alarm_email = ""`. If the inventory lacks a value, stop and report it. Verify that `spec/infra/terraform_imports_spec.rb` passes.
-- [ ] 3.2 Write `backend/stage.hcl` and `backend/prod.hcl`. Verify the two state examples of `spec/infra/terraform_root_spec.rb` pass.
-- [ ] 3.3 Run `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/infra/terraform_tests_spec.rb` and verify all six examples pass for both environments.
+- [x] 3.1 Write `stage.tfvars` and `prod.tfvars` from the inventory files only, every value traceable to the source column of design.md D2 and D3, with `alarm_email = ""`. If the inventory lacks a value, stop and report it. Verify that `spec/infra/terraform_imports_spec.rb` passes.
+- [x] 3.2 Write `backend/stage.hcl` and `backend/prod.hcl`. Verify the two state examples of `spec/infra/terraform_root_spec.rb` pass.
+- [x] 3.3 Run `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/infra/terraform_tests_spec.rb` and verify all six examples pass for both environments.
 
 ## 4. Cutover scripts
 
-- [ ] 4.1 Write `bin/tf-plan-check` as design.md D6 describes. It never prints a value from `before`, `after` or their `_sensitive` maps (S6). It replaces non-printable characters in addresses with `?` (S7). It prints the planned Lambda `source_code_hash` (S10). Verify `spec/bin/tf_plan_check_spec.rb` passes.
-- [ ] 4.2 Write `bin/package-lambda` as design.md D7 describes, printing the zip's base64 SHA-256 after writing it (S10). Verify `spec/bin/package_lambda_spec.rb` passes.
-- [ ] 4.3 Write `bin/data-snapshot` and `bin/data-compare` as design.md D8 describes. Verify both spec files pass.
-- [ ] 4.4 Write `bin/availability-watch` as design.md D9 describes. It writes a version only when it matches `\A\d+\.\d+\.\d+\z` and has at most 32 characters, and otherwise records `invalid` and counts the probe as failed (S7). Verify `spec/bin/availability_watch_spec.rb` passes.
-- [ ] 4.5 Write `bin/tf-check` as design.md D10 describes. Verify `spec/bin/tf_check_spec.rb` passes, then run `bin/tf-check` and verify it exits 0.
+- [x] 4.1 Write `bin/tf-plan-check` as design.md D6 describes. It never prints a value from `before`, `after` or their `_sensitive` maps (S6). It replaces non-printable characters in addresses with `?` (S7). It prints the planned Lambda `source_code_hash` (S10). Verify `spec/bin/tf_plan_check_spec.rb` passes.
+- [x] 4.2 Write `bin/package-lambda` as design.md D7 describes, printing the zip's base64 SHA-256 after writing it (S10). Verify `spec/bin/package_lambda_spec.rb` passes.
+- [x] 4.3 Write `bin/data-snapshot` and `bin/data-compare` as design.md D8 describes. Verify both spec files pass.
+- [x] 4.4 Write `bin/availability-watch` as design.md D9 describes. It writes a version only when it matches `\A\d+\.\d+\.\d+\z` and has at most 32 characters, and otherwise records `invalid` and counts the probe as failed (S7). Verify `spec/bin/availability_watch_spec.rb` passes.
+- [x] 4.5 Write `bin/tf-check` as design.md D10 describes. Verify `spec/bin/tf_check_spec.rb` passes, then run `bin/tf-check` and verify it exits 0.
 
 ## 5. CI job
 
-- [ ] 5.1 Add the "Terraform" job to `.github/workflows/ci.yml` as design.md D10 describes. Resolve each action's commit SHA for its release tag from GitHub, and add the tag as a comment. Install Terraform at an exact `1.17.<patch>` version, tflint at an exact version and checkov at an exact version (S11). Verify `spec/workflows/terraform_job_spec.rb` and the existing workflow specs pass.
-- [ ] 5.2 Publish the Terraform trace. In `.github/workflows/ci.yml`, the "Terraform" job uploads `tmp/repo-trace-terraform.json` as an artifact. The Functional job, which merges the RSpec, Cucumber and pact traces, downloads that artifact and passes it to `bin/merge-repo-trace` with the other traces. Verify that the existing workflow specs pass and that the trace check reports every scenario of this change as covered (`bundle exec rspec spec/trace_check_spec.rb`).
+- [x] 5.1 Add the "Terraform" job to `.github/workflows/ci.yml` as design.md D10 describes. Resolve each action's commit SHA for its release tag from GitHub, and add the tag as a comment. Install Terraform at an exact `1.17.<patch>` version, tflint at an exact version and checkov at an exact version (S11). Verify `spec/workflows/terraform_job_spec.rb` and the existing workflow specs pass.
+- [x] 5.2 Publish the Terraform trace. In `.github/workflows/ci.yml`, the "Terraform" job uploads `tmp/repo-trace-terraform.json` as an artifact. The Functional job, which merges the RSpec, Cucumber and pact traces, downloads that artifact and passes it to `bin/merge-repo-trace` with the other traces. Verify that the existing workflow specs pass and that the trace check reports every scenario of this change as covered (`bundle exec rspec spec/trace_check_spec.rb`).
 
 ## 6. Docs
 
-- [ ] 6.1 Write `docs/adr/0004-terraform-replaces-sam.md`: the decision, the state bucket `greeterhq-tfstate-757721680185-eu-west-2` created with the AWS CLI, import instead of recreation, and the two allowed updates. Verify the ADR example passes.
-- [ ] 6.2 Write `docs/runbooks/adopt-terraform.md` from design.md Migration Plan: stage before prod, each step with a "Check" line and an "If it fails" line, including the `data-compare` cases in design.md Risks. Add a state-bucket check before the first `terraform init` (versioning, public access block, default encryption, TLS-only policy; S9). Start with step 0: a rehearsal plan per environment while both stacks still exist, gated by `bin/tf-plan-check`, never applied, and its plan files deleted afterwards. Run every command from the repo root, with Terraform as `terraform -chdir=infra/terraform/greeter-http`. Write every file under the repo's `tmp/` and pass it as an absolute `$PWD` path: `tmp/lambda-<tag>.zip`, `tmp/<env>.tfplan`, `tmp/plan-<env>.json`, `tmp/<env>-before.json`, `tmp/<env>-after.json` and `tmp/<env>-watch.txt`. Never write a plan file in `infra/terraform/greeter-http`. End each environment by deleting its plan files (S8). Name the prod availability watch as the one exception to the rule that tooling never targets prod (S1). Compare the hash printed by `bin/package-lambda` with the one printed by `bin/tf-plan-check`, and check the zip again right before apply (S10). Verify the runbook example passes.
+- [x] 6.1 Write `docs/adr/0004-terraform-replaces-sam.md`: the decision, the state bucket `greeterhq-tfstate-757721680185-eu-west-2` created with the AWS CLI, import instead of recreation, and the two allowed updates. Verify the ADR example passes.
+- [x] 6.2 Write `docs/runbooks/adopt-terraform.md` from design.md Migration Plan: stage before prod, each step with a "Check" line and an "If it fails" line, including the `data-compare` cases in design.md Risks. Add a state-bucket check before the first `terraform init` (versioning, public access block, default encryption, TLS-only policy; S9). Start with step 0: a rehearsal plan per environment while both stacks still exist, gated by `bin/tf-plan-check`, never applied, and its plan files deleted afterwards. Run every command from the repo root, with Terraform as `terraform -chdir=infra/terraform/greeter-http`. Write every file under the repo's `tmp/` and pass it as an absolute `$PWD` path: `tmp/lambda-<tag>.zip`, `tmp/<env>.tfplan`, `tmp/plan-<env>.json`, `tmp/<env>-before.json`, `tmp/<env>-after.json` and `tmp/<env>-watch.txt`. Never write a plan file in `infra/terraform/greeter-http`. End each environment by deleting its plan files (S8). Name the prod availability watch as the one exception to the rule that tooling never targets prod (S1). Compare the hash printed by `bin/package-lambda` with the one printed by `bin/tf-plan-check`, and check the zip again right before apply (S10). Verify the runbook example passes.
 
 ## 7. Verify and docs
 
-- [ ] 7.1 Run `bin/tf-check` without AWS credentials and verify it exits 0.
-- [ ] 7.2 Run `bundle exec rspec` and `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` with `GREETER_BASE_URL` and `DYNAMODB_ENDPOINT` unset, and verify 0 failures.
-- [ ] 7.3 Run `bundle exec cucumber` with `GREETER_BASE_URL` unset and verify that every scenario passes or is a skipped `@smoke` scenario.
-- [ ] 7.4 Run `bundle exec rubocop` and verify no offenses.
-- [ ] 7.5 Run `sam validate --lint -t infra/template.yaml` with SAM telemetry off and no AWS credentials, and verify the template is still valid and unchanged (`git diff main -- infra/template.yaml` is empty).
-- [ ] 7.6 Run `openspec validate adopt-terraform --strict` and verify it passes.
+- [x] 7.1 Run `bin/tf-check` without AWS credentials and verify it exits 0.
+- [x] 7.2 Run `bundle exec rspec` and `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` with `GREETER_BASE_URL` and `DYNAMODB_ENDPOINT` unset, and verify 0 failures.
+- [x] 7.3 Run `bundle exec cucumber` with `GREETER_BASE_URL` unset and verify that every scenario passes or is a skipped `@smoke` scenario.
+- [x] 7.4 Run `bundle exec rubocop` and verify no offenses.
+- [x] 7.5 Run `sam validate --lint -t infra/template.yaml` with SAM telemetry off and no AWS credentials, and verify the template is still valid and unchanged (`git diff main -- infra/template.yaml` is empty).
+- [x] 7.6 Run `openspec validate adopt-terraform --strict` and verify it passes.

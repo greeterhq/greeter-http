@@ -53,6 +53,15 @@ rspec_examples.txt
 *.log
 /log/
 
+# Terraform working files. Plans and state hold environment variables and
+# resource ids, so they never belong in git. The lock file and the test
+# fixtures under infra/terraform/*/tests/ stay tracked.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
 # Editor / OS
 .DS_Store
 *.swp
