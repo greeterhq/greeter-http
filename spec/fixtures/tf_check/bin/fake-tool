@@ -1,0 +1,19 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Stand-in for terraform, tflint and checkov in spec/bin/tf_check_spec.rb (they
+# are symlinks to this file). Each call appends one JSON line with the tool,
+# its check, its working directory and its arguments to FAKE_TOOL_LOG, and
+# exits 1 when its check equals FAKE_TOOL_FAIL.
+#
+# The check of a terraform call is its subcommand (fmt, init, validate, test);
+# tflint and checkov are their own check.
+
+require 'json'
+
+tool = File.basename($PROGRAM_NAME)
+check = tool == 'terraform' ? ARGV.find { |arg| !arg.start_with?('-') } : tool
+File.open(ENV.fetch('FAKE_TOOL_LOG'), 'a') do |log|
+  log.puts(JSON.generate('tool' => tool, 'check' => check, 'cwd' => Dir.pwd, 'args' => ARGV))
+end
+exit(check == ENV.fetch('FAKE_TOOL_FAIL', '') ? 1 : 0)

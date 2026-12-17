@@ -1,0 +1,83 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+require 'open3'
+
+# Red tests for the adopt-terraform change (capability: terraform-stack).
+#
+# The trace check reads RSpec and Cucumber tags only, so each Terraform test
+# file is traced through one example here (design.md D5). Each example runs its
+# file under the mock provider once per environment. They need Terraform and a
+# network connection to GitHub and the Terraform registry (module and provider
+# downloads), never AWS, so they carry `terraform: true` and run only when
+# GREETER_TERRAFORM_TESTS=1 (see spec_helper.rb).
+RSpec.describe 'Terraform tests of infra/terraform/greeter-http', :terraform do
+  let(:repo_root) { File.expand_path('../..', __dir__) }
+  let(:tf_root) { File.join(repo_root, 'infra', 'terraform', 'greeter-http') }
+
+  # No AWS credentials reach Terraform, even if the caller has some.
+  let(:env) do
+    { 'AWS_ACCESS_KEY_ID' => nil, 'AWS_SECRET_ACCESS_KEY' => nil, 'AWS_SESSION_TOKEN' => nil,
+      'AWS_PROFILE' => nil, 'AWS_CONFIG_FILE' => File::NULL, 'AWS_SHARED_CREDENTIALS_FILE' => File::NULL,
+      'AWS_EC2_METADATA_DISABLED' => 'true', 'TF_IN_AUTOMATION' => '1' }
+  end
+
+  def terraform(*args)
+    Open3.capture2e(env, 'terraform', "-chdir=#{tf_root}", *args)
+  end
+
+  # Runs one test file for both environments and returns the output of each
+  # environment that failed (empty when both pass). init runs first each time;
+  # with the modules and providers cached it is quick.
+  def failures(name)
+    expect(Dir[File.join(tf_root, '*.tf')]).not_to be_empty, "no .tf files in #{tf_root}"
+    path = File.join(tf_root, 'tests', "#{name}.tftest.hcl")
+    expect(File.exist?(path)).to be(true), "#{path} is missing"
+    output, status = terraform('init', '-backend=false', '-lockfile=readonly', '-input=false', '-no-color')
+    return { 'init' => output } unless status.success?
+
+    %w[stage prod].each_with_object({}) do |environment, failed|
+      output, status = terraform('test', "-var-file=#{environment}.tfvars", "-filter=tests/#{name}.tftest.hcl",
+                                 '-no-color')
+      failed[environment] = output unless status.success?
+    end
+  end
+
+  it 'plans each tfvars file as one environment',
+     requirement: 'the-terraform-root-composes-the-four-modules-for-one-environment',
+     scenario: 'each-tfvars-file-selects-one-environment' do
+    expect(failures('each-tfvars-file-selects-one-environment')).to eq({})
+  end
+
+  describe 'live values' do
+    it 'uses the inventory physical names',
+       requirement: 'every-module-input-reproduces-the-live-value',
+       scenario: 'physical-names-match-the-inventory' do
+      expect(failures('physical-names-match-the-inventory')).to eq({})
+    end
+
+    it 'uses the inventory function configuration',
+       requirement: 'every-module-input-reproduces-the-live-value',
+       scenario: 'function-configuration-matches-the-inventory' do
+      expect(failures('function-configuration-matches-the-inventory')).to eq({})
+    end
+
+    it 'uses the inventory log, table and stage settings',
+       requirement: 'every-module-input-reproduces-the-live-value',
+       scenario: 'logs-table-and-api-stage-settings-match-the-inventory' do
+      expect(failures('logs-table-and-api-stage-settings-match-the-inventory')).to eq({})
+    end
+
+    it 'uses the inventory tags',
+       requirement: 'every-module-input-reproduces-the-live-value',
+       scenario: 'tags-match-the-inventory' do
+      expect(failures('tags-match-the-inventory')).to eq({})
+    end
+
+    it 'subscribes no alarm email',
+       requirement: 'every-module-input-reproduces-the-live-value',
+       scenario: 'no-alarm-email-is-subscribed' do
+      expect(failures('no-alarm-email-is-subscribed')).to eq({})
+    end
+  end
+end

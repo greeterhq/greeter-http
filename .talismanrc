@@ -1,6 +1,36 @@
 fileignoreconfig:
+- filename: spec/infra/terraform_imports_spec.rb
+  checksum: f4bd55b35b0e290db77d5c45abc58c55094de851bbde68f49ebaf869a79f71e9
+- filename: spec/bin/data_snapshot_spec.rb
+  checksum: 285abff6b8e0263e0977233c92577e3f8b24bf58402df3c52cee85befe99ce76
+- filename: spec/bin/availability_watch_spec.rb
+  checksum: dabd4f6d80d4b6f5ecdced5dfd31cdfafb53cf8748d8a68e7de548f87cd1eb4c
+- filename: spec/infra/terraform_tests_spec.rb
+  checksum: 5f050fb17d3f4963fca3779ffba74ea098f381dc1d73d3dfe69e027a83e6d51b
+- filename: spec/workflows/terraform_job_spec.rb
+  checksum: 181a23b108cad4e62922c2ffbc48e2c83102102b39c088684c77edd1477611d7
+- filename: spec/fixtures/tf_check/bin/fake-tool
+  checksum: 58dd68958cb394f89098c43ffa4255d89345e18a620cb297122d672d485c058f
+- filename: infra/terraform/greeter-http/tests/function-configuration-matches-the-inventory.tftest.hcl
+  checksum: 6d32b86fd0d785d5f06cef1faf0a77402e33ee6229d828a4329e44bf967e3eca
+- filename: infra/terraform/greeter-http/tests/physical-names-match-the-inventory.tftest.hcl
+  checksum: 177878a74bedd390ca235094c4214d43c7ca067def975de537207f46dbc49459
+- filename: spec/bin/tf_check_spec.rb
+  checksum: a908139ce5c6e5ec2b553770f6f2d8a43ca6f02c793ca762f8fbc1bbec788aae
+- filename: infra/terraform/greeter-http/tests/logs-table-and-api-stage-settings-match-the-inventory.tftest.hcl
+  checksum: 5a97ca9d5f0e082a52d8d98eff1160e62d052c2f1b5040ea0a95460a3fd98398
+- filename: infra/terraform/greeter-http/tests/tags-match-the-inventory.tftest.hcl
+  checksum: 59582f78d575f5b4b35277f4cfebf22cad4793dcc6be7b498eee62137a3e15bd
+- filename: infra/terraform/greeter-http/tests/no-alarm-email-is-subscribed.tftest.hcl
+  checksum: 28cd0c3d7cc9d596b3096b937b58c306e502d7808f7fe0dfdc4a87db2ce8fbd3
+- filename: spec/bin/tf_plan_check_spec.rb
+  checksum: 0f1eac824cecf183e3bf5ed912a517fe0576873fcf15169b197779dbabd4be6f
+- filename: spec/infra/terraform_root_spec.rb
+  checksum: 6e39160664d2d376f2360ea6ed338899a90157dbaeec7736cbd6d888b649c682
+- filename: infra/terraform/greeter-http/tests/each-tfvars-file-selects-one-environment.tftest.hcl
+  checksum: ff0eaf3c974865d52248b446c85d14701164c8d75fca4188e847c8ecd13a4a34
 - filename: openspec/changes/adopt-terraform/tasks.md
-  checksum: 24f6a3e361bccbd60e66cf7c9defe7e23d5e27d53f03ad22a4f2cad4209f802b
+  checksum: 85abcec214660b7766336fd8eb05fc6adca186705fd32c6c5d5cf03f2ca7b415
 - filename: openspec/changes/adopt-terraform/specs/terraform-cutover/spec.md
   checksum: e8bd979e62779f78e18b05baf2eae7379c7af5dec4e0175a711b9145442c9392
 - filename: openspec/changes/adopt-terraform/design.md
