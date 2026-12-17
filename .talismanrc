@@ -1,4 +1,14 @@
 fileignoreconfig:
+- filename: openspec/changes/adopt-shared-roles/design.md
+  checksum: f6ed82ce6134a4142e13f1d20687efa682a68d16737bdb199229fea5c928a99c
+- filename: openspec/changes/adopt-shared-roles/tasks.md
+  checksum: 4f81bb432bc1c39cb25dda8bbd61f686579fe2c49f5a22cad7a808d53c530bd0
+- filename: openspec/changes/adopt-shared-roles/specs/terraform-stack/spec.md
+  checksum: d80fa3ae7f265c1cb21b9b413528fc080f9efb96fa132d7707569ae05a7a7152
+- filename: openspec/changes/adopt-shared-roles/specs/shared-iam-roles/spec.md
+  checksum: a828ef3dd7e41ce3bab08bace035f259d0d890e816e938f93a63043d5610060c
+- filename: openspec/changes/adopt-shared-roles/proposal.md
+  checksum: b59389a9b3db99fa1079b74976ee2394261c4fae314cdfd1ab99f5ecea800b5a
 - filename: openspec/specs/terraform-cutover/spec.md
   checksum: 4d65d3674dbb9f54f00e860089fe6713240b6abd49db67c7eec71e9b2fcb1bcf
 - filename: openspec/specs/terraform-stack/spec.md
