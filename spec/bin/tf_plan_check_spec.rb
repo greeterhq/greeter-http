@@ -144,6 +144,18 @@ RSpec.describe 'bin/tf-plan-check' do
     expect(canary_line).to include('run_config')
   end
 
+  it 'fails an update of another resource type whose only difference is known after apply',
+     requirement: 'the-plan-gate-allows-only-imports-and-two-known-updates',
+     scenario: 'any-other-update-fails-and-names-its-attributes' do
+    alarm_address = 'module.observability.aws_cloudwatch_metric_alarm.http_5xx'
+    plan = update(base_plan, alarm_address,
+                  before: { 'threshold' => 0.05 }, after: {}, after_unknown: { 'threshold' => true })
+    result = run_gate(plan)
+
+    expect(result[:exit]).to eq(1)
+    expect(result[:stderr].lines).to include(a_string_including(alarm_address))
+  end
+
   it 'never prints a before or after value, sensitive or not',
      requirement: 'the-plan-gate-allows-only-imports-and-two-known-updates',
      scenario: 'gate-output-holds-no-attribute-values' do
