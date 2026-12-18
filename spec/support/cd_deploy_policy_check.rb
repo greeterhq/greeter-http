@@ -15,6 +15,14 @@ module CdDeployPolicyCheck # rubocop:disable Metrics/ModuleLength
   STATE_BUCKET_ARN = "arn:aws:s3:::#{STATE_BUCKET}".freeze
   T4_ACTIONS = %w[logs:DescribeLogGroups].freeze
   VIA_LAMBDA = 'lambda.eu-west-2.amazonaws.com'
+  # The one statement besides T4 that may name an ARN outside the environment
+  # (read-composite-alarms design.md D1): CloudTrail records the composite
+  # alarms' DescribeAlarms denial on alarm:*, so no named ARN can allow it.
+  DESCRIBE_ALARMS = {
+    'Sid' => 'CloudWatchDescribeAlarms',
+    'Action' => %w[cloudwatch:DescribeAlarms],
+    'Resource' => ["arn:aws:cloudwatch:#{REGION}:#{ACCOUNT}:alarm:*"]
+  }.freeze
 
   # Read actions a Terraform refresh needs, per kind of resource (design.md D4).
   READS = {
@@ -29,7 +37,8 @@ module CdDeployPolicyCheck # rubocop:disable Metrics/ModuleLength
     log_group: %w[logs:ListTagsForResource],
     api: %w[apigateway:GET],
     topic: %w[sns:GetTopicAttributes sns:ListTagsForResource],
-    alarm: %w[cloudwatch:DescribeAlarms cloudwatch:ListTagsForResource],
+    # cloudwatch:DescribeAlarms is not here: it comes only from DESCRIBE_ALARMS.
+    alarm: %w[cloudwatch:ListTagsForResource],
     dashboard: %w[cloudwatch:GetDashboard],
     # The bucket reads of aws_s3_bucket and the module's encryption, public
     # access block and lifecycle resources, each named (s3:ListBucket for the
@@ -115,7 +124,33 @@ module CdDeployPolicyCheck # rubocop:disable Metrics/ModuleLength
   # outside this environment's resources and state.
   def reads(environment)
     policy = policy(environment) or return missing(environment)
-    missing_reads(environment, policy) + foreign_names(environment, policy) + other_environment(environment, policy)
+    missing_reads(environment, policy) + describe_alarms(environment, policy) +
+      foreign_names(environment, policy) + other_environment(environment, policy)
+  end
+
+  def describe_alarms_statement?(statement)
+    statement['Sid'] == DESCRIBE_ALARMS['Sid'] && statement['Effect'] == 'Allow' &&
+      actions(statement) == DESCRIBE_ALARMS['Action'] && resources_of(statement) == DESCRIBE_ALARMS['Resource'] &&
+      (statement.keys - %w[Sid Effect Action Resource]).empty?
+  end
+
+  # Exactly one CloudWatchDescribeAlarms statement, exactly as DESCRIBE_ALARMS,
+  # and no other statement that names cloudwatch:DescribeAlarms.
+  def describe_alarms(environment, policy)
+    sid = DESCRIBE_ALARMS['Sid']
+    named, others = statements(policy).partition { |statement| statement['Sid'] == sid }
+    problems = []
+    if named.size != 1 || !describe_alarms_statement?(named.first)
+      problems << "#{file(environment)}: expected exactly one #{sid} statement allowing only " \
+                  "#{DESCRIBE_ALARMS['Action'].first} on only #{DESCRIBE_ALARMS['Resource'].first}"
+    end
+    problems + describe_alarms_elsewhere(environment, others)
+  end
+
+  def describe_alarms_elsewhere(environment, others)
+    others.select { |statement| actions(statement).include?('cloudwatch:DescribeAlarms') }.map do |statement|
+      "#{file(environment)}: #{statement['Sid']} allows cloudwatch:DescribeAlarms outside #{DESCRIBE_ALARMS['Sid']}"
+    end
   end
 
   def missing_reads(environment, policy)
@@ -129,7 +164,8 @@ module CdDeployPolicyCheck # rubocop:disable Metrics/ModuleLength
 
   def foreign_names(environment, policy)
     allowed = allowed_resources(environment)
-    statements(policy).reject { |statement| t4?(statement) }.flat_map do |statement|
+    statements(policy).reject { |statement| t4?(statement) || describe_alarms_statement?(statement) }
+                      .flat_map do |statement|
       (resources_of(statement) - allowed).map do |arn|
         "#{file(environment)}: #{statement['Sid']} names #{arn}, not a #{environment} resource"
       end
