@@ -11,12 +11,16 @@ module SloIamCheck # rubocop:disable Metrics/ModuleLength
   REPORT_FILE = 'infra/terraform/shared/policies/slo-report.json'
   TFVARS_FILE = 'infra/terraform/shared/shared.tfvars'
   ENVIRONMENTS = %w[prod stage].freeze
-  SLO_SIDS = %w[CloudWatchAlarms CloudWatchSloDashboard].freeze
+  SLO_SIDS = %w[CloudWatchAlarms CloudWatchDescribeAlarms CloudWatchSloDashboard].freeze
   PROVIDER = 'arn:aws:iam::757721680185:oidc-provider/token.actions.githubusercontent.com'
   # The immutable subject GitHub sends for this repository (use_immutable_subject: true).
   SUBJECT = 'repo:greeterhq@343557488/greeter-http@1411751625:ref:refs/heads/main'
   OLD_SUBJECT = 'repo:greeterhq/greeter-http:ref:refs/heads/main'
-  ALARM_ACTIONS = %w[cloudwatch:DescribeAlarms cloudwatch:ListTagsForResource].freeze
+  ALARM_ACTIONS = %w[cloudwatch:ListTagsForResource].freeze
+  # read-composite-alarms design.md D1: CloudTrail records the composite
+  # alarms' DescribeAlarms denial on alarm:*, so it has its own statement.
+  DESCRIBE_ALARMS_ACTIONS = %w[cloudwatch:DescribeAlarms].freeze
+  DESCRIBE_ALARMS_RESOURCE = 'arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*'
   DASHBOARD_ACTIONS = %w[cloudwatch:GetDashboard].freeze
   FORBIDDEN_KEYS = %w[Condition NotAction NotResource NotPrincipal].freeze
 
@@ -54,6 +58,8 @@ module SloIamCheck # rubocop:disable Metrics/ModuleLength
     [
       { 'Sid' => 'CloudWatchAlarms', 'Effect' => 'Allow', 'Action' => ALARM_ACTIONS,
         'Resource' => alarm_arns(environment) },
+      { 'Sid' => 'CloudWatchDescribeAlarms', 'Effect' => 'Allow', 'Action' => DESCRIBE_ALARMS_ACTIONS,
+        'Resource' => [DESCRIBE_ALARMS_RESOURCE] },
       { 'Sid' => 'CloudWatchSloDashboard', 'Effect' => 'Allow', 'Action' => DASHBOARD_ACTIONS,
         'Resource' => [dashboard_arn(environment)] }
     ]
@@ -90,6 +96,7 @@ module SloIamCheck # rubocop:disable Metrics/ModuleLength
   end
 
   def cloudwatch_alarms(policy, environment) = cd_statement(policy, environment, 'CloudWatchAlarms')
+  def describe_alarms(policy, environment) = cd_statement(policy, environment, 'CloudWatchDescribeAlarms')
   def dashboard(policy, environment) = cd_statement(policy, environment, 'CloudWatchSloDashboard')
 
   # No statement but the two SLO statements names a cloudwatch: action.

@@ -32,12 +32,13 @@ RSpec.describe 'SLO IAM policies' do
   end
 
   describe 'each CD policy' do
-    it 'gives CloudWatchAlarms the two read actions on exactly its environment\'s nine alarms',
+    it 'gives CloudWatchAlarms ListTagsForResource on exactly its nine alarms, and DescribeAlarms only on alarm:*',
        requirement: 'each-cd-role-can-only-read-its-own-environment-s-slo-resources',
        scenario: 'the-alarm-statement-is-exact' do
       expect(environments.map { |env| SloIamCheck.alarm_arns(env).size }).to eq([9, 9])
       problems = environments.flat_map do |env|
-        SloIamCheck.cloudwatch_alarms(real(SloIamCheck.cd_file(env)), env)
+        policy = real(SloIamCheck.cd_file(env))
+        SloIamCheck.cloudwatch_alarms(policy, env) + SloIamCheck.describe_alarms(policy, env)
       end
 
       expect(problems).to eq([])
@@ -57,7 +58,7 @@ RSpec.describe 'SLO IAM policies' do
       problems = environments.flat_map do |env|
         policy = real(SloIamCheck.cd_file(env))
         SloIamCheck.other_cloudwatch(policy, env) + SloIamCheck.cloudwatch_alarms(policy, env).grep(/has a /) +
-          SloIamCheck.dashboard(policy, env).grep(/has a /)
+          SloIamCheck.describe_alarms(policy, env).grep(/has a /) + SloIamCheck.dashboard(policy, env).grep(/has a /)
       end
 
       expect(problems).to eq([])
@@ -99,6 +100,7 @@ RSpec.describe 'SLO IAM policies' do
       environments.each do |env|
         golden = SloIamCheck.golden_cd_policy(env)
         expect(SloIamCheck.cloudwatch_alarms(golden, env)).to eq([])
+        expect(SloIamCheck.describe_alarms(golden, env)).to eq([])
         expect(SloIamCheck.dashboard(golden, env)).to eq([])
         expect(SloIamCheck.other_cloudwatch(golden, env)).to eq([])
       end

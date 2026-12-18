@@ -212,7 +212,6 @@
       "Sid": "CloudWatchAlarms",
       "Effect": "Allow",
       "Action": [
-        "cloudwatch:DescribeAlarms",
         "cloudwatch:ListTagsForResource"
       ],
       "Resource": [
@@ -225,6 +224,16 @@
         "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-stage-SlowBurn6hAlarm-zwa1pCuk8TPJ",
         "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-stage-FastBurnPageAlarm-Jge3yqaPsuAJ",
         "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-stage-SlowBurnTicketAlarm-DOteaqFqfkeO"
+      ]
+    },
+    {
+      "Sid": "CloudWatchDescribeAlarms",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:DescribeAlarms"
+      ],
+      "Resource": [
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*"
       ]
     },
     {
