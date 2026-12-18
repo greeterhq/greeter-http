@@ -198,38 +198,75 @@ RSpec.describe 'CD workflow structure' do
   end
 
   describe 'restoring stage' do
-    it 'redeploys the ledger version with a verified artifact and smoke checks',
+    # The restore steps of deploy-with-terraform (design.md D5): the ledger tag
+    # is packaged by bin/package-lambda, which verifies its checksum, and applied
+    # with Terraform with the root at the failed release's commit.
+    # Step key and pattern of each restore step, in the order design.md D5 gives.
+    RESTORE_STEPS = {
+      ledger: ['run', %r{bin/last-good-release}],
+      package: ['run', %r{bin/package-lambda}],
+      credentials: ['uses', %r{\Aaws-actions/configure-aws-credentials}],
+      plan: ['run', /terraform\s.*\bplan\b/],
+      gate: ['run', %r{bin/tf-plan-check --release}],
+      apply: ['run', /terraform\s.*\bapply\b/],
+      smoke: ['run', %r{bin/smoke}]
+    }.freeze
+
+    def restore_indices
+      RESTORE_STEPS.transform_values do |(key, pattern)|
+        index = steps('restore-stage').index { |s| s[key].to_s.match?(pattern) }
+        expect(index).not_to be_nil, "restore-stage has no step matching #{pattern.inspect} (design.md D5)"
+        index
+      end
+    end
+
+    def release_checkout
+      steps('restore-stage').find do |s|
+        s['uses'].to_s.start_with?('actions/checkout@') && s.dig('with', 'ref') == '${{ needs.resolve.outputs.sha }}'
+      end
+    end
+
+    def step_env(index) = steps('restore-stage')[index].fetch('env', {}).values.join(' ')
+
+    # The root at the failed release's commit; the code of the ledger's release.
+    def expect_restore_inputs(indices)
+      checkout = release_checkout
+      expect(checkout).not_to be_nil, 'restore-stage does not check out the failed release commit'
+      expect(checkout&.dig('with', 'path')).to eq('release')
+      expect(step_env(indices[:package])).to include('steps.ledger.outputs.good_tag')
+      expect_restore_plan(indices[:plan])
+    end
+
+    def expect_restore_plan(index)
+      expect(steps('restore-stage')[index]['run']).to include('release_tag=', 'root_ref=')
+      expect(step_env(index)).to include('steps.ledger.outputs.good_tag', 'needs.resolve.outputs.sha')
+    end
+
+    def expect_terraform_restore
+      indices = restore_indices
+      expect_restore_inputs(indices)
+      expect(indices.values).to eq(indices.values.sort), "restore-stage steps are out of order: #{indices}"
+    end
+
+    it 'restores the ledger version with Terraform, the failed commit\'s root and smoke checks',
        requirement: 'a-failed-gate-restores-dev-to-the-last-recorded-release',
        scenario: 'dev-is-restored-after-a-gate-failure' do
       restore = job('restore-stage')
-      ledger = index_of_step('restore-stage') { |s| s['run'].to_s.include?('bin/last-good-release') }
-      credentials = index_of_step('restore-stage') do |s|
-        s['uses'].to_s.start_with?('aws-actions/configure-aws-credentials')
-      end
-      deploy = index_of_step('restore-stage') { |s| s['run'].to_s.include?('sam deploy') }
-      smoke = index_of_step('restore-stage') { |s| s['run'].to_s.include?('bin/smoke') }
 
       expect(needs('restore-stage')).to contain_exactly('resolve', 'deploy-stage', 'gate', 'k6', 'zap')
       expect(restore['environment']).to eq('stage')
       expect(restore['permissions']).to eq({ 'id-token' => 'write', 'contents' => 'read' })
-      expect(runs('restore-stage').join("\n")).to include('gh release download')
-      expect(runs('restore-stage').join("\n")).to include('vars.STAGE_STACK_NAME')
-      expect(ledger).to be < credentials # every refusal happens before AWS can be touched
-      expect(credentials).to be < deploy
-      expect(deploy).to be < smoke
+      expect(condition(restore['if'])).to include("needs.gate.result == 'failure'")
+      expect_terraform_restore # the ledger and the package come before the credentials
     end
 
     it 'restores the ledger version when the gate passed and the k6 job failed',
        requirement: 'a-failed-gate-restores-dev-to-the-last-recorded-release',
        scenario: 'dev-is-restored-after-an-slo-load-test-failure' do
-      deploy = index_of_step('restore-stage') { |s| s['run'].to_s.include?('sam deploy') }
-      smoke = index_of_step('restore-stage') { |s| s['run'].to_s.include?('bin/smoke') }
-
       expect(needs('restore-stage')).to include('k6')
       expect(condition(job('restore-stage')['if'])).to include("needs.k6.result == 'failure'")
       expect(condition(job('restore-stage')['if'])).to include("needs.deploy-stage.result == 'success'")
-      expect(runs('restore-stage').join("\n")).to include('bin/last-good-release').and include('gh release download')
-      expect(deploy).to be < smoke
+      expect_terraform_restore
     end
 
     it 'ends failed after a successful restore',
@@ -249,15 +286,16 @@ RSpec.describe 'CD workflow structure' do
       expect(condition(job('restore-stage')['if'])).to eq(RESTORE_IF)
     end
 
-    it 'verifies the artifact checksum before anything is deployed',
+    it 'packages and verifies the artifact before any credentials or plan, and cannot ignore a failure',
        requirement: 'a-failed-gate-restores-dev-to-the-last-recorded-release',
        scenario: 'corrupt-artifact-is-not-deployed' do
-      verify = index_of_step('restore-stage') { |s| s['run'].to_s.include?('shasum -a 256 -c') }
-      deploy = index_of_step('restore-stage') { |s| s['run'].to_s.include?('sam deploy') }
+      indices = restore_indices
+      package = steps('restore-stage')[indices[:package]]
 
-      expect(verify).to be < deploy
-      expect(steps('restore-stage')[verify]['run']).not_to match(/\|\|\s*(true|:)/)
-      expect(steps('restore-stage')[verify]).not_to have_key('continue-on-error')
+      expect(indices[:package]).to be < indices[:credentials]
+      expect(indices[:package]).to be < indices[:plan]
+      expect(package['run']).not_to match(/\|\|\s*(true|:)/)
+      expect(package).not_to have_key('continue-on-error')
     end
   end
 

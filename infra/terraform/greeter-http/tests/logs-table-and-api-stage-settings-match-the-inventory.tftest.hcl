@@ -12,7 +12,9 @@ mock_provider "aws" {}
 mock_provider "archive" {}
 
 variables {
-  lambda_zip = "tests/fixtures/lambda-package.txt"
+  lambda_zip  = "tests/fixtures/lambda-package.txt"
+  release_tag = "v0.5.33"
+  root_ref    = "0123456789abcdef0123456789abcdef01234567"
 }
 
 override_resource {

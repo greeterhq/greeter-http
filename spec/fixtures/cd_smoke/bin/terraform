@@ -1,0 +1,19 @@
+#!/bin/sh
+# Fake terraform for the S4 examples of spec/workflows/cd_terraform_deploy_spec.rb.
+# Logs its arguments to FAKE_TOOL_LOG. `terraform [-chdir=DIR] output -raw
+# api_endpoint` prints FAKE_API_ENDPOINT; every other command fails, so a smoke
+# step that runs anything but the output read fails the example.
+echo "terraform $*" >> "$FAKE_TOOL_LOG"
+args=""
+for arg in "$@"; do
+  case "$arg" in
+    -chdir=*) ;;
+    *) args="$args $arg" ;;
+  esac
+done
+if [ "$args" = " output -raw api_endpoint" ]; then
+  printf '%s' "$FAKE_API_ENDPOINT"
+  exit 0
+fi
+echo "fake terraform: unsupported command$args" >&2
+exit 1

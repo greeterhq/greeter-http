@@ -252,7 +252,8 @@ RSpec.describe 'CD zap job' do
       expect(restore).to include("needs.zap.result == 'failure'")
       expect(restore).to include("needs.deploy-stage.result == 'success'")
       expect(restore).to include("needs.gate.result == 'failure'").and include("needs.k6.result == 'failure'")
-      expect(runs('restore-stage').join("\n")).to include('bin/last-good-release').and include('gh release download')
+      expect(runs('restore-stage').join("\n")).to include('bin/last-good-release').and include('bin/package-lambda')
+      expect(runs('restore-stage').join("\n")).to include('bin/tf-plan-check --release')
     end
   end
 end

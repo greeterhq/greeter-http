@@ -49,6 +49,12 @@ RSpec.describe 'Terraform tests of infra/terraform/greeter-http', :terraform do
     expect(failures('each-tfvars-file-selects-one-environment')).to eq({})
   end
 
+  it 'records the release tag and the root commit it applied, and rejects malformed values',
+     requirement: 'cd-deploys-each-environment-by-applying-a-saved-plan',
+     scenario: 'the-root-records-the-release-it-applied' do
+    expect(failures('the-root-records-the-release-it-applied')).to eq({})
+  end
+
   describe 'live values' do
     it 'uses the inventory physical names',
        requirement: 'every-module-input-reproduces-the-live-value',

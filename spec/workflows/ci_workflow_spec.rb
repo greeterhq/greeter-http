@@ -328,46 +328,50 @@ RSpec.describe 'ci.yml contract' do
     end
   end
 
-  describe 'the release job and openapi.yaml',
-           requirement: 'releases-carry-the-description',
-           scenario: 'the-tarball-includes-openapi-yaml' do
-    it 'copies openapi.yaml into the package directory before the tar step' do
-      steps = job_steps('release')
-      tar_index = steps.index { |step| step['run'].to_s.include?('tar -czf') }
+  # deploy-with-terraform: the release has no tarball; openapi.yaml is its own
+  # asset (design.md D8), attached by `gh release create` (D11).
+  describe 'the release job and openapi.yaml' do
+    def release_step
+      find_step('release', run: 'gh release create')
+    end
 
-      expect(tar_index).not_to be_nil
-      scripts = steps.first(tar_index + 1).map { |step| step['run'].to_s }.join("\n")
-      expect(scripts).to match(%r{cp [^\n]*openapi\.yaml[^\n]*dist/\$\{pkg\}})
-      expect(scripts.index('openapi.yaml')).to be < scripts.index('tar -czf')
+    it 'builds no tarball, so openapi.yaml reaches the release only as its own asset',
+       requirement: 'releases-carry-the-description',
+       scenario: 'the-tarball-includes-openapi-yaml' do
+      scripts = job_steps('release').filter_map { |step| step['run'] }.join("\n")
+
+      expect(scripts).not_to include('tar -czf')
+      expect(release_step['run'].to_s).to include('dist/openapi.yaml')
+      expect(release_step['run'].to_s).not_to include('.tar.gz')
+    end
+
+    it 'copies openapi.yaml into dist/, writes its checksum and attaches both',
+       requirement: 'releases-carry-the-description',
+       scenario: 'the-release-uploads-openapi-yaml-with-its-checksum' do
+      scripts = job_steps('release').filter_map { |step| step['run'] }.join("\n")
+
+      expect(scripts).to match(%r{cp [^\n]*openapi\.yaml[^\n]*dist/})
+      expect(scripts).to match(/sha256sum [^\n]*openapi\.yaml[^\n]*openapi\.yaml\.sha256/)
+      expect(release_step['run'].to_s).to include('dist/openapi.yaml.sha256')
     end
   end
 
   describe 'the release bundle check',
            requirement: 'every-response-of-the-composed-app-matches-openapi-yaml',
            scenario: 'the-lambda-bundle-stays-free-of-the-test-gem' do
-    it 'fails the release when .aws-sam/build contains an openapi_first-* directory', :aggregate_failures do
+    it 'fails the release when the staging directory has an openapi_first-* directory, before the zip',
+       :aggregate_failures do
       steps = job_steps('release')
-      build_index = steps.index { |step| step['run'].to_s.include?('sam build') }
-      check = steps.each_with_index.find do |step, index|
-        build_index && index > build_index && step['run'].to_s.include?('openapi_first-')
-      end&.first || {}
+      install_index = steps.index { |step| step['run'].to_s.include?('bundle install') }
+      zip_index = steps.index { |step| step['run'].to_s.match?(/\bzip -q -r -X\b/) }
+      check_index = steps.index { |step| step['run'].to_s.include?('openapi_first-') }
 
-      expect(build_index).not_to be_nil
-      expect(check['run']).to include('.aws-sam/build', 'openapi_first-', 'exit 1')
-    end
-
-    # setup-ruby's bundler-cache installs every group into ./vendor/bundle, and
-    # sam build copies the source tree, so the CI bundle must be gone first.
-    it 'removes the CI bundle before sam build, after every bundle exec step', :aggregate_failures do
-      steps = job_steps('release')
-      build_index = steps.index { |step| step['run'].to_s.include?('sam build') }
-      removal_index = steps.index { |step| step['run'].to_s.match?(%r{rm -rf vendor/bundle \.bundle}) }
-      last_exec_index = steps.rindex { |step| step['run'].to_s.include?('bundle exec') }
-
-      expect(removal_index).not_to be_nil
-      expect(build_index).not_to be_nil
-      expect(removal_index).to be < build_index
-      expect(last_exec_index).to be < removal_index
+      expect(install_index).not_to be_nil
+      expect(zip_index).not_to be_nil
+      expect(check_index).not_to be_nil
+      expect(steps[check_index]['run']).to include('dist/function', 'openapi_first-', 'exit 1')
+      expect(check_index).to be > install_index if install_index && check_index
+      expect(check_index).to be < zip_index if zip_index && check_index
     end
   end
 end

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Fake bundle for the S4 examples of spec/workflows/cd_terraform_deploy_spec.rb.
+# Logs its arguments and GREETER_BASE_URL to FAKE_TOOL_LOG and succeeds, so
+# `bundle exec cucumber --tags @smoke` in a smoke step is recorded, not run.
+echo 'bundle $* GREETER_BASE_URL=${GREETER_BASE_URL}' >> '$FAKE_TOOL_LOG'
+exit 0
