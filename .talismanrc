@@ -1,4 +1,14 @@
 fileignoreconfig:
+- filename: openspec/changes/deploy-with-terraform/design.md
+  checksum: 6e95018dd9e333f8dc9f4d39620527076e362a76c720a8d4b972c07283d45ee7
+- filename: openspec/changes/deploy-with-terraform/tasks.md
+  checksum: 562d991b0f92dc2560cf9fb56b4564f9af686a037fd1d9b6f3ba1c7480a7ce9a
+- filename: openspec/changes/deploy-with-terraform/specs/terraform-deploy/spec.md
+  checksum: e09216beda967297318dbfb0bf03a5b4e1d191789158f80e56295cbaddb3ccb2
+- filename: openspec/changes/deploy-with-terraform/specs/pact-provider-verification/spec.md
+  checksum: 342b18422cbde6c5cfe90a109020b82c2cb20dedf30143979559d8af28c18939
+- filename: openspec/changes/deploy-with-terraform/specs/acceptance-gated-release/spec.md
+  checksum: c864867f386c1a65b38310ce51f4d18099cfcd4e640b161785a4c7d91f5e79da
 - filename: openspec/specs/shared-iam-roles/spec.md
   checksum: 5c98db347024dd724bd92a8870323a71a755951692c9870f703be48a37745209
 - filename: infra/terraform/shared/policies/README.md
