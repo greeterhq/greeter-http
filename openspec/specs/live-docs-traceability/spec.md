@@ -8,9 +8,10 @@ Every requirement has a tagged test, and RSpec and Cucumber write a merged trace
 ### Requirement: Every requirement has a tagged test
 Every `### Requirement:` heading SHALL be covered by at least one RSpec example
 tagged `requirement: '<slug>'` or one Cucumber scenario tagged
-`@requirement-<slug>`. A slug is the heading text lowercased, with each run of
-characters other than a-z and 0-9 replaced by one `-` and `-` trimmed from both
-ends. Scenario slugs come the same way from `#### Scenario:` headings.
+`@requirement-<slug>`, except a requirement that an active change (under
+`openspec/changes/`, not `archive/`) lists under REMOVED Requirements. A slug is
+the heading lowercased, each run of characters other than a-z and 0-9 replaced
+by one `-`, and `-` trimmed from both ends. Scenario slugs come the same way.
 
 #### Scenario: Slug rule turns headings into slugs
 - **WHEN** the slug function is given the headings in the slug table (for example `Greet a guest and return a running count`, `Surfaces control/escape characters as an error`, `Gate ref and acceptance_ref must agree`, `Clock#now raises NotImplementedError`, `Equal names agree across ==, eql?, hash, and uniq`, `"  --Leading and trailing!!  "`) and every real requirement and scenario heading in this repo
@@ -23,6 +24,10 @@ ends. Scenario slugs come the same way from `#### Scenario:` headings.
 #### Scenario: Greeting-counter scenarios are tagged one to one
 - **WHEN** `features/greeting_counter.feature` is read
 - **THEN** each of its 13 scenarios has exactly one `@requirement-<slug>` and one `@scenario-<slug>` tag matching a `greeting-counter` heading, all seven requirements are covered, and the feature has no feature-level `@requirement-` tag
+
+#### Scenario: A requirement removed by an active change needs no tagged test
+- **WHEN** the trace check runs against a fixture main `spec.md` with two untagged requirements, one listed under REMOVED Requirements by an active change and the other only by a change under `changes/archive/`
+- **THEN** it reports no problem for the first, and still reports the second as having no tagged test
 
 ### Requirement: Tagged tests must match a requirement and scenario
 A test whose requirement slug matches no known requirement, or whose scenario
