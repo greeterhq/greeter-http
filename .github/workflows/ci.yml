@@ -582,12 +582,17 @@ jobs:
 # ═════════════════════════════════════════════════════════════════════════════
 # release  (v* tags only — runs only if every group + spec-gate passed)
 #
-# greeter-http deploys as an AWS Lambda, so the "release asset" is the packaged
-# SAM build artifact (the function code + its vendored gems) plus the template,
-# tarred and attached to a GitHub Release. On the GitHub Ubuntu runner the host
-# Ruby is the latest 3.3.x (via setup-ruby), matching the Lambda ruby3.3 runtime's ABI, so
-# a plain `sam build` vendors gems correctly — `--use-container` is only needed
-# locally when the host Ruby differs from the runtime.
+# greeter-http deploys as an AWS Lambda, so the release asset is the Lambda zip
+# greeter-http-<tag>.zip (deploy-with-terraform design.md D7): the function
+# (lambda_function.rb, lib/, collector.yaml, Gemfile, Gemfile.lock), its
+# .bundle/config and the production gems, vendored by Bundler in a staging
+# directory under vendor/bundle/ruby/3.3.0. The runner is ubuntu-latest x86_64
+# with Ruby 3.3 and Gemfile.lock lists x86_64-linux-gnu, so the gems match the
+# Lambda ruby3.3 runtime. The zip's layout is checked after it is built.
+# openapi.yaml is its own asset (D8). `gh release create` creates the release
+# as a draft, attaches the four dist/ files and only then publishes it, so the
+# release works with release immutability (D11). CD deploys the zip with
+# Terraform, and the deploy-release dispatch stays the last step.
 # ═════════════════════════════════════════════════════════════════════════════
   release:
     name: Release HTTP artifact
@@ -620,78 +625,105 @@ jobs:
           fi
 
       # Record the greeter-core version this build resolves to (from the lock,
-      # the authoritative source) for the release notes. Runs before the CI
-      # bundle is removed, because it needs bundle exec.
+      # the authoritative source) for the release notes. This is the last step
+      # that runs bundle exec: the Lambda bundle below is installed after it.
       - name: Resolve bundled greeter-core version
         id: core
         run: |
           core_version="$(bundle exec ruby -e 'require "greeter/core"; print Greeter::Core::VERSION')"
           echo "version=${core_version}" >> "$GITHUB_OUTPUT"
 
-      - uses: aws-actions/setup-sam@f84ec7d548307efafe33230528756de3c5841a17 # v2
-        with:
-          use-installer: true
-
-      # setup-ruby's bundler-cache installs every Gemfile group into
-      # ./vendor/bundle, and sam build copies the source tree into the build, so
-      # dev and test gems would ship to Lambda. Remove the CI bundle and its
-      # config so sam build vendors runtime gems only. No bundle exec after this.
-      - name: Remove the CI bundle so sam build vendors runtime gems only
-        run: rm -rf vendor/bundle .bundle
-
-      - name: Build the Lambda artifact
-        run: sam build -t infra/template.yaml
+      # Stage the function in dist/function and install its production gems
+      # there with Bundler (design.md D7). The three settings are written to
+      # dist/function/.bundle/config, which stays in the zip. The repo's own
+      # bundle from setup-ruby is not touched: the install runs in its own
+      # directory, and any Bundler setting in the environment is cleared first
+      # so only that local config applies. The downloaded .gem files are
+      # removed, because nothing loads them.
+      - name: Install the Lambda bundle in a staging directory
+        run: |
+          mkdir -p dist/function
+          cp -R lambda_function.rb lib collector.yaml Gemfile Gemfile.lock dist/function/
+          cd dist/function
+          unset BUNDLE_PATH BUNDLE_WITHOUT BUNDLE_DEPLOYMENT BUNDLE_FROZEN BUNDLE_APP_CONFIG BUNDLE_WITH
+          export BUNDLE_GEMFILE="$PWD/Gemfile"
+          bundle config set --local deployment true
+          bundle config set --local without development:test
+          bundle config set --local path vendor/bundle
+          bundle install
+          rm -rf vendor/bundle/ruby/3.3.0/cache
+          cat .bundle/config
 
       # openapi_first validates responses in tests only. It must never be in the
-      # deployed function (ADR 0002), so fail the release if it got into the build.
+      # deployed function (ADR 0002), so fail the release if it got into the
+      # staged function.
       - name: Check the Lambda bundle has no test gem
         run: |
-          if find .aws-sam/build -type d -name 'openapi_first-*' | grep -q .; then
-            echo "::error::openapi_first is a test-group gem and must not be in .aws-sam/build"
+          if find dist/function -type d -name 'openapi_first-*' | grep -q .; then
+            echo "::error::openapi_first is a test-group gem and must not be in dist/function"
             exit 1
           fi
           # aws-sdk-cloudwatch is only for bin/slo-report. It belongs in a Gemfile
-          # group the Lambda build skips (development or test).
-          if find .aws-sam/build -type d -name 'aws-sdk-cloudwatch-*' | grep -q .; then
-            echo "::error::aws-sdk-cloudwatch belongs in a group the Lambda build skips and must not be in .aws-sam/build"
+          # group the Lambda bundle skips (development or test).
+          if find dist/function -type d -name 'aws-sdk-cloudwatch-*' | grep -q .; then
+            echo "::error::aws-sdk-cloudwatch belongs in a group the Lambda bundle skips and must not be in dist/function"
             exit 1
           fi
 
-      - name: Package versioned Lambda artifact
+      # Zip the contents of dist/function, so lambda_function.rb is at the
+      # zip's root, and write its checksum.
+      - name: Zip the Lambda package
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          version="${GITHUB_REF_NAME}"
-          pkg="greeter-http-${version}"
-          mkdir -p "dist/${pkg}"
-          # Lay the build output out at its conventional .aws-sam/build/ location
-          # so the extracted directory is a normal SAM working dir: `cd` in and
-          # `sam deploy --guided` just works, no --template flag needed. The
-          # built template's CodeUri points at the packaged code (vendored gems
-          # included). We deliberately do NOT ship the source template.yaml —
-          # it would be the wrong one to deploy and only invites mistakes.
-          mkdir -p "dist/${pkg}/.aws-sam"
-          cp -r .aws-sam/build "dist/${pkg}/.aws-sam/build"
-          cp README.md "dist/${pkg}/" 2>/dev/null || true
-          # The description of the tagged commit travels with the release, so later
-          # jobs and consumers use the released description.
-          cp openapi.yaml "dist/${pkg}/openapi.yaml"
-          tar -czf "dist/${pkg}.tar.gz" -C dist "${pkg}"
-          ( cd dist && sha256sum "${pkg}.tar.gz" > "${pkg}.tar.gz.sha256" )
-          ls -lR "dist/${pkg}"
+          ( cd dist/function && zip -q -r -X "../greeter-http-${TAG}.zip" . )
+          ( cd dist && sha256sum "greeter-http-${TAG}.zip" > "greeter-http-${TAG}.zip.sha256" )
 
-      - name: Create GitHub Release and upload the artifact
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        with:
-          files: |
-            dist/greeter-http-${{ github.ref_name }}.tar.gz
-            dist/greeter-http-${{ github.ref_name }}.tar.gz.sha256
-          body: |
-            **greeter-http ${{ github.ref_name }}** — built against **greeter-core ${{ steps.core.outputs.version }}**.
+      # Unzip the built zip into a new directory and fail unless the function,
+      # its config and the vendored gems are where the runtime looks for them.
+      - name: Check the Lambda zip layout
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          check="${RUNNER_TEMP}/zip-check"
+          rm -rf "${check}"
+          mkdir -p "${check}"
+          unzip -q "dist/greeter-http-${TAG}.zip" -d "${check}"
+          for path in lambda_function.rb lib collector.yaml .bundle/config vendor/bundle/ruby/3.3.0; do
+            if [ ! -e "${check}/${path}" ]; then
+              echo "::error::the Lambda zip has no ${path} at its root"
+              exit 1
+            fi
+          done
 
-            The tarball is a ready-to-deploy SAM build. Unpack it, `cd` in, and run
-            `sam deploy --guided` (needs AWS credentials). The exact pinned
-            dependency set is in the bundled `Gemfile.lock`.
-          generate_release_notes: true
-          fail_on_unmatched_files: true
+      # The description of the tagged commit is its own release asset (D8),
+      # so later jobs and consumers use the released description.
+      - name: Add openapi.yaml and its checksum
+        run: |
+          cp openapi.yaml dist/openapi.yaml
+          ( cd dist && sha256sum openapi.yaml > openapi.yaml.sha256 )
+
+      # gh creates the release as a draft, attaches the four files and only
+      # then publishes it (D11). --verify-tag refuses a tag that was not pushed.
+      - name: Create the GitHub release with the Lambda zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          CORE_VERSION: ${{ steps.core.outputs.version }}
+        run: |
+          notes="${RUNNER_TEMP}/release-notes.md"
+          {
+            echo "**greeter-http ${TAG}**, built against **greeter-core ${CORE_VERSION}**."
+            echo
+            echo "greeter-http-${TAG}.zip is the Lambda package: the function and its"
+            echo "production gems. CD deploys it with Terraform. The exact pinned"
+            echo "dependency set is in the zip's Gemfile.lock."
+          } > "${notes}"
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "${notes}" --generate-notes \
+            "dist/greeter-http-${TAG}.zip" \
+            "dist/greeter-http-${TAG}.zip.sha256" \
+            dist/openapi.yaml \
+            dist/openapi.yaml.sha256
 
       # Hand off to the CD workflow: the release is published, so tell CD to
       # deploy THIS tag's artifact (build-once, deploy-the-same-bytes). CD

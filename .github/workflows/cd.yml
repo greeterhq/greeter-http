@@ -6,12 +6,14 @@
 # release job after it publishes a GitHub Release for a v* tag. The dispatch
 # carries the tag in client_payload.tag.
 #
-# Flow (build-once, deploy-the-same-bytes — CD never rebuilds; it deploys the
-# exact artifact CI published):
-#     resolve (validate the tag, resolve its commit)
+# Flow (build-once, deploy-the-same-bytes: CD never rebuilds; it deploys the
+# exact Lambda zip CI published, with Terraform):
+#     resolve (validate the tag, resolve its commit, refuse a commit not on main)
 #       -> can-i-deploy STAGE (Pact Broker; "no" stops the run here)
-#       -> download+verify release artifact (tag)
-#       -> deploy STAGE -> smoke STAGE
+#       -> deploy STAGE: tools from main, the Terraform root from the release
+#          commit; bin/package-lambda (verified zip) -> credentials -> init
+#          -> plan (release_tag, root_ref) -> bin/tf-plan-check --release, its
+#          output in the job summary -> apply the saved plan -> smoke STAGE
 #       -> acceptance GATE (shared suite, run against stage)
 #       -> SLO load test (k6, perf/k6/slo.js, against stage; no AWS credentials)
 #       -> ZAP API scan (OWASP ZAP against stage only, after k6 so its traffic cannot
@@ -20,26 +22,39 @@
 #            pass: announce stage + record-deployment stage
 #                  -> can-i-deploy PROD ("no" = no approval request)
 #                  -> manual approval (GitHub "prod" environment)
-#                  -> deploy PROD -> smoke PROD -> announce prod
-#                     + record-deployment prod
-#            fail (gate, k6 or zap): restore STAGE to the last version the stage ledger recorded
+#                  -> deploy PROD (the same Terraform steps) -> smoke PROD
+#                  -> announce prod + record-deployment prod
+#            fail (gate, k6 or zap): restore STAGE to the last version the stage ledger recorded,
+#                  with Terraform and the failed release's root
 #                  -> record-deployment stage of the restored version
 #                  (the run stays red); prod is never deployed or approved.
-# On a smoke failure at either stage, infra/rollback.sh runs and the job fails.
+# A smoke failure fails its job. Nothing rolls back automatically: stage is
+# restored by restore-stage only after a gate, k6 or ZAP failure, and prod is
+# rolled back by hand with the last good tag
+# (docs/runbooks/adopt-terraform.md, "Deploy and roll back with Terraform").
 #
 # The greeter-core lockfile bump lives in ci.yml (bump-core), not here.
 #
-# AUTH: GitHub OIDC -> an AWS IAM role (vars.AWS_DEPLOY_ROLE_ARN). No long-lived
-# AWS keys are stored.
+# AUTH: GitHub OIDC -> the environment's CD role. No long-lived AWS keys are
+# stored. Each job that assumes a role declares its environment and reads
+# vars.AWS_DEPLOY_ROLE_ARN from it: on "stage" the shared root's
+# cd_stage_role_arn (greeter-http-cd-stage, trusts only environment:stage), on
+# "prod" cd_prod_role_arn (greeter-http-cd-deploy, trusts only
+# environment:prod). There is no repository-level AWS_DEPLOY_ROLE_ARN, so a job
+# whose environment lacks the variable fails at the credentials step.
+#
+# Why "stage" and "prod" need only the main deployment branch policy: GitHub
+# runs a repository_dispatch workflow on the default branch, so every job's
+# ref is refs/heads/main. The release commit is reached only by SHA
+# (needs.resolve.outputs.sha), and resolve refuses a commit that is not on main.
 #
 # Required GitHub config (Settings -> Secrets and variables -> Actions, and
 # Environments):
 #   vars.AWS_REGION              e.g. eu-west-2
-#   vars.AWS_DEPLOY_ROLE_ARN     IAM role trusting this repo via OIDC
-#   vars.STAGE_STACK_NAME        e.g. greeter-http-stage
-#   vars.PROD_STACK_NAME         e.g. greeter-http-prod
-#   Environments "stage" and "prod"; put required reviewers on "prod" for the
-#   manual approval gate.
+#   Environments "stage" and "prod", each with the deployment branch policy
+#   main only and the environment variable AWS_DEPLOY_ROLE_ARN; put required
+#   reviewers on "prod" for the manual approval gate.
+#   No stack-name variable: CD reads no CloudFormation stack.
 #   vars.PACT_BROKER_BASE_URL    https:// URL of the Pact Broker
 #   Environment "pact-broker"    main-only deployment branch policy and NO
 #                                required reviewers (it gates can-i-deploy and
@@ -51,8 +66,11 @@
 # (sha256:77b98079...5ac9). To upgrade, take the new tag's index digest from
 # Docker Hub and replace it in every pact job.
 #
-# The smoke base URL is NOT a variable: each deploy job reads the stack's
-# ApiBaseUrl output after deploying, so there is no URL to maintain by hand.
+# The smoke base URL is NOT a variable: each deploy job reads the root's
+# api_endpoint output (terraform output -raw api_endpoint) after the apply, and
+# fails unless it is exactly the execute-api URL of the environment's API id in
+# main's infra/terraform/inventory/greeter-http-<env>.json. deploy-stage passes
+# it to k6 and ZAP as its api_url output.
 
 name: CD
 
@@ -90,6 +108,9 @@ jobs:
       # The dispatched value is untrusted: it is read from env, checked, and
       # only then used. A bad value fails with a fixed message that never
       # includes it, so it cannot inject workflow commands into the log.
+      # Only a commit on main is deployed (deploy-with-terraform design.md
+      # S1): its root runs terraform plan and apply with a CD role's
+      # credentials, so the comparison with main must be identical or behind.
       - name: Validate the release and resolve its commit
         id: resolve
         env:
@@ -107,12 +128,13 @@ jobs:
             echo "::error::could not resolve the release to a commit"
             exit 1
           fi
+          on_main="$(gh api "repos/${REPO}/compare/main...${sha}" --jq .status)"
+          case "${on_main}" in
+            identical|behind) ;;
+            *) echo "::error::the release commit is not on main"; exit 1 ;;
+          esac
           printf 'tag=%s\nsha=%s\n' "${TAG}" "${sha}" >> "$GITHUB_OUTPUT"
 
-  # ═══════════════════════════════════════════════════════════════════════════
-  # deploy STAGE + smoke. Downloads and verifies the exact release artifact CI
-  # published for this tag, then deploys it. Rollback on smoke failure.
-  # ═══════════════════════════════════════════════════════════════════════════
   # ═══════════════════════════════════════════════════════════════════════════
   # can-i-deploy STAGE. Asks the Pact Broker whether this release's commit is
   # compatible with everything already in stage. A "no" (or an unknown result
@@ -154,6 +176,12 @@ jobs:
             --to-environment stage \
             --retry-while-unknown 6 --retry-interval 10
 
+  # ═══════════════════════════════════════════════════════════════════════════
+  # deploy STAGE + smoke (deploy-with-terraform design.md D1, D3). Packages and
+  # verifies the release's zip before any credentials exist, then plans the
+  # release commit's root, gates the plan in release mode and applies exactly
+  # that saved plan. No SAM and no CloudFormation: the CD role has neither.
+  # ═══════════════════════════════════════════════════════════════════════════
   deploy-stage:
     name: Deploy stage
     needs: [resolve, can-i-deploy-stage]
@@ -166,38 +194,41 @@ jobs:
       id-token: write          # OIDC -> AWS
       contents: read           # download the release asset
     steps:
+      # The tools come from main (no ref): bin/package-lambda,
+      # bin/tf-plan-check, bin/smoke and the @smoke features, so a release
+      # cannot change the gate that judges its own plan.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      # Ruby + the bundle for the smoke step (bin/smoke + cucumber @smoke come
-      # from the checked-out repo; the artifact holds only the Lambda bundle).
+      # The root comes from the release commit: the infrastructure reviewed
+      # with that release.
+      - name: Check out the release's Terraform root
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          path: release
+          persist-credentials: false
+
       - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
           ruby-version: ${{ env.RUBY_VERSION }}
           bundler: ${{ env.BUNDLER_VERSION }}
           bundler-cache: true
 
-      - uses: aws-actions/setup-sam@f84ec7d548307efafe33230528756de3c5841a17 # v2
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
-          use-installer: true
+          terraform_version: 1.17.3
+          terraform_wrapper: false
 
-      - name: Download + verify the release artifact
+      # Downloads the release's zip (or an older release's tarball) and its
+      # checksum and verifies it, before any AWS credentials exist.
+      - name: Package the release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.resolve.outputs.tag }}
         run: |
-          test -n "${TAG}" || { echo "::error::no release tag from the resolve job"; exit 1; }
-          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-            --pattern "greeter-http-${TAG}.tar.gz" \
-            --pattern "greeter-http-${TAG}.tar.gz.sha256"
-          shasum -a 256 -c "greeter-http-${TAG}.tar.gz.sha256"
-          tar -xzf "greeter-http-${TAG}.tar.gz"
-
-      - name: Debug OIDC claims
-        run: |
-          echo "ACTIONS_ID_TOKEN_REQUEST_URL present: ${ACTIONS_ID_TOKEN_REQUEST_URL:+yes}"
-          TOKEN="$(curl -sH "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r '.value')"
-          echo "$TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null | jq '{sub, aud, repository, repository_owner}'
+          bin/package-lambda "${TAG}" "${GITHUB_WORKSPACE}/tmp/lambda-release.zip"
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -205,43 +236,59 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Deploy to stage
+      - name: Terraform init (stage)
+        run: |
+          terraform -chdir=release/infra/terraform/greeter-http init -backend-config=backend/stage.hcl -lockfile=readonly -input=false
+
+      - name: Terraform plan (stage)
         env:
           TAG: ${{ needs.resolve.outputs.tag }}
+          SHA: ${{ needs.resolve.outputs.sha }}
         run: |
-          # The artifact unpacks to greeter-http-<tag>/ with a built
-          # .aws-sam/build/ inside; deploy from there so SAM uses the packaged
-          # template + vendored code (no rebuild).
-          cd "greeter-http-${TAG}"
-          sam deploy \
-            --stack-name '${{ vars.STAGE_STACK_NAME }}' \
-            --region '${{ vars.AWS_REGION }}' \
-            --no-confirm-changeset --no-fail-on-empty-changeset \
-            --capabilities CAPABILITY_IAM \
-            --resolve-s3
+          terraform -chdir=release/infra/terraform/greeter-http plan -input=false -var-file=stage.tfvars \
+            -var "lambda_zip=${GITHUB_WORKSPACE}/tmp/lambda-release.zip" \
+            -var "release_tag=${TAG}" \
+            -var "root_ref=${SHA}" \
+            -out="${GITHUB_WORKSPACE}/tmp/stage.tfplan"
 
+      # Release mode passes only the function's update (design.md D4). Its
+      # stdout goes to the job summary inside a fenced code block (S3).
+      - name: Gate the plan (release mode)
+        run: |
+          set -o pipefail
+          terraform -chdir=release/infra/terraform/greeter-http show -json "${GITHUB_WORKSPACE}/tmp/stage.tfplan" > "${GITHUB_WORKSPACE}/tmp/plan-stage.json"
+          printf '### Plan gate (stage)\n\n```text\n' >> "$GITHUB_STEP_SUMMARY"
+          gate=0
+          bin/tf-plan-check --release "${GITHUB_WORKSPACE}/tmp/plan-stage.json" | tee -a "$GITHUB_STEP_SUMMARY" || gate=$?
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+          exit "${gate}"
+
+      - name: Terraform apply (stage)
+        run: |
+          terraform -chdir=release/infra/terraform/greeter-http apply -input=false "${GITHUB_WORKSPACE}/tmp/stage.tfplan"
+
+      # The URL is the root's api_endpoint output, and it must be exactly the
+      # execute-api URL of stage's API id in main's inventory (S4), before it
+      # is written as api_url or used. grep and sed only, so the check needs
+      # nothing outside /usr/bin and /bin.
       - name: Smoke stage (bin/smoke + cucumber @smoke)
         id: smoke
         run: |
-          # Resolve the API URL from the stack's ApiBaseUrl output, so there is
-          # no chicken-and-egg base-URL variable to maintain (the URL only
-          # exists after the first deploy creates the API).
-          url="$(aws cloudformation describe-stacks \
-            --stack-name '${{ vars.STAGE_STACK_NAME }}' \
-            --region '${{ vars.AWS_REGION }}' \
-            --query "Stacks[0].Outputs[?OutputKey=='ApiBaseUrl'].OutputValue" \
-            --output text)"
-          test -n "${url}" && test "${url}" != "None" \
-            || { echo "::error::could not resolve ApiBaseUrl from stack ${{ vars.STAGE_STACK_NAME }}"; exit 1; }
-          echo "resolved GREETER_BASE_URL=${url}"
+          inventory="infra/terraform/inventory/greeter-http-stage.json"
+          api_id="$(sed -n '/^  "api": {$/,/^  },*$/s/^    "ApiId": "\([a-z0-9]*\)",*$/\1/p' "${inventory}")"
+          if ! [[ "${api_id}" =~ ^[a-z0-9]{10}$ ]]; then
+            echo "::error::could not read the stage API id from the inventory"
+            exit 1
+          fi
+          url="$(terraform -chdir=release/infra/terraform/greeter-http output -raw api_endpoint)"
+          if [ "${url}" != "https://${api_id}.execute-api.eu-west-2.amazonaws.com" ]; then
+            echo "::error::the Terraform api_endpoint is not the stage execute-api URL"
+            exit 1
+          fi
           printf 'api_url=%s\n' "${url}" >> "$GITHUB_OUTPUT"
           export GREETER_BASE_URL="${url}"
           bin/smoke
           bundle exec cucumber --tags @smoke --format progress
-
-      - name: Rollback stage on smoke failure
-        if: failure() && steps.smoke.outcome == 'failure'
-        run: infra/rollback.sh '${{ vars.STAGE_STACK_NAME }}' '${{ vars.AWS_REGION }}'
 
   # ═══════════════════════════════════════════════════════════════════════════
   # acceptance GATE. Runs the shared acceptance suite against "stage", the
@@ -382,11 +429,12 @@ jobs:
 
   # ═══════════════════════════════════════════════════════════════════════════
   # restore STAGE. Only when stage deployed and the gate, the SLO load test or the
-  # ZAP scan failed. Redeploys the http
-  # version the stage ledger last recorded, then ALWAYS fails the run.
+  # ZAP scan failed. Applies, with Terraform, the zip of the http version the
+  # stage ledger last recorded, with the root at the failed release's commit
+  # (design.md D5), then ALWAYS fails the run.
   # Everything that can refuse (ledger unreadable or malformed, version equal
-  # to the failed one) happens before AWS credentials exist, so a refusal
-  # deploys nothing.
+  # to the failed one, a release with no verified package) happens before AWS
+  # credentials exist, so a refusal deploys nothing.
   # ═══════════════════════════════════════════════════════════════════════════
   restore-stage:
     name: Restore stage
@@ -401,7 +449,19 @@ jobs:
     outputs:
       restored_sha: ${{ steps.restored.outputs.sha }}
     steps:
+      # Tools from main, as in deploy-stage. The root stays at the failed
+      # release's commit, because the good release's root may predate
+      # release_tag (design.md D5); only the function code changes back.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out the failed release's Terraform root
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          path: release
+          persist-credentials: false
 
       - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
@@ -409,9 +469,10 @@ jobs:
           bundler: ${{ env.BUNDLER_VERSION }}
           bundler-cache: true
 
-      - uses: aws-actions/setup-sam@f84ec7d548307efafe33230528756de3c5841a17 # v2
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
-          use-installer: true
+          terraform_version: 1.17.3
+          terraform_wrapper: false
 
       - name: Read the last good release from the stage ledger
         id: ledger
@@ -422,16 +483,14 @@ jobs:
           good="$(bin/last-good-release "${FAILED_TAG}")"
           printf 'good_tag=%s\n' "${good}" >> "$GITHUB_OUTPUT"
 
-      - name: Download + verify the last good release artifact
+      # The zip, or for an older release the tarball, verified against its
+      # checksum before any AWS credentials exist.
+      - name: Package the last good release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           GOOD_TAG: ${{ steps.ledger.outputs.good_tag }}
         run: |
-          gh release download "${GOOD_TAG}" --repo "${GITHUB_REPOSITORY}" \
-            --pattern "greeter-http-${GOOD_TAG}.tar.gz" \
-            --pattern "greeter-http-${GOOD_TAG}.tar.gz.sha256"
-          shasum -a 256 -c "greeter-http-${GOOD_TAG}.tar.gz.sha256"
-          tar -xzf "greeter-http-${GOOD_TAG}.tar.gz"
+          bin/package-lambda "${GOOD_TAG}" "${GITHUB_WORKSPACE}/tmp/lambda-release.zip"
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -439,28 +498,49 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Redeploy the last good release to stage
+      - name: Terraform init (stage)
+        run: |
+          terraform -chdir=release/infra/terraform/greeter-http init -backend-config=backend/stage.hcl -lockfile=readonly -input=false
+
+      - name: Terraform plan (stage, last good release)
         env:
           GOOD_TAG: ${{ steps.ledger.outputs.good_tag }}
+          SHA: ${{ needs.resolve.outputs.sha }}
         run: |
-          cd "greeter-http-${GOOD_TAG}"
-          sam deploy \
-            --stack-name '${{ vars.STAGE_STACK_NAME }}' \
-            --region '${{ vars.AWS_REGION }}' \
-            --no-confirm-changeset --no-fail-on-empty-changeset \
-            --capabilities CAPABILITY_IAM \
-            --resolve-s3
+          terraform -chdir=release/infra/terraform/greeter-http plan -input=false -var-file=stage.tfvars \
+            -var "lambda_zip=${GITHUB_WORKSPACE}/tmp/lambda-release.zip" \
+            -var "release_tag=${GOOD_TAG}" \
+            -var "root_ref=${SHA}" \
+            -out="${GITHUB_WORKSPACE}/tmp/stage.tfplan"
+
+      - name: Gate the plan (release mode)
+        run: |
+          set -o pipefail
+          terraform -chdir=release/infra/terraform/greeter-http show -json "${GITHUB_WORKSPACE}/tmp/stage.tfplan" > "${GITHUB_WORKSPACE}/tmp/plan-stage.json"
+          printf '### Plan gate (stage restore)\n\n```text\n' >> "$GITHUB_STEP_SUMMARY"
+          gate=0
+          bin/tf-plan-check --release "${GITHUB_WORKSPACE}/tmp/plan-stage.json" | tee -a "$GITHUB_STEP_SUMMARY" || gate=$?
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+          exit "${gate}"
+
+      - name: Terraform apply (stage, last good release)
+        run: |
+          terraform -chdir=release/infra/terraform/greeter-http apply -input=false "${GITHUB_WORKSPACE}/tmp/stage.tfplan"
 
       - name: Smoke stage (bin/smoke)
+        id: smoke
         run: |
-          url="$(aws cloudformation describe-stacks \
-            --stack-name '${{ vars.STAGE_STACK_NAME }}' \
-            --region '${{ vars.AWS_REGION }}' \
-            --query "Stacks[0].Outputs[?OutputKey=='ApiBaseUrl'].OutputValue" \
-            --output text)"
-          test -n "${url}" && test "${url}" != "None" \
-            || { echo "::error::could not resolve ApiBaseUrl from stack ${{ vars.STAGE_STACK_NAME }}"; exit 1; }
-          echo "resolved GREETER_BASE_URL=${url}"
+          inventory="infra/terraform/inventory/greeter-http-stage.json"
+          api_id="$(sed -n '/^  "api": {$/,/^  },*$/s/^    "ApiId": "\([a-z0-9]*\)",*$/\1/p' "${inventory}")"
+          if ! [[ "${api_id}" =~ ^[a-z0-9]{10}$ ]]; then
+            echo "::error::could not read the stage API id from the inventory"
+            exit 1
+          fi
+          url="$(terraform -chdir=release/infra/terraform/greeter-http output -raw api_endpoint)"
+          if [ "${url}" != "https://${api_id}.execute-api.eu-west-2.amazonaws.com" ]; then
+            echo "::error::the Terraform api_endpoint is not the stage execute-api URL"
+            exit 1
+          fi
           export GREETER_BASE_URL="${url}"
           bin/smoke
 
@@ -500,7 +580,9 @@ jobs:
   # MANUAL APPROVAL gate: this job stays queued until a reviewer approves.
   # Needs the acceptance gate, so a failed (or cancelled, or skipped) gate means
   # this job never starts and approval is never requested.
-  # Deploys the SAME artifact verified for stage. Rollback on smoke failure.
+  # Deploys the SAME zip verified for stage, with the same Terraform steps as
+  # deploy-stage. A smoke failure fails the job; there is no automatic
+  # roll-back (the runbook gives the prod roll-back).
   # ═══════════════════════════════════════════════════════════════════════════
   # ═══════════════════════════════════════════════════════════════════════════
   # can-i-deploy PROD. A job of its own, before deploy-prod: the prod approval
@@ -548,7 +630,17 @@ jobs:
       id-token: write
       contents: read
     steps:
+      # Tools from main, the root from the release commit, as in deploy-stage.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out the release's Terraform root
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          path: release
+          persist-credentials: false
 
       - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
@@ -556,21 +648,17 @@ jobs:
           bundler: ${{ env.BUNDLER_VERSION }}
           bundler-cache: true
 
-      - uses: aws-actions/setup-sam@f84ec7d548307efafe33230528756de3c5841a17 # v2
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
-          use-installer: true
+          terraform_version: 1.17.3
+          terraform_wrapper: false
 
-      - name: Download + verify the release artifact
+      - name: Package the release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.resolve.outputs.tag }}
         run: |
-          test -n "${TAG}" || { echo "::error::no release tag from the resolve job"; exit 1; }
-          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-            --pattern "greeter-http-${TAG}.tar.gz" \
-            --pattern "greeter-http-${TAG}.tar.gz.sha256"
-          shasum -a 256 -c "greeter-http-${TAG}.tar.gz.sha256"
-          tar -xzf "greeter-http-${TAG}.tar.gz"
+          bin/package-lambda "${TAG}" "${GITHUB_WORKSPACE}/tmp/lambda-release.zip"
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -578,36 +666,54 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Deploy to prod
+      - name: Terraform init (prod)
+        run: |
+          terraform -chdir=release/infra/terraform/greeter-http init -backend-config=backend/prod.hcl -lockfile=readonly -input=false
+
+      - name: Terraform plan (prod)
         env:
           TAG: ${{ needs.resolve.outputs.tag }}
+          SHA: ${{ needs.resolve.outputs.sha }}
         run: |
-          cd "greeter-http-${TAG}"
-          sam deploy \
-            --stack-name '${{ vars.PROD_STACK_NAME }}' \
-            --region '${{ vars.AWS_REGION }}' \
-            --no-confirm-changeset --no-fail-on-empty-changeset \
-            --capabilities CAPABILITY_IAM \
-            --resolve-s3
+          terraform -chdir=release/infra/terraform/greeter-http plan -input=false -var-file=prod.tfvars \
+            -var "lambda_zip=${GITHUB_WORKSPACE}/tmp/lambda-release.zip" \
+            -var "release_tag=${TAG}" \
+            -var "root_ref=${SHA}" \
+            -out="${GITHUB_WORKSPACE}/tmp/prod.tfplan"
 
+      - name: Gate the plan (release mode)
+        run: |
+          set -o pipefail
+          terraform -chdir=release/infra/terraform/greeter-http show -json "${GITHUB_WORKSPACE}/tmp/prod.tfplan" > "${GITHUB_WORKSPACE}/tmp/plan-prod.json"
+          printf '### Plan gate (prod)\n\n```text\n' >> "$GITHUB_STEP_SUMMARY"
+          gate=0
+          bin/tf-plan-check --release "${GITHUB_WORKSPACE}/tmp/plan-prod.json" | tee -a "$GITHUB_STEP_SUMMARY" || gate=$?
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+          exit "${gate}"
+
+      - name: Terraform apply (prod)
+        run: |
+          terraform -chdir=release/infra/terraform/greeter-http apply -input=false "${GITHUB_WORKSPACE}/tmp/prod.tfplan"
+
+      # A smoke failure fails the job. There is no automatic roll-back: the
+      # runbook gives the prod roll-back with Terraform and the last good tag.
       - name: Smoke prod (bin/smoke + cucumber @smoke)
         id: smoke
         run: |
-          url="$(aws cloudformation describe-stacks \
-            --stack-name '${{ vars.PROD_STACK_NAME }}' \
-            --region '${{ vars.AWS_REGION }}' \
-            --query "Stacks[0].Outputs[?OutputKey=='ApiBaseUrl'].OutputValue" \
-            --output text)"
-          test -n "${url}" && test "${url}" != "None" \
-            || { echo "::error::could not resolve ApiBaseUrl from stack ${{ vars.PROD_STACK_NAME }}"; exit 1; }
-          echo "resolved GREETER_BASE_URL=${url}"
+          inventory="infra/terraform/inventory/greeter-http-prod.json"
+          api_id="$(sed -n '/^  "api": {$/,/^  },*$/s/^    "ApiId": "\([a-z0-9]*\)",*$/\1/p' "${inventory}")"
+          if ! [[ "${api_id}" =~ ^[a-z0-9]{10}$ ]]; then
+            echo "::error::could not read the prod API id from the inventory"
+            exit 1
+          fi
+          url="$(terraform -chdir=release/infra/terraform/greeter-http output -raw api_endpoint)"
+          if [ "${url}" != "https://${api_id}.execute-api.eu-west-2.amazonaws.com" ]; then
+            echo "::error::the Terraform api_endpoint is not the prod execute-api URL"
+            exit 1
+          fi
           export GREETER_BASE_URL="${url}"
           bin/smoke
           bundle exec cucumber --tags @smoke --format progress
-
-      - name: Rollback prod on smoke failure
-        if: failure() && steps.smoke.outcome == 'failure'
-        run: infra/rollback.sh '${{ vars.PROD_STACK_NAME }}' '${{ vars.AWS_REGION }}'
 
   # ═══════════════════════════════════════════════════════════════════════════
   # announce STAGE. After the gate passes, tell the acceptance repository this

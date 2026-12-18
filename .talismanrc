@@ -8,7 +8,7 @@ fileignoreconfig:
 - filename: openspec/changes/deploy-with-terraform/design.md
   checksum: 6e95018dd9e333f8dc9f4d39620527076e362a76c720a8d4b972c07283d45ee7
 - filename: openspec/changes/deploy-with-terraform/tasks.md
-  checksum: 91256c32659f642243dc04fe9e429b319a1bf95212c7cdcf35dc8d7235439363
+  checksum: 66338fc33943bc13a19df85531006333fc684d39b904f24957bf656755e2172d
 - filename: openspec/changes/deploy-with-terraform/specs/terraform-deploy/spec.md
   checksum: e09216beda967297318dbfb0bf03a5b4e1d191789158f80e56295cbaddb3ccb2
 - filename: openspec/changes/deploy-with-terraform/specs/pact-provider-verification/spec.md
@@ -74,7 +74,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: 7f23f1fb639714774f6eee7059cc4e97383233f1d22be6f31bd05352a4dc51b2
+  checksum: 2c1076653b90841e5fe1815b2d684961f6bf87d6effc02f50344d377520009df
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars
@@ -86,7 +86,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/prod.tfvars
   checksum: d260271e2d91932257b24409331ce1520d94d2ee8491866e57e469fcfd965ab0
 - filename: bin/tf-plan-check
-  checksum: 6aebebfac3a36f10cef0ef94e7baede50bbd701829fe947669b90d77f0190a4e
+  checksum: a291c314ca3c187e44dc6c5290b1841826d2cff3e0553dacd23f4ea04c8a7018
 - filename: bin/data-snapshot
   checksum: a1fbf9078b4f3a8e7804834fed6b59fc574f8505524ae273984b7a78da9d7497
 - filename: bin/tf-check
@@ -174,7 +174,7 @@ fileignoreconfig:
 - filename: .github/actionlint.yaml
   checksum: d1b5ff1f231f742e1825e63723c4858614a343aafcec95567b92676794e2af34
 - filename: .github/workflows/cd.yml
-  checksum: e60e6d3aec9af243ca87d2060e6a246bac7e6de00b64e0e777816dd2a63db22d
+  checksum: deb03c1e2486c7f612d3d8e79c1cb7d35841a50bd808fcfa6c16378c9d2300dd
 - filename: .github/workflows/ci.yml
   checksum: 23db9eeb52aa49029966725bf8280535cb2f72d64cd5c37a39853cad447d6090
 - filename: .github/workflows/slo-report.yml
@@ -256,7 +256,7 @@ fileignoreconfig:
 - filename: docs/adr/0003-telemetry-port-and-backends.md
   checksum: 91c4161dd69640dd288cf8af6eafc2d7997a12f9e50aa60736bc16aadafaa713
 - filename: docs/observability.md
-  checksum: 7565e46da649dd12581daf951ad625147e71c035a436189ebd0388a123fb54cb  
+  checksum: 56faa2813482a5e3ebfdd5dea68e98483076dbce4539da2ebea3a5cc1c0fc9cb  
 - filename: features/step_definitions/smoke_steps.rb
   checksum: ecada729a20d37c3c9d457b0bd8a62e96153f03f296138d9d07b9d03a0a691ca
 - filename: features/support/env.rb

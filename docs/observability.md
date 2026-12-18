@@ -264,46 +264,51 @@ When a deploy goes bad, in rough order of preference:
    / DynamoDB, set `GREETER_COUNTER_ENABLED=false` on the function and the
    service keeps greeting while you investigate.
 
-2. **Redeploy the previous release artifact.** Each `v*` tag publishes a
-   ready-to-deploy SAM build as a GitHub Release. Download the prior version's
-   tarball, unpack it, and deploy:
+2. **Apply the previous release's zip with Terraform.** Each `v*` tag publishes
+   the Lambda zip `greeter-http-<tag>.zip` and its `.sha256` as GitHub Release
+   assets. CD never rolls prod back by itself: follow "Roll back prod" in
+   `docs/runbooks/adopt-terraform.md` ("Deploy and roll back with Terraform").
+   It packages the previous release with `bin/package-lambda <previous>`, which
+   verifies the checksum (and still takes an older release's tarball), plans
+   the root at the failed release's commit with that zip and
+   `release_tag=<previous>`, gates the plan with `bin/tf-plan-check --release`,
+   and applies the saved plan. For stage, use the same steps with stage's
+   backend and tfvars.
 
-   ```bash
-   tar -xzf greeter-http-<previous>.tar.gz
-   cd greeter-http-<previous>
-   AWS_PROFILE=<deploy-profile> sam deploy
-   ```
+   Confirm the running version afterwards: the `x-greeter-version` response
+   header and the cold-start log line `[greeter-http] version=<previous>` show
+   the previous version. Watch the alarms clear.
 
-   Confirm the running version afterwards: the cold-start log line
-   `[greeter-http] version=<previous>` appears on the next invocation (force a
-   cold start by redeploying). Watch the alarms clear.
-
-3. **CloudFormation stack rollback.** If a `sam deploy` itself fails mid-update,
-   CloudFormation rolls the stack back to its last good state automatically
-   (unless rollback was disabled). To roll back a *completed* bad deploy,
-   redeploy the previous artifact as in (2) — CloudFormation has no "undo last
-   change set" button.
+3. **A failed apply.** Terraform does not undo a partial apply. The release
+   gate passes only the function's update, so a failed apply leaves the
+   function on the old or the new code and nothing else changed. Plan, gate and
+   apply again as in (2). A bad release is fixed forward with a new patch tag:
+   the tag of an immutable release cannot be reused.
 
 ### Automatic restore of stage (`restore-stage`)
 
 Every release is proven against the shared acceptance suite before prod. The CD
 run goes `resolve` -> `deploy-stage` -> `gate`; the gate runs the suite from
-`greeterhq/greeter-acceptance` against `stage`, which is the stage stack (its URL
-comes from the suite's own configuration, not from this repository). The `k6`
-job then load-tests stage (see SLOs). If the gate or the `k6` job **fails**:
+`greeterhq/greeter-acceptance` against `stage` (its URL comes from the suite's
+own configuration, not from this repository). The `k6` job then load-tests
+stage (see SLOs), and the `zap` job scans it. If the gate, the `k6` job or the
+`zap` job **fails**:
 
 - `deploy-prod` never starts, so no prod approval is requested, and nothing is
   announced to the acceptance ledgers.
 - `restore-stage` runs. It reads the http version the stage ledger last recorded
-  (`bin/last-good-release`), downloads that release's tarball and `.sha256`,
-  verifies the checksum, deploys it to the stage stack with the same flags as
-  `deploy-stage`, and runs `bin/smoke`.
+  (`bin/last-good-release`), packages that release with `bin/package-lambda`
+  (the zip, or an older release's tarball, verified against its `.sha256`),
+  plans the Terraform root at the failed release's commit with that package,
+  gates the plan with `bin/tf-plan-check --release`, applies the saved plan,
+  and runs `bin/smoke` against the root's `api_endpoint` output.
 - The run **always ends red**, even when the restore worked: the last step is
   "Fail the run (stage was restored)" and names the failed and restored versions.
   Prod is never touched.
 
-`restore-stage` only runs when `deploy-stage` succeeded and the gate or the `k6` job
-result is `failure`. If either is cancelled or skipped, stage stays on the candidate.
+`restore-stage` only runs when `deploy-stage` succeeded and the gate, `k6` or
+`zap` result is `failure`. If one is cancelled or skipped, stage stays on the
+candidate.
 
 When the restore refuses, nothing is deployed (all of these checks run before
 AWS credentials are configured) and stage stays on the failed release. The step
@@ -318,8 +323,9 @@ AWS credentials are configured) and stage stays on the failed release. The step
 | `recorded http version "..." is invalid (expected vX.Y.Z)` | The ledger holds something that is not a release version. | Fix the ledger; restore by hand. |
 | `... is the failed version; restoring would redeploy the failed version` | The ledger already records the failed release (for example a re-run). | Restore by hand to the release before it. |
 
-A checksum mismatch (`shasum` fails) or a failed smoke after the restore also
-fails the job; in both cases treat stage as unhealthy and use rollback option 2.
+A checksum mismatch (`bin/package-lambda` fails, before any credentials), a
+plan the release gate refuses, or a failed smoke after the restore also fails
+the job; in each case treat stage as unhealthy and use rollback option 2.
 
 ### Post-rollback checks
 

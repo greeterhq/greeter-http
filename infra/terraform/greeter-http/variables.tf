@@ -1,7 +1,33 @@
 # Every value is set in <environment>.tfvars from
-# ../inventory/greeter-http-<environment>.json, except lambda_zip, which is the
-# package built by bin/package-lambda and passed on the command line. The
-# design.md D2 table gives the inventory source of each one.
+# ../inventory/greeter-http-<environment>.json, except lambda_zip, release_tag
+# and root_ref, which CD (or the user, from the runbook) passes on the command
+# line. The design.md D2 table gives the inventory source of each one.
+
+# --- Release -------------------------------------------------------------------
+
+# No default: every plan must say which release and which root it applies
+# (deploy-with-terraform design.md D2). Both are also outputs, so state records
+# them.
+
+variable "release_tag" {
+  type        = string
+  description = "Tag of the release whose Lambda zip this plan applies, v<major>.<minor>.<patch>."
+
+  validation {
+    condition     = can(regex("^v[0-9]+\\.[0-9]+\\.[0-9]+$", var.release_tag))
+    error_message = "release_tag must be v<major>.<minor>.<patch>."
+  }
+}
+
+variable "root_ref" {
+  type        = string
+  description = "Commit of this root that the plan applies, 40 lowercase hex characters."
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{40}$", var.root_ref))
+    error_message = "root_ref must be a full commit SHA: 40 lowercase hex characters."
+  }
+}
 
 # --- Environment ---------------------------------------------------------------
 
