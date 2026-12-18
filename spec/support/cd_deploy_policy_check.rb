@@ -139,7 +139,8 @@ module CdDeployPolicyCheck # rubocop:disable Metrics/ModuleLength
   # No resource of the other environment, by ARN or by its greeter-http-<env> name.
   def other_environment(environment, policy)
     name = other(environment)
-    foreign = allowed_resources(name)
+    # ARNs both environments use (the state bucket, the public ADOT layer) are not foreign.
+    foreign = allowed_resources(name) - allowed_resources(environment)
     statements(policy).flat_map do |statement|
       resources_of(statement).select { |arn| foreign.include?(arn) || arn.include?("greeter-http-#{name}") }
                              .map { |arn| "#{file(environment)}: #{statement['Sid']} names #{name} #{arn}" }

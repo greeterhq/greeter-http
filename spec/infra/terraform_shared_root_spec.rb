@@ -166,6 +166,24 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
     expect(imports.to_h { |to, id| [to, resolve(id, values)] }).to eq(expected)
   end
 
+  # Path and maximum session duration are not root variables, so a Terraform
+  # test cannot check them. The live roles have / and 3600, and main.tf sets
+  # neither, so all three roles get the module defaults, / and 3600.
+  it 'gives every role path / and 3600 seconds by leaving both at the module defaults',
+     requirement: 'the-shared-root-adopts-the-github-oidc-roles-by-import',
+     scenario: 'role-settings-and-trust-match-the-decided-roles' do
+    live = inventory('shared')
+    %w[cd_role slo_report_role].each do |key|
+      role = live.fetch(key).fetch('role')
+      expect(role.fetch('Path')).to eq('/'), "#{key} path"
+      expect(role.fetch('MaxSessionDuration')).to eq(3600), "#{key} MaxSessionDuration"
+    end
+
+    main_path = File.join(tf_root, 'main.tf')
+    expect(File.exist?(main_path)).to be(true), 'infra/terraform/shared/main.tf is missing'
+    expect(File.read(main_path)).not_to match(/^\s*(path|max_session_duration)\s*=/)
+  end
+
   it 'sets each function role ARN variable to the function role in its environment inventory',
      requirement: 'each-cd-role-s-policy-allows-a-terraform-deploy-of-its-own-environment-and-nothing-more',
      scenario: 'the-function-role-variables-match-the-inventories' do

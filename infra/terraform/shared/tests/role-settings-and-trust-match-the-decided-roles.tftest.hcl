@@ -7,8 +7,9 @@
 # A test cannot read resources inside a module (design.md Context), so this
 # checks the root variables the modules receive against the live inventory
 # and the decided stage role (design.md D2). Path and maximum session duration
-# are not root variables: main.tf must leave them at the module defaults, / and
-# 3600, which are the live values.
+# are not root variables, so spec/infra/terraform_shared_root_spec.rb checks
+# them statically: main.tf leaves them at the module defaults, / and 3600,
+# which are the live values.
 #
 # Every import target needs an override_resource under the mock provider.
 
@@ -114,19 +115,4 @@ run "the_roles_have_the_decided_settings_and_trust" {
     error_message = "slo_report_subjects must be exactly the live SLO role subject."
   }
 
-  # --- path and maximum session duration ---------------------------------------
-
-  assert {
-    condition = alltrue([
-      for role in ["cd_role", "slo_report_role"] :
-      jsondecode(file("../inventory/shared.json"))[role].role.Path == "/" &&
-      jsondecode(file("../inventory/shared.json"))[role].role.MaxSessionDuration == 3600
-    ])
-    error_message = "The live roles must have path / and 3600 seconds, the module defaults."
-  }
-
-  assert {
-    condition     = length(regexall("(?m)^\\s*(path|max_session_duration)\\s*=", file("main.tf"))) == 0
-    error_message = "main.tf must leave path and max_session_duration at the module defaults, / and 3600."
-  }
 }
