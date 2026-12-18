@@ -2,7 +2,7 @@ fileignoreconfig:
 - filename: openspec/changes/deploy-with-terraform/design.md
   checksum: 6e95018dd9e333f8dc9f4d39620527076e362a76c720a8d4b972c07283d45ee7
 - filename: openspec/changes/deploy-with-terraform/tasks.md
-  checksum: 562d991b0f92dc2560cf9fb56b4564f9af686a037fd1d9b6f3ba1c7480a7ce9a
+  checksum: 91256c32659f642243dc04fe9e429b319a1bf95212c7cdcf35dc8d7235439363
 - filename: openspec/changes/deploy-with-terraform/specs/terraform-deploy/spec.md
   checksum: e09216beda967297318dbfb0bf03a5b4e1d191789158f80e56295cbaddb3ccb2
 - filename: openspec/changes/deploy-with-terraform/specs/pact-provider-verification/spec.md

@@ -35,7 +35,7 @@ first. The user's AWS and GitHub steps are in `docs/runbooks/adopt-terraform.md`
   - add `release_tag = "v0.5.33"` and a 40-character `root_ref` to the `variables` block of the six existing files;
   - write `the-root-records-the-release-it-applied.tftest.hcl`: the outputs equal the variables, and `expect_failures` runs for a bad `release_tag` and a bad `root_ref`.
 
-  Add one example tracing the new file to `spec/infra/terraform_tests_spec.rb`. Verify `terraform fmt -check` passes on the files, and that `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/infra/terraform_tests_spec.rb` fails on the undeclared variables.
+  Add one example tracing the new file to `spec/infra/terraform_tests_spec.rb`. Verify `terraform fmt -check` passes on the files, and that `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/infra/terraform_tests_spec.rb` fails only on the new file, with "Reference to undeclared output value", until task 2.1. The six existing files pass with the new variables, because Terraform ignores undeclared variables in a test file's `variables` block.
 - [ ] 1.7 Write `spec/docs/deploy_with_terraform_docs_spec.rb`:
   - "The runbook gives the order to turn CD on";
   - an untagged example that "Adopt the shared roles" step 1 expects only `{"name":"main","type":"branch"}`.
