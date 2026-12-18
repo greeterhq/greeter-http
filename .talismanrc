@@ -1,4 +1,10 @@
 fileignoreconfig:
+- filename: openspec/changes/read-composite-alarms/design.md
+  checksum: fbc19ec1fa6a7952fc832eaa55832788b41a3103cd032a9e435054f089c164f8
+- filename: openspec/changes/read-composite-alarms/specs/shared-iam-roles/spec.md
+  checksum: c1097a99b774ab34d091e38053f54d7fcadad9fcb6552e5865a44adffdbfe978
+- filename: openspec/changes/read-composite-alarms/tasks.md
+  checksum: 0c7d778242b3656fc90249de5f20d811747b66b8c9d3c709829544aa87176eb0
 - filename: spec/workflows/cd_terraform_deploy_spec.rb
   checksum: 680b68a9fa3d65133410fe727c4cf8857163500a496870bbd8ecc6c027f6439b
 - filename: spec/fixtures/tf_plan/release-code-update.json
