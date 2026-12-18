@@ -1,21 +1,32 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Local checks of the Terraform root, with no AWS access (design.md D10).
+# Local checks of the Terraform roots, with no AWS access (adopt-terraform
+# design.md D10, adopt-shared-roles design.md D7).
 #
 #   bin/tf-check
 #
-# Runs, in infra/terraform/greeter-http, and stops at the first failure:
+# Runs, in infra/terraform/greeter-http and then in infra/terraform/shared, and
+# stops at the first failure:
 #   fmt       terraform fmt -check -recursive
 #   init      terraform init -backend=false -lockfile=readonly
 #   validate  terraform validate
 #   tflint    tflint --init, then tflint (aws ruleset pinned in .tflint.hcl)
 #   checkov   checkov on the root only (the modules are scanned in their own repo)
-#   test      terraform test, once per tfvars file, under the mock provider
+#   test      terraform test under the mock provider: once per tfvars file of
+#             the service root, once with shared.tfvars for the shared root
 #
-# AWS credentials are removed from the environment of every tool.
+# Each step prints "tf-check: <root> <check>"; a failure prints
+# "tf-check: <root> <check> failed". AWS credentials are removed from the
+# environment of every tool.
 
-ROOT = File.expand_path('../infra/terraform/greeter-http', __dir__)
+TERRAFORM_DIR = File.expand_path('../infra/terraform', __dir__)
+
+# Root name => the tfvars files its tests run with.
+ROOTS = {
+  'greeter-http' => %w[stage.tfvars prod.tfvars],
+  'shared' => %w[shared.tfvars]
+}.freeze
 
 NO_AWS = {
   'AWS_ACCESS_KEY_ID' => nil, 'AWS_SECRET_ACCESS_KEY' => nil, 'AWS_SESSION_TOKEN' => nil,
@@ -23,22 +34,26 @@ NO_AWS = {
   'AWS_EC2_METADATA_DISABLED' => 'true', 'TF_IN_AUTOMATION' => '1'
 }.freeze
 
-terraform = ['terraform', "-chdir=#{ROOT}"]
-CHECKS = [
-  ['fmt', [[*terraform, 'fmt', '-check', '-recursive']]],
-  ['init', [[*terraform, 'init', '-backend=false', '-lockfile=readonly', '-input=false', '-no-color']]],
-  ['validate', [[*terraform, 'validate', '-no-color']]],
-  ['tflint', [['tflint', "--chdir=#{ROOT}", '--init'], ['tflint', "--chdir=#{ROOT}"]]],
-  ['checkov', [['checkov', '-d', ROOT, '--framework', 'terraform', '--quiet', '--compact',
-                '--skip-path', '.terraform']]],
-  ['test', %w[stage prod].map { |env| [*terraform, 'test', "-var-file=#{env}.tfvars", '-no-color'] }]
-].freeze
+def checks(root, var_files)
+  terraform = ['terraform', "-chdir=#{root}"]
+  [
+    ['fmt', [[*terraform, 'fmt', '-check', '-recursive']]],
+    ['init', [[*terraform, 'init', '-backend=false', '-lockfile=readonly', '-input=false', '-no-color']]],
+    ['validate', [[*terraform, 'validate', '-no-color']]],
+    ['tflint', [['tflint', "--chdir=#{root}", '--init'], ['tflint', "--chdir=#{root}"]]],
+    ['checkov', [['checkov', '-d', root, '--framework', 'terraform', '--quiet', '--compact',
+                  '--skip-path', '.terraform']]],
+    ['test', var_files.map { |file| [*terraform, 'test', "-var-file=#{file}", '-no-color'] }]
+  ]
+end
 
-CHECKS.each do |name, commands|
-  puts "tf-check: #{name}"
-  next if commands.all? { |command| system(NO_AWS, *command) }
+ROOTS.each do |name, var_files|
+  checks(File.join(TERRAFORM_DIR, name), var_files).each do |check, commands|
+    puts "tf-check: #{name} #{check}"
+    next if commands.all? { |command| system(NO_AWS, *command) }
 
-  warn "tf-check: #{name} failed"
-  exit 1
+    warn "tf-check: #{name} #{check} failed"
+    exit 1
+  end
 end
 puts 'tf-check: all checks passed'

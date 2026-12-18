@@ -1,0 +1,277 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StateRead",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::greeterhq-tfstate-757721680185-eu-west-2"
+      ],
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "greeter-http/prod.tfstate*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "StateObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::greeterhq-tfstate-757721680185-eu-west-2/greeter-http/prod.tfstate",
+        "arn:aws:s3:::greeterhq-tfstate-757721680185-eu-west-2/greeter-http/prod.tfstate.tflock"
+      ]
+    },
+    {
+      "Sid": "StateLocks",
+      "Effect": "Allow",
+      "Action": [
+        "s3:DeleteObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::greeterhq-tfstate-757721680185-eu-west-2/greeter-http/prod.tfstate.tflock"
+      ]
+    },
+    {
+      "Sid": "LambdaRead",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetPolicy",
+        "lambda:ListVersionsByFunction",
+        "lambda:ListTags",
+        "lambda:GetRuntimeManagementConfig",
+        "lambda:GetFunctionRecursionConfig"
+      ],
+      "Resource": [
+        "arn:aws:lambda:eu-west-2:757721680185:function:greeter-http-prod-GreeterFunction-Uplk6xGT3iiH"
+      ]
+    },
+    {
+      "Sid": "LambdaDeploy",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:UpdateFunctionCode",
+        "lambda:UpdateFunctionConfiguration"
+      ],
+      "Resource": [
+        "arn:aws:lambda:eu-west-2:757721680185:function:greeter-http-prod-GreeterFunction-Uplk6xGT3iiH"
+      ]
+    },
+    {
+      "Sid": "LambdaLayer",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetLayerVersion"
+      ],
+      "Resource": [
+        "arn:aws:lambda:eu-west-2:901920570463:layer:aws-otel-collector-amd64-ver-0-156-0:4"
+      ]
+    },
+    {
+      "Sid": "PassFunctionRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:PassRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::757721680185:role/greeter-http-prod-GreeterFunctionRole-GVo2ITsadOWG"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "IamRead",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies"
+      ],
+      "Resource": [
+        "arn:aws:iam::757721680185:role/greeter-http-prod-GreeterFunctionRole-GVo2ITsadOWG",
+        "arn:aws:iam::757721680185:role/greeter-http-prod-CanaryRole-tdg3M0QQPhC1"
+      ]
+    },
+    {
+      "Sid": "KmsRead",
+      "Effect": "Allow",
+      "Action": [
+        "kms:DescribeKey",
+        "kms:GetKeyPolicy",
+        "kms:GetKeyRotationStatus",
+        "kms:ListResourceTags"
+      ],
+      "Resource": [
+        "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296"
+      ]
+    },
+    {
+      "Sid": "KmsForLambda",
+      "Effect": "Allow",
+      "Action": [
+        "kms:Decrypt",
+        "kms:Encrypt"
+      ],
+      "Resource": [
+        "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "lambda.eu-west-2.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "KmsGrantForLambda",
+      "Effect": "Allow",
+      "Action": [
+        "kms:CreateGrant"
+      ],
+      "Resource": [
+        "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "lambda.eu-west-2.amazonaws.com"
+        },
+        "Bool": {
+          "kms:GrantIsForAWSResource": "true"
+        }
+      }
+    },
+    {
+      "Sid": "DynamoDbRead",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:DescribeTable",
+        "dynamodb:DescribeContinuousBackups",
+        "dynamodb:DescribeTimeToLive",
+        "dynamodb:ListTagsOfResource"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:eu-west-2:757721680185:table/greeter-http-prod-GreetingsTable-1UG4GQFCBKEED"
+      ]
+    },
+    {
+      "Sid": "LogsRead",
+      "Effect": "Allow",
+      "Action": [
+        "logs:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:aws:logs:eu-west-2:757721680185:log-group:/aws/lambda/greeter-http-prod-GreeterFunction-Uplk6xGT3iiH",
+        "arn:aws:logs:eu-west-2:757721680185:log-group:/aws/apigateway/greeter-http-prod-access"
+      ]
+    },
+    {
+      "Sid": "LogsDescribe",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogGroups"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ApiRead",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:GET"
+      ],
+      "Resource": [
+        "arn:aws:apigateway:eu-west-2::/apis/dhsuw1brrc",
+        "arn:aws:apigateway:eu-west-2::/apis/dhsuw1brrc/*"
+      ]
+    },
+    {
+      "Sid": "SnsRead",
+      "Effect": "Allow",
+      "Action": [
+        "sns:GetTopicAttributes",
+        "sns:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH"
+      ]
+    },
+    {
+      "Sid": "CloudWatchAlarms",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-CanarySuccessAlarm-1DPhumhqZm5b",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurn1hAlarm-3XpjlWXKHIJt",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurn5mAlarm-uno5ARnfS22I",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-Http5xxAlarm-HUiYDfFasT4m",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-HttpLatencyP95Alarm-CwXju4Yi0h4E",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurn30mAlarm-uc39K1g9E33W",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurn6hAlarm-cE7kArmly5Ha",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurnPageAlarm-6WsXZ810JFG2",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurnTicketAlarm-UWcbAqFfMu16"
+      ]
+    },
+    {
+      "Sid": "CloudWatchSloDashboard",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:GetDashboard"
+      ],
+      "Resource": [
+        "arn:aws:cloudwatch::757721680185:dashboard/greeter-http-prod-slo"
+      ]
+    },
+    {
+      "Sid": "CanaryBucketRead",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket",
+        "s3:GetBucketPolicy",
+        "s3:GetBucketAcl",
+        "s3:GetBucketCORS",
+        "s3:GetBucketWebsite",
+        "s3:GetBucketVersioning",
+        "s3:GetAccelerateConfiguration",
+        "s3:GetBucketRequestPayment",
+        "s3:GetBucketLogging",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:GetEncryptionConfiguration",
+        "s3:GetBucketObjectLockConfiguration",
+        "s3:GetBucketTagging",
+        "s3:GetBucketLocation",
+        "s3:GetBucketPublicAccessBlock"
+      ],
+      "Resource": [
+        "arn:aws:s3:::greeter-http-prod-canaryartifactsbucket-zfutxzcru1t1"
+      ]
+    },
+    {
+      "Sid": "CanaryRead",
+      "Effect": "Allow",
+      "Action": [
+        "synthetics:GetCanary",
+        "synthetics:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:aws:synthetics:eu-west-2:757721680185:canary:greeter-http-prod"
+      ]
+    }
+  ]
+}

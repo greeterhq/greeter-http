@@ -222,6 +222,88 @@ most 3600 seconds.
    Check: neither file exists.
    If it fails: delete them by hand.
 
+## Adopt the shared roles
+
+Moves the GitHub OIDC roles into the Terraform root `infra/terraform/shared`
+(change `adopt-shared-roles`): `greeter-http-cd-deploy` becomes the prod CD
+role, trusted only for the `prod` environment; `greeter-http-cd-stage` is
+created for the `stage` environment; `greeter-http-slo-report` is adopted
+unchanged. Run Terraform only as `terraform -chdir=infra/terraform/shared ...`,
+written `TFS` below. The files are `tmp/shared.tfplan` and
+`tmp/plan-shared.json`. Before `deploy-with-terraform` merges, CD stays disabled:
+after the apply, no CD role can run `sam deploy`, and `greeter-http-cd-deploy`
+no longer accepts a stage token.
+
+1. Check that only `main` and release tags can use the CD roles. For each of
+   `stage` and `prod`, run
+   `gh api repos/greeterhq/greeter-http/environments/<env> --jq .deployment_branch_policy`
+   and
+   `gh api repos/greeterhq/greeter-http/environments/<env>/deployment-branch-policies --jq '[.branch_policies[] | {name, type}]'`.
+   These calls reach GitHub, not AWS.
+   Check: `custom_branch_policies` is `true`, and the policies are exactly
+   `{"name":"main","type":"branch"}` and `{"name":"v*","type":"tag"}` for both
+   environments.
+   If it fails: stop. Fix the environment's deployment branch policy in the
+   repository settings first; nothing in AWS has changed.
+
+2. Rehearse the plan:
+   `TFS init -reconfigure -backend-config=backend/shared.hcl`, then
+   `TFS plan -var-file=shared.tfvars -out="$PWD/tmp/shared.tfplan"`, then
+   `TFS show -json "$PWD/tmp/shared.tfplan" > "$PWD/tmp/plan-shared.json"`.
+   Check: the plan succeeds, so every policy-file validation (T4, T5, path)
+   passed.
+   If it fails: do not apply. A validation error names the policy file and the
+   rule; fix the file in a branch and plan again.
+
+3. Gate the plan: `bin/tf-plan-check --shared "$PWD/tmp/plan-shared.json"`.
+   Check: it exits 0 and prints `plan-check: import 4, add 2, change 2, destroy 0`.
+   If it fails: do not apply. Each line names a resource and the action or
+   attributes the gate refuses; fix the root and plan again.
+
+4. Review the plan: `TFS show "$PWD/tmp/shared.tfplan"`.
+   Check: the prod role's `assume_role_policy` keeps only the `environment:prod`
+   subject, its inline policy becomes `policies/cd-deploy-prod.json`, the stage
+   role trusts only `environment:stage` with `policies/cd-deploy-stage.json`, and
+   the SLO role and its policy show no change.
+   If it fails: do not apply. Remove the plan files (step 7) and fix the root.
+
+5. Apply from main. After the change has merged, check out `main`, plan again
+   with `-out="$PWD/tmp/shared.tfplan"`, write `tmp/plan-shared.json` as in
+   step 2, gate it as in step 3, then `TFS apply "$PWD/tmp/shared.tfplan"`.
+   Check: 4 imported, 2 added, 2 changed, 0 destroyed, and a second
+   `TFS plan -var-file=shared.tfvars` shows no changes.
+   If it fails: run the plan again and read the error. To roll back, put back the
+   old policy and trust from git history or `infra/terraform/inventory/shared.json`
+   with `aws iam put-role-policy` and `aws iam update-assume-role-policy`, delete
+   `greeter-http-cd-stage`, and remove the shared state.
+
+6. Check both CD policies with the policy simulator. Neither CD role can be
+   assumed from a workstation, so this replaces a plan made as the role. For
+   each role (`arn:aws:iam::757721680185:role/greeter-http-cd-deploy` with
+   `greeter-http-prod.json`, and `arn:aws:iam::757721680185:role/greeter-http-cd-stage`
+   with `greeter-http-stage.json`), run
+   `aws iam simulate-principal-policy --policy-source-arn <role arn> --action-names <actions> --resource-arns <arns> --query 'EvaluationResults[].[EvalActionName,EvalResourceName,EvalDecision]' --output table`
+   for every action of its policy on the ARNs in its inventory. Add
+   `--context-entries ContextKeyName=kms:ViaService,ContextKeyValues=lambda.eu-west-2.amazonaws.com,ContextKeyType=string`
+   for the KMS actions, also `ContextKeyName=kms:GrantIsForAWSResource,ContextKeyValues=true,ContextKeyType=boolean`
+   for `kms:CreateGrant`, and
+   `ContextKeyName=iam:PassedToService,ContextKeyValues=lambda.amazonaws.com,ContextKeyType=string`
+   for `iam:PassRole`. Then run it for a sample that must be denied:
+   `lambda:DeleteFunction` and `dynamodb:DeleteTable` on its own ARNs,
+   `lambda:UpdateFunctionCode` on the other environment's function, and
+   `s3:GetObject` on `arn:aws:s3:::greeterhq-tfstate-757721680185-eu-west-2/greeter-http/shared.tfstate`
+   and on the other environment's state object. It is read-only.
+   Check: every allowed case shows `allowed` and every sample case shows
+   `implicitDeny`.
+   If it fails: an unexpected `implicitDeny` on a read means the policy misses
+   that action: add it to the policy file in a branch and go through steps 2 to 5
+   again. An unexpected `allowed` means the policy is too wide: roll back as in
+   step 5 and fix the file.
+
+7. Remove the plan files: `rm -f "$PWD/tmp/shared.tfplan" "$PWD/tmp/plan-shared.json"`.
+   Check: neither file exists.
+   If it fails: delete them by hand.
+
 ## After both cutovers
 
 Leave `cd.yml` disabled. Enable it again only after `deploy-with-terraform` has

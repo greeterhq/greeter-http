@@ -1,0 +1,14 @@
+output "cd_prod_role_arn" {
+  description = "ARN of the prod CD role, greeter-http-cd-deploy."
+  value       = module.cd_prod_role.role_arn
+}
+
+output "cd_stage_role_arn" {
+  description = "ARN of the stage CD role, greeter-http-cd-stage."
+  value       = module.cd_stage_role.role_arn
+}
+
+output "slo_report_role_arn" {
+  description = "ARN of the SLO report role, greeter-http-slo-report."
+  value       = module.slo_report_role.role_arn
+}

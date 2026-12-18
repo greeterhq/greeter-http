@@ -196,7 +196,7 @@ every Monday and uploads `slo-report` (`tmp/slo-report.json`): per SLO the
 objective, `sli`, `budget_remaining` (negative when overspent) and the 1h and 6h
 burn rates. Run it by hand with the workflow's manual dispatch. The 28-day
 figures fill in over four weeks after the `Stack` dimension appears. The role
-and variables it needs are in `infra/slo-report-role.md`.
+and variables it needs are in `infra/terraform/shared/policies/README.md`.
 
 **Limits.**
 

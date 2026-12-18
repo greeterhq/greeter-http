@@ -30,6 +30,20 @@
 # maps): only addresses, actions and attribute names, plus the planned Lambda
 # source_code_hash, a public hash the operator compares with bin/package-lambda.
 #
+# Shared mode, for the first plan of infra/terraform/shared
+# (adopt-shared-roles design.md D5):
+#
+#   terraform -chdir=infra/terraform/shared show -json "$PWD/tmp/shared.tfplan" > tmp/plan-shared.json
+#   bin/tf-plan-check --shared tmp/plan-shared.json
+#
+# Exits 0 only when the four live resources (the prod CD role, the SLO report
+# role and their inline policies) are each imported and nothing else is; the
+# only creates are module.cd_stage_role's role and policy; the only updates are
+# the prod CD role's assume_role_policy and its policy's policy; and nothing is
+# deleted or replaced. The SLO role and its policy must have no change. The
+# expected summary is "import 4, add 2, change 2, destroy 0". Failure lines
+# have the same form and the same rule: no plan value is printed.
+#
 # Exit codes: 0 pass, 1 the gate fails, 2 the plan cannot be read.
 # Standard library only.
 
@@ -103,8 +117,10 @@ module TfPlanCheck
 
   module_function
 
-  def call(path, out: $stdout, err: $stderr)
+  def call(path, out: $stdout, err: $stderr, mode: :adoption)
     changes = load(path)
+    return TfPlanCheckShared.call(changes, out: out, err: err) if mode == :shared
+
     counts = { import: 0, add: 0, change: 0, destroy: 0 }
     failures = []
     hash = nil
@@ -225,10 +241,106 @@ module TfPlanCheck
   end
 end
 
+# The gate on the shared root's first plan (adopt-shared-roles design.md D5):
+# the four live resources imported, the stage CD role and its policy the only
+# creates, and the prod CD role's trust and policy the only updates. It reuses
+# TfPlanCheck's attribute helpers and its rule that no plan value is printed.
+# A second top-level module keeps TfPlanCheck under the module length limit;
+# bin/tf-plan-check stays one standalone script, as it was.
+module TfPlanCheckShared # rubocop:disable Style/OneClassPerFile
+  IMPORTS = %w[
+    module.cd_prod_role.aws_iam_role.this
+    module.cd_prod_role.aws_iam_role_policy.this
+    module.slo_report_role.aws_iam_role.this
+    module.slo_report_role.aws_iam_role_policy.this
+  ].freeze
+  CREATES = %w[
+    module.cd_stage_role.aws_iam_role.this
+    module.cd_stage_role.aws_iam_role_policy.this
+  ].freeze
+  UPDATES = {
+    'module.cd_prod_role.aws_iam_role.this' => %w[assume_role_policy],
+    'module.cd_prod_role.aws_iam_role_policy.this' => %w[policy]
+  }.freeze
+
+  module_function
+
+  def call(changes, out:, err:)
+    counts = { import: 0, add: 0, change: 0, destroy: 0 }
+    managed = changes.reject { |resource| resource['mode'] == 'data' }
+    failures = managed.flat_map { |resource| classify(resource, counts) } + missing_imports(managed)
+    out.puts "plan-check: import #{counts[:import]}, add #{counts[:add]}, change #{counts[:change]}, " \
+             "destroy #{counts[:destroy]}"
+    failures.each { |line| err.puts line }
+    failures.empty? ? 0 : 1
+  end
+
+  # Counts one resource change and returns its failure lines.
+  def classify(resource, counts)
+    change = resource['change'] || {}
+    address = resource['address'].to_s
+    shown = TfPlanCheck.printable(address)
+    import_failures(address, shown, change, counts) + action_failures(address, shown, change, counts)
+  end
+
+  def import_failures(address, shown, change, counts)
+    return [] unless change['importing']
+
+    counts[:import] += 1
+    IMPORTS.include?(address) ? [] : ["#{shown}: import not expected"]
+  end
+
+  def action_failures(address, shown, change, counts)
+    case action(change)
+    when :replace then replace_failure(shown, change, counts)
+    when :create then create_failure(address, shown, change, counts)
+    when :delete then (counts[:destroy] += 1) && ["#{shown}: delete"]
+    when :update then (counts[:change] += 1) && update_failures(address, shown, change)
+    else []
+    end
+  end
+
+  def action(change)
+    actions = Array(change['actions'])
+    return :replace if actions.include?('create') && actions.include?('delete')
+
+    { ['create'] => :create, ['delete'] => :delete, ['update'] => :update }[actions]
+  end
+
+  def replace_failure(shown, change, counts)
+    counts[:add] += 1
+    counts[:destroy] += 1
+    ["#{shown}: replace #{TfPlanCheck.replace_attributes(change).join(', ')}".rstrip]
+  end
+
+  def create_failure(address, shown, change, counts)
+    counts[:add] += 1
+    CREATES.include?(address) && !change['importing'] ? [] : ["#{shown}: create"]
+  end
+
+  # An update passes only on the two prod CD role addresses, changing only
+  # their allowed attribute; the line names every other attribute.
+  def update_failures(address, shown, change)
+    allowed = UPDATES.fetch(address, [])
+    names = (TfPlanCheck.changed_attributes(change) - allowed).map { |name| TfPlanCheck.printable(name) } +
+            (TfPlanCheck.unknown_attributes(change) - allowed).map do |name|
+              "#{TfPlanCheck.printable(name)} (known after apply)"
+            end
+    names.empty? ? [] : ["#{shown}: update #{names.join(', ')}"]
+  end
+
+  def missing_imports(changes)
+    imported = changes.filter_map { |resource| resource['address'] if resource.dig('change', 'importing') }
+    (IMPORTS - imported).map { |address| "#{TfPlanCheck.printable(address)}: import missing" }
+  end
+end
+
 if $PROGRAM_NAME == __FILE__
-  if ARGV.size != 1
-    warn 'usage: bin/tf-plan-check PLAN_JSON'
+  args = ARGV.dup
+  mode = args.first == '--shared' ? (args.shift && :shared) : :adoption
+  if args.size != 1 || args.first.start_with?('-')
+    warn 'usage: bin/tf-plan-check [--shared] PLAN_JSON'
     exit 2
   end
-  exit TfPlanCheck.call(ARGV.first)
+  exit TfPlanCheck.call(args.first, mode: mode)
 end
