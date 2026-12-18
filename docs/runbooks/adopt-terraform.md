@@ -295,6 +295,11 @@ no longer accepts a stage token.
    `lambda:UpdateFunctionCode` on the other environment's function, and
    `s3:GetObject` on `arn:aws:s3:::greeterhq-tfstate-757721680185-eu-west-2/greeter-http/shared.tfstate`
    and on the other environment's state object. It is read-only.
+   The simulator is not evidence for `cloudwatch:DescribeAlarms`: it reported
+   `allowed` on the composite alarms' ARNs while the first Terraform CD run was
+   denied on `arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*`. For that
+   action, and for any denial the simulator does not reproduce, CloudTrail is
+   the evidence: the denied event names the resource the call was evaluated on.
    Check: every allowed case shows `allowed` and every sample case shows
    `implicitDeny`.
    If it fails: an unexpected `implicitDeny` on a read means the policy misses
@@ -305,6 +310,56 @@ no longer accepts a stage token.
 7. Remove the plan files: `rm -f "$PWD/tmp/shared.tfplan" "$PWD/tmp/plan-shared.json"`.
    Check: neither file exists.
    If it fails: delete them by hand.
+
+## Apply a change to the CD policies
+
+Applies a change to `policies/cd-deploy-stage.json` or `cd-deploy-prod.json`,
+such as change `read-composite-alarms`, which gives each CD role
+`cloudwatch:DescribeAlarms` on `alarm:*` so CD can refresh the composite
+alarms. You apply the shared root yourself, from `main`; CD never does. There is
+no tool gate for this plan: `bin/tf-plan-check --shared` accepts only the
+adoption plan, so you review the plan by eye. `TFS` is as in "Adopt the shared
+roles", and every file is under `tmp/`.
+
+1. Plan from main: after the change has merged, check out `main`, then
+   `TFS init -reconfigure -backend-config=backend/shared.hcl` and
+   `TFS plan -var-file=shared.tfvars -out="$PWD/tmp/shared.tfplan"`.
+   Check: the plan succeeds (every policy-file validation passed) and shows
+   `0 to add, 2 to change, 0 to destroy`.
+   If it fails: do not apply. A validation error names the policy file and the
+   rule; fix the file in a branch, merge, and plan again.
+
+2. Review the plan by eye: `TFS show "$PWD/tmp/shared.tfplan"`.
+   Check: the only changes are the `policy` of
+   `module.cd_stage_role.aws_iam_role_policy.this` and of
+   `module.cd_prod_role.aws_iam_role_policy.this`, and each diff only removes
+   `cloudwatch:DescribeAlarms` from `CloudWatchAlarms` and adds the statement
+   `CloudWatchDescribeAlarms` with `cloudwatch:DescribeAlarms` on
+   `arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*`. No role, trust policy or
+   SLO resource changes.
+   If it fails: do not apply. Remove the plan file (step 5) and find out why
+   the plan differs from the merged policy files.
+
+3. Apply the reviewed plan: `TFS apply "$PWD/tmp/shared.tfplan"`, then
+   `TFS plan -var-file=shared.tfvars` again.
+   Check: the apply reports 0 added, 2 changed, 0 destroyed, and the second
+   plan shows no changes.
+   If it fails: read the error; nothing else has changed. To roll back, revert
+   the change on `main` and go through steps 1 to 3 again.
+
+4. Re-run the failed jobs of the v0.5.33 CD run:
+   `gh run rerun 50374859632 --failed --repo greeterhq/greeter-http`.
+   Check: in the re-run, "Terraform plan (stage)" of `deploy-stage` refreshes
+   both composite alarms (`fast_burn_page` and `slow_burn_ticket`) and the plan
+   gate passes.
+   If it fails: nothing was applied. If the plan fails with another
+   `AccessDenied`, find the denied event in CloudTrail and fix the policy as
+   `policies/README.md` says ("If a deploy fails with AccessDenied"), then go
+   through steps 1 to 4 again.
+
+5. Remove the plan file: `rm -f "$PWD/tmp/shared.tfplan"`.
+   Check: the file does not exist.
+   If it fails: delete it by hand.
 
 ## Deploy and roll back with Terraform
 

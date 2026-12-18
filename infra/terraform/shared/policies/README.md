@@ -32,9 +32,11 @@ Alarms, the dashboard, the canary and the table are changed by the user from
 main.
 
 One role per environment means a token for the `stage` environment can reach
-no prod resource: no statement in `cd-deploy-stage.json` names a prod ARN, and
-the other way round. Every ARN comes from
-`infra/terraform/inventory/greeter-http-<env>.json`.
+no prod resource, with one read-only exception: `CloudWatchDescribeAlarms`
+lets each role describe every alarm in the account, the other environment's
+included (see below). Apart from that statement and `LogsDescribe`, no
+statement in `cd-deploy-stage.json` names a prod ARN, and the other way round.
+Every named ARN comes from `infra/terraform/inventory/greeter-http-<env>.json`.
 
 | Sid | Why |
 |---|---|
@@ -54,7 +56,8 @@ the other way round. Every ARN comes from
 | `LogsDescribe` | `logs:DescribeLogGroups` on `*`: the action has no resource-level scope (T4). It is the only `Resource "*"` statement. |
 | `ApiRead` | `apigateway:GET` on the environment's HTTP API and its sub-resources. |
 | `SnsRead` | Refresh the paging topic. |
-| `CloudWatchAlarms` | Read the environment's nine alarms. |
+| `CloudWatchAlarms` | `cloudwatch:ListTagsForResource`: the tags of the environment's nine alarms. |
+| `CloudWatchDescribeAlarms` | `cloudwatch:DescribeAlarms` on `arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*`, and nothing else. The refresh of a composite alarm is authorized against `alarm:*`: CloudTrail recorded the AccessDenied of the first Terraform CD run (v0.5.33) on that resource although all nine alarm ARNs were allowed, so no narrower resource works. The action is read-only. Besides the T4 statement, it is the only statement whose resource reaches beyond the environment; no other action gets a wildcard resource for it (change `read-composite-alarms`, design.md R1). |
 | `CloudWatchSloDashboard` | Read the environment's SLO dashboard. |
 | `CanaryBucketRead` | `s3:ListBucket` (the provider's existence check) and the bucket reads of the canary artifacts bucket, each named. |
 | `CanaryRead` | Refresh the canary. |
@@ -77,9 +80,17 @@ and `spec/infra/slo_iam_spec.rb` checks the CloudWatch statements.
 
 The read list was derived from the resources the service root manages, and
 checked with `aws iam simulate-principal-policy`
-(`docs/runbooks/adopt-terraform.md`). If a CD plan fails with `AccessDenied` on
-a read action, add that action, scoped to the exact ARN, to the statement of
-its service in both files, and apply the shared root from main.
+(`docs/runbooks/adopt-terraform.md`). The simulator is not evidence for every
+action: it reported `allowed` for `cloudwatch:DescribeAlarms` on the composite
+alarms while the real call was denied. CloudTrail is the evidence: find the
+denied event and read the resource it was evaluated on.
+
+If a CD plan fails with `AccessDenied` on a read action, add that action,
+scoped to the exact ARN, to the statement of its service in both files, unless
+CloudTrail shows the denial on a wildcard resource. Only then give the action a
+statement of its own on exactly that wildcard resource, as
+`CloudWatchDescribeAlarms` does, and record why. Then apply the shared root
+from main.
 
 ## The SLO report role
 

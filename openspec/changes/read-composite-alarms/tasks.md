@@ -20,18 +20,18 @@ Files: `spec/support/cd_deploy_policy_check.rb` and
 
 ## 2. The CD policies
 
-- [ ] 2.1 In `infra/terraform/shared/policies/cd-deploy-stage.json` and `cd-deploy-prod.json`, remove `cloudwatch:DescribeAlarms` from `CloudWatchAlarms` and add the statement `CloudWatchDescribeAlarms` of design.md D1 right after it. Change no other statement. Verify `spec/infra/cd_deploy_policy_spec.rb` and `spec/infra/slo_iam_spec.rb` pass, and that `git diff` of each file shows only those two edits.
+- [x] 2.1 In `infra/terraform/shared/policies/cd-deploy-stage.json` and `cd-deploy-prod.json`, remove `cloudwatch:DescribeAlarms` from `CloudWatchAlarms` and add the statement `CloudWatchDescribeAlarms` of design.md D1 right after it. Change no other statement. Verify `spec/infra/cd_deploy_policy_spec.rb` and `spec/infra/slo_iam_spec.rb` pass, and that `git diff` of each file shows only those two edits.
 
 ## 3. Docs
 
-- [ ] 3.1 In `infra/terraform/shared/policies/README.md`: add `CloudWatchDescribeAlarms` to the Sid table, with the reason (CloudTrail records the denial on `alarm:*`, design.md R1); change `CloudWatchAlarms` to "the tags of the environment's nine alarms"; reword "no statement in `cd-deploy-stage.json` names a prod ARN" so it names this one read-only exception; and change "If a deploy fails with AccessDenied" to scope a fix to the exact ARN unless CloudTrail shows the denial on a wildcard resource, and to say the simulator is not evidence for `cloudwatch:DescribeAlarms`. Verify `git grep -n 'CloudWatchDescribeAlarms' -- infra/terraform/shared/policies/README.md` finds the table row.
-- [ ] 3.2 In `docs/runbooks/adopt-terraform.md`, "Adopt the shared roles" step 6: say that the simulator wrongly reports `allowed` for `cloudwatch:DescribeAlarms`, so it is not evidence for that action, and that CloudTrail is. Verify `spec/docs/adopt_terraform_docs_spec.rb` and `spec/docs/deploy_with_terraform_docs_spec.rb` pass.
-- [ ] 3.3 Add to the runbook a note, after "Adopt the shared roles", that the user applies this policy change: plan the shared root from `main` with `TFS`, review the plan by eye because `bin/tf-plan-check --shared` accepts only the adoption plan (its only changes must be the `policy` of the two CD role policies), apply it, then re-run CD for v0.5.33. Give each numbered step a "Check" line and an "If it fails" line, and keep every file under `tmp/`. Verify the runbook doc specs of 3.2 pass.
+- [x] 3.1 In `infra/terraform/shared/policies/README.md`: add `CloudWatchDescribeAlarms` to the Sid table, with the reason (CloudTrail records the denial on `alarm:*`, design.md R1); change `CloudWatchAlarms` to "the tags of the environment's nine alarms"; reword "no statement in `cd-deploy-stage.json` names a prod ARN" so it names this one read-only exception; and change "If a deploy fails with AccessDenied" to scope a fix to the exact ARN unless CloudTrail shows the denial on a wildcard resource, and to say the simulator is not evidence for `cloudwatch:DescribeAlarms`. Verify `git grep -n 'CloudWatchDescribeAlarms' -- infra/terraform/shared/policies/README.md` finds the table row.
+- [x] 3.2 In `docs/runbooks/adopt-terraform.md`, "Adopt the shared roles" step 6: say that the simulator wrongly reports `allowed` for `cloudwatch:DescribeAlarms`, so it is not evidence for that action, and that CloudTrail is. Verify `spec/docs/adopt_terraform_docs_spec.rb` and `spec/docs/deploy_with_terraform_docs_spec.rb` pass.
+- [x] 3.3 Add to the runbook a note, after "Adopt the shared roles", that the user applies this policy change: plan the shared root from `main` with `TFS`, review the plan by eye because `bin/tf-plan-check --shared` accepts only the adoption plan (its only changes must be the `policy` of the two CD role policies), apply it, then re-run CD for v0.5.33. Give each numbered step a "Check" line and an "If it fails" line, and keep every file under `tmp/`. Verify the runbook doc specs of 3.2 pass.
 
 ## 4. Verify and docs
 
-- [ ] 4.1 Run `bundle exec rspec` and `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` with `GREETER_BASE_URL` and `DYNAMODB_ENDPOINT` unset, and verify 0 failures.
-- [ ] 4.2 Run `bundle exec cucumber` with `GREETER_BASE_URL` unset and verify that every scenario passes or is a skipped `@smoke` scenario.
-- [ ] 4.3 Run `bundle exec rubocop` and verify no offenses.
-- [ ] 4.4 Run `bin/tf-check` without AWS credentials and verify exit 0, and that checkov on `infra/terraform/shared` reports no finding it did not report before this change.
-- [ ] 4.5 Run `openspec validate read-composite-alarms --strict` and `openspec validate --all --strict`, and verify both pass.
+- [x] 4.1 Run `bundle exec rspec` and `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` with `GREETER_BASE_URL` and `DYNAMODB_ENDPOINT` unset, and verify 0 failures.
+- [x] 4.2 Run `bundle exec cucumber` with `GREETER_BASE_URL` unset and verify that every scenario passes or is a skipped `@smoke` scenario.
+- [x] 4.3 Run `bundle exec rubocop` and verify no offenses.
+- [x] 4.4 Run `bin/tf-check` without AWS credentials and verify exit 0, and that checkov on `infra/terraform/shared` reports no finding it did not report before this change.
+- [x] 4.5 Run `openspec validate read-composite-alarms --strict` and `openspec validate --all --strict`, and verify both pass.
