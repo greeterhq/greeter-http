@@ -1,4 +1,54 @@
 fileignoreconfig:
+- filename: infra/terraform/shared/policies/README.md
+  checksum: 501697dbd427d6e1b2a7f850bc236585b97feb35fc5812b8d1d7a79fc2e238a6
+- filename: infra/terraform/shared/variables.tf
+  checksum: e5dd1d1c58561e55c4b89329a87381f9884f3d58dd96cb3f03cc0a92afc78874
+- filename: infra/terraform/shared/policies/cd-deploy-prod.json
+  checksum: 463238da9a6aad627b45e9ec78f8ac19991c0ef806ad3a1b9383e8c2a9714260
+- filename: infra/terraform/shared/policies/cd-deploy-stage.json
+  checksum: bd0c5eb80a72195cfa7c749ff06bc4afbbecced2582957a6e69d3b21709acdb0
+- filename: infra/terraform/shared/backend/shared.hcl
+  checksum: 9efa88618f419397271d7a55894c72d8df8e004da42aea85a9b5181f81b71c81
+- filename: infra/terraform/shared/shared.tfvars
+  checksum: eda392f2b3511d0266f283dbeee53cac7e7b76ff8a91e360c4b84d6aea303b8d
+- filename: infra/terraform/shared/.terraform.lock.hcl
+  checksum: 650056557c97af8856c80bfd0dd3e3cff10a501a8279bfd33e46aa228466a9fb
+- filename: infra/terraform/shared/main.tf
+  checksum: d1b3d2dbeac6770c2e3a6664b0c43951670a7a99f83e2f7525965d82465411e7
+- filename: spec/support/cd_deploy_policy_check.rb
+  checksum: a7a0f8726da906030c8c6378cdc997c22f64eca13b596b65fe8828efad83f08e
+- filename: spec/infra/cd_deploy_policy_spec.rb
+  checksum: 1cf19964f7ae54474e1f7addbacde47014a13efb0f46271bf32969ce09b9dbd0
+- filename: spec/infra/terraform_shared_tests_spec.rb
+  checksum: 851d02eb3c93b0105179d912fc7127ff131264f508818ae4886392c3ad540bbb
+- filename: infra/terraform/shared/tests/fixtures/t5-passrole-prod-function-role.json
+  checksum: feec1abe36f3046f2d0d2ac7be173b143dea5bceac3925a482f566cac14dfed0
+- filename: infra/terraform/shared/tests/fixtures/t5-passrole-prod-canary-role.json
+  checksum: d077ee4f83ddb485bea4e7d35f3458e751e09a7dab66a4da1636a7d60d9c3fe9
+- filename: infra/terraform/shared/tests/passrole-is-limited-to-its-own-function-role-t5.tftest.hcl
+  checksum: bd3c4b7da6ef49321c9e70b9ae914d9f625d7eb771642086058cd2387f7e132a
+- filename: infra/terraform/shared/tests/resource-star-is-limited-to-unscopable-actions-t4.tftest.hcl
+  checksum: cf76184295cb32b5b678f4fb827a6b3dd97a038d752c4f02fe1e08f50cd6d824
+- filename: infra/terraform/shared/tests/fixtures/t5-passrole-stage-canary-role.json
+  checksum: acf9fbba5e18f2b6ca738d7fe8327943ec6ca5b10d2d0463b845c6f26b5bfe2a
+- filename: infra/terraform/shared/tests/a-broad-or-unconditioned-passrole-fails-the-plan-t5.tftest.hcl
+  checksum: 62bf27a2dbb0d33fad47f880f82db0b4e6a1159e01975b0405f66b75806bbc8b
+- filename: infra/terraform/shared/tests/fixtures/t5-passrole-role-wildcard.json
+  checksum: 9c5590ed2916498611f6626365c3dc915d518c9ad946c4356c315777b55293d9
+- filename: infra/terraform/shared/tests/fixtures/t5-passrole-stage-function-role.json
+  checksum: 9bd9b66fc8ed3060f2a857f13c3e5ee07a2a330a913c1b82d7dbf48a8165c41c
+- filename: spec/infra/terraform_shared_root_spec.rb
+  checksum: ae2a189e30b707f1f1a77d9c756024472b850e44e5f102b52f760e59b33e04b9
+- filename: openspec/changes/adopt-shared-roles/design.md
+  checksum: 7c0aecf1f1895bc77b27135e869a64868d4369815fb6f539941e1504d069e65c
+- filename: openspec/changes/adopt-shared-roles/tasks.md
+  checksum: d32234513725c775673e68945a163092495196a126bbd97936c07a73e7992e08
+- filename: openspec/changes/adopt-shared-roles/specs/terraform-stack/spec.md
+  checksum: d80fa3ae7f265c1cb21b9b413528fc080f9efb96fa132d7707569ae05a7a7152
+- filename: openspec/changes/adopt-shared-roles/specs/shared-iam-roles/spec.md
+  checksum: 47bbba1df84dce7398615821ee41a3c2e88de461fbd62db100c037fb0de8f395
+- filename: openspec/changes/adopt-shared-roles/proposal.md
+  checksum: b59389a9b3db99fa1079b74976ee2394261c4fae314cdfd1ab99f5ecea800b5a
 - filename: openspec/specs/terraform-cutover/spec.md
   checksum: 4d65d3674dbb9f54f00e860089fe6713240b6abd49db67c7eec71e9b2fcb1bcf
 - filename: openspec/specs/terraform-stack/spec.md
@@ -6,7 +56,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: 20611cada6247214914bda878e90f9bf864069cdd3a09627a45cce523290a6e4
+  checksum: 7f23f1fb639714774f6eee7059cc4e97383233f1d22be6f31bd05352a4dc51b2
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars
@@ -18,7 +68,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/prod.tfvars
   checksum: d260271e2d91932257b24409331ce1520d94d2ee8491866e57e469fcfd965ab0
 - filename: bin/tf-plan-check
-  checksum: 562d0296159054b3478874c4daf5aa16a80ab11565c79d5329adb0750a920272
+  checksum: 6aebebfac3a36f10cef0ef94e7baede50bbd701829fe947669b90d77f0190a4e
 - filename: bin/data-snapshot
   checksum: a1fbf9078b4f3a8e7804834fed6b59fc574f8505524ae273984b7a78da9d7497
 - filename: bin/tf-check
@@ -48,7 +98,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/tests/physical-names-match-the-inventory.tftest.hcl
   checksum: 177878a74bedd390ca235094c4214d43c7ca067def975de537207f46dbc49459
 - filename: spec/bin/tf_check_spec.rb
-  checksum: a908139ce5c6e5ec2b553770f6f2d8a43ca6f02c793ca762f8fbc1bbec788aae
+  checksum: 2d95d808a5f0d06d966cfc7ef7d426a3f4a829f40d9f7c8b0354c0e1a39c2c70
 - filename: infra/terraform/greeter-http/tests/logs-table-and-api-stage-settings-match-the-inventory.tftest.hcl
   checksum: 5a97ca9d5f0e082a52d8d98eff1160e62d052c2f1b5040ea0a95460a3fd98398
 - filename: infra/terraform/greeter-http/tests/tags-match-the-inventory.tftest.hcl
@@ -195,8 +245,6 @@ fileignoreconfig:
   checksum: 8a53a245f11f6278c458910d947564839734d7236eb851e9e8299b76b0c92abb
 - filename: features/support/repo_trace.rb
   checksum: 6791e1c32a52f74d148b824aee5c29631bd7ad46bf54f437e32072686680f475
-- filename: infra/cd-deploy-policy.md
-  checksum: 806c075c7dff7ec7c7684fa2932b5157caf02ced78ccf3748d6bde10ca736b08
 - filename: infra/template.yaml
   checksum: c3a4be4d91566e46a2627aced8798d04c3a82abe7332f73a4a8d22761bbd06d2
 - filename: lib/greeter_http/adapters/disabled_greeting_counter.rb

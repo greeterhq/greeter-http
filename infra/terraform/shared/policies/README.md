@@ -1,0 +1,104 @@
+# Policies of the GitHub OIDC roles
+
+The inline policies of the three roles that the shared root
+`infra/terraform/shared` manages. Terraform attaches each file with the
+`github-oidc-role` module (greeter-infra-modules v0.1.0); nobody attaches them
+by hand. The trust policies are not files: the module builds each one from the
+role's subjects in `shared.tfvars`, with `StringEquals` on the subject and the
+`sts.amazonaws.com` audience.
+
+| File | Role | Trusted subject |
+|---|---|---|
+| `cd-deploy-prod.json` | `greeter-http-cd-deploy` (prod CD) | `...:environment:prod` |
+| `cd-deploy-stage.json` | `greeter-http-cd-stage` (stage CD) | `...:environment:stage` |
+| `slo-report.json` | `greeter-http-slo-report` | `...:ref:refs/heads/main` |
+
+Every subject starts with the immutable prefix
+`repo:greeterhq@343557488/greeter-http@1411751625` (this repository has
+`use_immutable_subject: true`).
+
+The files are pure IAM policy documents, with no comments, because IAM rejects
+any top-level key other than `Version`, `Id` and `Statement`. The rationale is
+here. The design is in `openspec/changes/adopt-shared-roles/design.md` (D4)
+until that change is archived.
+
+## The CD deploy policies
+
+Each CD role can run a Terraform deploy of `infra/terraform/greeter-http` in its
+own environment and nothing more: read and refresh every resource of that
+environment, update its Lambda function's code and configuration, and read and
+write its own state. It cannot create, change or delete any other resource.
+Alarms, the dashboard, the canary and the table are changed by the user from
+main.
+
+One role per environment means a token for the `stage` environment can reach
+no prod resource: no statement in `cd-deploy-stage.json` names a prod ARN, and
+the other way round. Every ARN comes from
+`infra/terraform/inventory/greeter-http-<env>.json`.
+
+| Sid | Why |
+|---|---|
+| `StateRead` | `s3:ListBucket` on the state bucket, only for keys under `greeter-http/<env>.tfstate`. |
+| `StateObjects` | Read and write the environment's state object and its `.tflock` file. |
+| `StateLocks` | `s3:DeleteObject` on the `.tflock` file only: S3 locking deletes it to release the lock. It is the only delete in the policy. |
+| `LambdaRead` | The reads a refresh of the function makes. |
+| `LambdaDeploy` | `UpdateFunctionCode` and `UpdateFunctionConfiguration` on the environment's function only. |
+| `LambdaLayer` | Read the ADOT collector layer version the function uses. |
+| `PassFunctionRole` | `iam:PassRole` on the environment's function role only, with `iam:PassedToService` `lambda.amazonaws.com` (T5). No canary role: CD never updates the canary. |
+| `IamRead` | Refresh the function role and the canary role. |
+| `KmsRead` | Refresh the environment's KMS key. |
+| `KmsForLambda` | `kms:Decrypt` and `kms:Encrypt` on the key, only through Lambda (`kms:ViaService`). Lambda calls them as the caller to wrap and read the CMK-encrypted environment variables. |
+| `KmsGrantForLambda` | `kms:CreateGrant` on the key, only through Lambda and only for AWS resources (`kms:GrantIsForAWSResource`). It is a separate statement because that condition key is present only on grant requests, so it would deny `Encrypt` and `Decrypt` on a shared statement. |
+| `DynamoDbRead` | Refresh the table. |
+| `LogsRead` | Read the tags of the two log groups. |
+| `LogsDescribe` | `logs:DescribeLogGroups` on `*`: the action has no resource-level scope (T4). It is the only `Resource "*"` statement. |
+| `ApiRead` | `apigateway:GET` on the environment's HTTP API and its sub-resources. |
+| `SnsRead` | Refresh the paging topic. |
+| `CloudWatchAlarms` | Read the environment's nine alarms. |
+| `CloudWatchSloDashboard` | Read the environment's SLO dashboard. |
+| `CanaryBucketRead` | `s3:ListBucket` (the provider's existence check) and the bucket reads of the canary artifacts bucket, each named. |
+| `CanaryRead` | Refresh the canary. |
+
+The state bucket uses SSE-S3 (AES256), so no KMS permission is needed for
+state.
+
+The root's variable validations check both files on every plan:
+- the path starts with `policies/` or `tests/fixtures/` and has no `..`;
+- T4: a statement whose `Resource` is exactly `"*"` holds only
+  `logs:DescribeLogGroups`;
+- T5: `iam:PassRole` names exactly the environment's function role, with
+  `iam:PassedToService` `lambda.amazonaws.com`;
+- no action contains `*`, and no statement uses `NotAction` or `NotResource`.
+
+`spec/infra/cd_deploy_policy_spec.rb` checks every ARN against the inventories,
+and `spec/infra/slo_iam_spec.rb` checks the CloudWatch statements.
+
+### If a deploy fails with AccessDenied
+
+The read list was derived from the resources the service root manages, and
+checked with `aws iam simulate-principal-policy`
+(`docs/runbooks/adopt-terraform.md`). If a CD plan fails with `AccessDenied` on
+a read action, add that action, scoped to the exact ARN, to the statement of
+its service in both files, and apply the shared root from main.
+
+## The SLO report role
+
+`greeter-http-slo-report` is the read-only role that the weekly
+`.github/workflows/slo-report.yml` workflow assumes to run `bin/slo-report`.
+Set the repository variables `AWS_SLO_REPORT_ROLE_ARN`
+(`arn:aws:iam::757721680185:role/greeter-http-slo-report`) and `PROD_API_ID`.
+
+- **Trust.** The only subject is this repository's main branch. The workflow
+  uses no GitHub environment, because an environment changes the subject. The
+  condition fixes the branch, not the workflow, so any workflow on `main` with
+  `id-token: write` can assume the role; branch protection on `main` guards
+  that. A failing run with "Not authorized to perform
+  sts:AssumeRoleWithWebIdentity" means the subject GitHub sends differs from
+  `slo_report_subjects` in `shared.tfvars`.
+- **Permissions.** One action, `cloudwatch:GetMetricData`, on `*`. The action
+  supports no resource-level permission and no condition key that narrows the
+  namespace, so `*` is the narrowest scope. It cannot call CloudFormation, which
+  is why the workflow takes the API id from `PROD_API_ID`.
+- **Session.** One hour at most.
+
+`slo-report.json` equals the live policy, so its import changes nothing.

@@ -1,29 +1,39 @@
 # frozen_string_literal: true
 
-# Exact expectations for the IAM policies the add-slos change adds or changes, and
-# functions that return what differs. Each function returns an Array of messages
-# naming the file and the extra or missing item (empty when exact).
+require 'json'
+
+# Exact expectations for the SLO parts of the IAM policies in
+# infra/terraform/shared (adopt-shared-roles), and functions that return what
+# differs. Each function returns an Array of messages naming the file and the
+# extra or missing item (empty when exact).
 module SloIamCheck # rubocop:disable Metrics/ModuleLength
-  CD_FILE = 'infra/cd-deploy-policy.json'
-  REPORT_FILE = 'infra/slo-report-policy.json'
-  TRUST_FILE = 'infra/slo-report-trust-policy.json'
-  SLO_SIDS = %w[CloudWatchAlarms CloudWatchSloDashboard CloudWatchListDashboards].freeze
+  ROOT = File.expand_path('../..', __dir__)
+  REPORT_FILE = 'infra/terraform/shared/policies/slo-report.json'
+  TFVARS_FILE = 'infra/terraform/shared/shared.tfvars'
+  ENVIRONMENTS = %w[prod stage].freeze
+  SLO_SIDS = %w[CloudWatchAlarms CloudWatchSloDashboard].freeze
   PROVIDER = 'arn:aws:iam::757721680185:oidc-provider/token.actions.githubusercontent.com'
   # The immutable subject GitHub sends for this repository (use_immutable_subject: true).
   SUBJECT = 'repo:greeterhq@343557488/greeter-http@1411751625:ref:refs/heads/main'
   OLD_SUBJECT = 'repo:greeterhq/greeter-http:ref:refs/heads/main'
-  ALARM_ACTIONS = %w[
-    cloudwatch:PutMetricAlarm cloudwatch:PutCompositeAlarm cloudwatch:DeleteAlarms cloudwatch:DescribeAlarms
-    cloudwatch:TagResource cloudwatch:UntagResource cloudwatch:ListTagsForResource
-  ].freeze
-  DASHBOARD_ACTIONS = %w[cloudwatch:PutDashboard cloudwatch:GetDashboard cloudwatch:DeleteDashboards].freeze
-  DASHBOARDS = %w[
-    arn:aws:cloudwatch::757721680185:dashboard/greeter-http-stage-slo
-    arn:aws:cloudwatch::757721680185:dashboard/greeter-http-prod-slo
-  ].freeze
+  ALARM_ACTIONS = %w[cloudwatch:DescribeAlarms cloudwatch:ListTagsForResource].freeze
+  DASHBOARD_ACTIONS = %w[cloudwatch:GetDashboard].freeze
   FORBIDDEN_KEYS = %w[Condition NotAction NotResource NotPrincipal].freeze
 
   module_function
+
+  def cd_file(environment) = "infra/terraform/shared/policies/cd-deploy-#{environment}.json"
+
+  def inventory(name)
+    JSON.parse(File.read(File.join(ROOT, 'infra', 'terraform', 'inventory', "#{name}.json")))
+  end
+
+  def alarm_arns(environment)
+    inventory("greeter-http-#{environment}").fetch('alarms').values_at('MetricAlarms', 'CompositeAlarms')
+                                            .flatten.map { |alarm| alarm.fetch('AlarmArn') }
+  end
+
+  def dashboard_arn(environment) = "arn:aws:cloudwatch::757721680185:dashboard/greeter-http-#{environment}-slo"
 
   def golden_report_policy
     { 'Version' => '2012-10-17',
@@ -31,24 +41,26 @@ module SloIamCheck # rubocop:disable Metrics/ModuleLength
                         'Action' => ['cloudwatch:GetMetricData'], 'Resource' => '*' }] }
   end
 
-  def golden_trust_policy
-    { 'Version' => '2012-10-17',
-      'Statement' => [{ 'Effect' => 'Allow', 'Principal' => { 'Federated' => PROVIDER },
-                        'Action' => 'sts:AssumeRoleWithWebIdentity',
-                        'Condition' => { 'StringEquals' => {
-                          'token.actions.githubusercontent.com:aud' => 'sts.amazonaws.com',
-                          'token.actions.githubusercontent.com:sub' => SUBJECT
-                        } } }] }
+  def live_report_policy
+    inventory('shared').fetch('slo_report_role').fetch('inline_policies').fetch('greeter-http-slo-report')
   end
 
-  def golden_cd_statements
+  def live_report_subject
+    trust = inventory('shared').fetch('slo_report_role').fetch('role').fetch('AssumeRolePolicyDocument')
+    trust.fetch('Statement').first.dig('Condition', 'StringEquals', 'token.actions.githubusercontent.com:sub')
+  end
+
+  def golden_cd_statements(environment)
     [
-      { 'Sid' => 'CloudWatchAlarms', 'Effect' => 'Allow', 'Action' => ALARM_ACTIONS, 'Resource' => '*' },
+      { 'Sid' => 'CloudWatchAlarms', 'Effect' => 'Allow', 'Action' => ALARM_ACTIONS,
+        'Resource' => alarm_arns(environment) },
       { 'Sid' => 'CloudWatchSloDashboard', 'Effect' => 'Allow', 'Action' => DASHBOARD_ACTIONS,
-        'Resource' => DASHBOARDS },
-      { 'Sid' => 'CloudWatchListDashboards', 'Effect' => 'Allow', 'Action' => ['cloudwatch:ListDashboards'],
-        'Resource' => '*' }
+        'Resource' => [dashboard_arn(environment)] }
     ]
+  end
+
+  def golden_cd_policy(environment)
+    { 'Version' => '2012-10-17', 'Statement' => golden_cd_statements(environment) }
   end
 
   def statement(policy, sid)
@@ -72,25 +84,21 @@ module SloIamCheck # rubocop:disable Metrics/ModuleLength
     problems
   end
 
-  def cd_statement(policy, sid)
-    expected = golden_cd_statements.find { |s| s['Sid'] == sid }
-    statement_problems(CD_FILE, sid, statement(policy, sid), expected)
+  def cd_statement(policy, environment, sid)
+    expected = golden_cd_statements(environment).find { |s| s['Sid'] == sid }
+    statement_problems(cd_file(environment), sid, statement(policy, sid), expected)
   end
 
-  def cloudwatch_alarms(policy) = cd_statement(policy, 'CloudWatchAlarms')
-  def dashboard(policy) = cd_statement(policy, 'CloudWatchSloDashboard')
-  def list_dashboards(policy) = cd_statement(policy, 'CloudWatchListDashboards')
+  def cloudwatch_alarms(policy, environment) = cd_statement(policy, environment, 'CloudWatchAlarms')
+  def dashboard(policy, environment) = cd_statement(policy, environment, 'CloudWatchSloDashboard')
 
-  def other_statements(policy, frozen_others)
-    others = Array(policy['Statement']).reject { |s| SLO_SIDS.include?(s['Sid']) }
-    return [] if others == frozen_others
-
-    changed = (others - frozen_others).map { |s| s['Sid'] }
-    removed = (frozen_others - others).map { |s| s['Sid'] }
-    [
-      "#{CD_FILE}: statements differ from their frozen copy " \
-      "(changed or added: #{changed.inspect}, removed: #{removed.inspect})"
-    ]
+  # No statement but the two SLO statements names a cloudwatch: action.
+  def other_cloudwatch(policy, environment)
+    Array(policy['Statement']).reject { |s| SLO_SIDS.include?(s['Sid']) }.flat_map do |s|
+      Array(s['Action']).grep(/\Acloudwatch:/).map do |action|
+        "#{cd_file(environment)}: #{s['Sid'].inspect} has the CloudWatch action #{action}"
+      end
+    end
   end
 
   def permissions(policy)
@@ -101,36 +109,30 @@ module SloIamCheck # rubocop:disable Metrics/ModuleLength
     problems + statement_problems(REPORT_FILE, 'the statement', statements.first, expected)
   end
 
-  def trust(policy)
-    statements = Array(policy['Statement'])
+  # The report role's subjects: exactly the immutable main-branch subject.
+  def subjects(values)
+    values = Array(values)
     problems = []
-    problems << "#{TRUST_FILE}: has #{statements.size} statements, expected 1" unless statements.size == 1
-    return problems if statements.empty?
+    problems << "#{TFVARS_FILE}: slo_report_subjects has #{values.size} subjects, expected 1" unless values.size == 1
+    values.each do |subject|
+      next if subject == SUBJECT
 
-    problems + trust_statement_problems(statements.first)
-  end
-
-  def trust_statement_problems(stmt) # rubocop:disable Metrics/AbcSize
-    problems = []
-    problems << "#{TRUST_FILE}: Effect is #{stmt['Effect']}" unless stmt['Effect'] == 'Allow'
-    unless stmt['Principal'] == { 'Federated' => PROVIDER }
-      problems << "#{TRUST_FILE}: Principal is #{stmt['Principal']}"
-    end
-    unless Array(stmt['Action']) == ['sts:AssumeRoleWithWebIdentity']
-      problems << "#{TRUST_FILE}: Action is #{stmt['Action']}"
-    end
-    expected = golden_trust_policy['Statement'].first['Condition']
-    condition = stmt['Condition'] || {}
-    unless condition.keys == ['StringEquals']
-      problems << "#{TRUST_FILE}: condition operators are #{condition.keys}, expected [\"StringEquals\"]"
-    end
-    actual = condition['StringEquals'] || {}
-    problems += diff(TRUST_FILE, 'the condition', 'key', actual.keys, expected['StringEquals'].keys)
-    expected['StringEquals'].each do |key, value|
-      if actual.key?(key) && actual[key] != value
-        problems << "#{TRUST_FILE}: condition #{key} is #{actual[key].inspect}, expected #{value}"
-      end
+      problems << "#{TFVARS_FILE}: slo_report_subjects has the subject #{subject}, expected #{SUBJECT}"
     end
     problems
+  end
+
+  # The string and list-of-string values of shared.tfvars.
+  def tfvars
+    text = File.read(File.join(ROOT, TFVARS_FILE)).gsub(/^\s*#.*$/, '')
+    values = {}
+    text.scan(/^\s*(\w+)\s*=\s*("(?:[^"\\]|\\.)*"|\[[^\]]*\]|null)/m) do |name, raw|
+      values[name] = case raw
+                     when 'null' then nil
+                     when /\A\[/ then raw.scan(/"((?:[^"\\]|\\.)*)"/).flatten
+                     else raw[1...-1]
+                     end
+    end
+    values
   end
 end

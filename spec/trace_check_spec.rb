@@ -149,6 +149,28 @@ RSpec.describe 'trace check' do
     end
   end
 
+  describe 'requirements removed by a change',
+           requirement: 'every-requirement-has-a-tagged-test',
+           scenario: 'a-requirement-removed-by-an-active-change-needs-no-tagged-test' do
+    let(:removed) { File.join(fixtures, 'removed') }
+    let(:problems) do
+      RepoTrace::Check.call(
+        spec_glob: File.join(removed, 'specs/**/spec.md'),
+        change_glob: File.join(removed, 'changes/**/specs/**/spec.md'),
+        example_glob: File.join(removed, 'examples/*.rb'),
+        feature_glob: File.join(removed, 'features/*.feature')
+      )
+    end
+
+    it 'needs no tagged test for a requirement an active change lists under REMOVED Requirements' do
+      expect(problems_naming(problems, '"removed-by-active-change"')).to be_empty
+    end
+
+    it 'still needs a tagged test for a requirement only an archived change removes', :aggregate_failures do
+      expect(problems).to contain_exactly(a_string_including('"removed-by-archived-change"', 'has no tagged test'))
+    end
+  end
+
   describe 'excluded files',
            requirement: 'tagged-tests-must-match-a-requirement-and-scenario',
            scenario: 'fixture-files-are-not-scanned' do

@@ -50,11 +50,13 @@ RSpec.describe 'CI Terraform job' do
   it 'pins the tflint ruleset and the Terraform, tflint and checkov versions',
      requirement: 'local-terraform-checks-run-without-aws',
      scenario: 'tool-versions-are-pinned' do
-    tflint_hcl = File.join(repo_root, 'infra', 'terraform', 'greeter-http', '.tflint.hcl')
-    expect(File.exist?(tflint_hcl)).to be(true), 'infra/terraform/greeter-http/.tflint.hcl is missing'
-    aws_plugin = File.read(tflint_hcl)[/plugin\s+"aws"\s*\{(.*?)\}/m, 1]
-    expect(aws_plugin).not_to be_nil, '.tflint.hcl has no aws plugin'
-    expect(aws_plugin).to match(/^\s*version\s*=\s*"\d+\.\d+\.\d+"\s*$/)
+    %w[greeter-http shared].each do |root|
+      tflint_hcl = File.join(repo_root, 'infra', 'terraform', root, '.tflint.hcl')
+      expect(File.exist?(tflint_hcl)).to be(true), "infra/terraform/#{root}/.tflint.hcl is missing"
+      aws_plugin = File.read(tflint_hcl)[/plugin\s+"aws"\s*\{(.*?)\}/m, 1]
+      expect(aws_plugin).not_to be_nil, "infra/terraform/#{root}/.tflint.hcl has no aws plugin"
+      expect(aws_plugin).to match(/^\s*version\s*=\s*"\d+\.\d+\.\d+"\s*$/)
+    end
 
     inputs = steps.filter_map { |step| step['with'] }
     expect(inputs.filter_map { |with| with['terraform_version'] }).to contain_exactly(match(/\A1\.17\.\d+\z/))

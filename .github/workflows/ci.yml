@@ -364,6 +364,12 @@ jobs:
         working-directory: infra/terraform/greeter-http
         run: tflint --init
 
+      - name: Install the tflint ruleset (shared root)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        working-directory: infra/terraform/shared
+        run: tflint --init
+
       - name: Terraform checks
         run: bin/tf-check
 
