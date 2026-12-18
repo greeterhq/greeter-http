@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: openspec/specs/shared-iam-roles/spec.md
+  checksum: 5c98db347024dd724bd92a8870323a71a755951692c9870f703be48a37745209
 - filename: infra/terraform/shared/policies/README.md
   checksum: 501697dbd427d6e1b2a7f850bc236585b97feb35fc5812b8d1d7a79fc2e238a6
 - filename: infra/terraform/shared/variables.tf
