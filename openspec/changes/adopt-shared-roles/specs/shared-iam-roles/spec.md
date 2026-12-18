@@ -66,7 +66,7 @@ and no delete action but its lock file.
 #### Scenario: Lambda updates are limited to its own function
 
 - **WHEN** each CD policy is read
-- **THEN** `lambda:UpdateFunctionCode` and `lambda:UpdateFunctionConfiguration` appear only with exactly its environment's function ARN, and the only other write actions are `iam:PassRole` (T5), its state object actions, and `kms:Encrypt` and `kms:CreateGrant` on exactly its environment's KMS key ARN with the condition `kms:ViaService` `lambda.eu-west-2.amazonaws.com`
+- **THEN** `lambda:UpdateFunctionCode` and `lambda:UpdateFunctionConfiguration` appear only with exactly its environment's function ARN, and the only other write actions are `iam:PassRole` (T5), its state object actions, and, on exactly its environment's KMS key ARN with the condition `kms:ViaService` `lambda.eu-west-2.amazonaws.com`, `kms:Encrypt` in one statement and `kms:CreateGrant` alone in another that also has `Bool` `kms:GrantIsForAWSResource` `true`
 
 #### Scenario: State access is limited to the service state
 

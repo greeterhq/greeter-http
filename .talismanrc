@@ -24,13 +24,13 @@ fileignoreconfig:
 - filename: spec/infra/terraform_shared_root_spec.rb
   checksum: ae2a189e30b707f1f1a77d9c756024472b850e44e5f102b52f760e59b33e04b9
 - filename: openspec/changes/adopt-shared-roles/design.md
-  checksum: f6ed82ce6134a4142e13f1d20687efa682a68d16737bdb199229fea5c928a99c
+  checksum: 7c0aecf1f1895bc77b27135e869a64868d4369815fb6f539941e1504d069e65c
 - filename: openspec/changes/adopt-shared-roles/tasks.md
-  checksum: 4f81bb432bc1c39cb25dda8bbd61f686579fe2c49f5a22cad7a808d53c530bd0
+  checksum: bba4f2418475adfc4065e3aa5ef1156f4acfa8aeba6a05f7f7a881b36e987f95
 - filename: openspec/changes/adopt-shared-roles/specs/terraform-stack/spec.md
   checksum: d80fa3ae7f265c1cb21b9b413528fc080f9efb96fa132d7707569ae05a7a7152
 - filename: openspec/changes/adopt-shared-roles/specs/shared-iam-roles/spec.md
-  checksum: 89b1d8a5ae18d2bdbf06f6373cda5eae3b7aa29a0f3985bd63de23b756438c5a
+  checksum: 47bbba1df84dce7398615821ee41a3c2e88de461fbd62db100c037fb0de8f395
 - filename: openspec/changes/adopt-shared-roles/proposal.md
   checksum: b59389a9b3db99fa1079b74976ee2394261c4fae314cdfd1ab99f5ecea800b5a
 - filename: openspec/specs/terraform-cutover/spec.md

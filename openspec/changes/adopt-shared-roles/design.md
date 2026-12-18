@@ -136,7 +136,8 @@ resource wildcards, except where noted.
 | `PassFunctionRole` (T5) | `iam:PassRole` | the function role ARN only, with `StringEquals` `iam:PassedToService` `lambda.amazonaws.com` |
 | `IamRead` | `iam:GetRole`, `GetRolePolicy`, `ListRolePolicies`, `ListAttachedRolePolicies` | the function role and canary role ARNs |
 | `KmsRead` | `kms:DescribeKey`, `GetKeyPolicy`, `GetKeyRotationStatus`, `ListResourceTags` | the key ARN |
-| `KmsForLambda` | `kms:Decrypt`, `kms:Encrypt`, `kms:CreateGrant` | the key ARN, with `StringEquals` `kms:ViaService` `lambda.eu-west-2.amazonaws.com` and `Bool` `kms:GrantIsForAWSResource` `true` |
+| `KmsForLambda` | `kms:Decrypt`, `kms:Encrypt` | the key ARN, with `StringEquals` `kms:ViaService` `lambda.eu-west-2.amazonaws.com` |
+| `KmsGrantForLambda` | `kms:CreateGrant` | the key ARN, with `StringEquals` `kms:ViaService` `lambda.eu-west-2.amazonaws.com` and `Bool` `kms:GrantIsForAWSResource` `true` |
 | `DynamoDbRead` | `dynamodb:DescribeTable`, `DescribeContinuousBackups`, `DescribeTimeToLive`, `ListTagsOfResource` | the table ARN |
 | `LogsRead` | `logs:ListTagsForResource` | the two log group ARNs |
 | `LogsDescribe` (T4) | `logs:DescribeLogGroups` | `*` |
@@ -168,7 +169,11 @@ Why each choice:
   update the CMK-encrypted environment variables. It needs `kms:Decrypt` so
   that a refresh reads them back. The `kms:ViaService` condition limits all
   three to calls made through Lambda, and `kms:GrantIsForAWSResource` limits
-  grants to those Lambda makes (S8).
+  grants to those Lambda makes (S8). The grant gets its own statement,
+  `KmsGrantForLambda`: `kms:GrantIsForAWSResource` is present only on grant
+  requests, and IAM treats a condition key missing from the request as not
+  matching, so on one shared statement `kms:Encrypt` and `kms:Decrypt` would
+  always be denied.
 - **No deletes:** the only delete is `s3:DeleteObject` on the role's own lock
   file, which S3 locking needs to release a lock (decision S2 of
   `retain-stack-resources`).
@@ -294,7 +299,7 @@ deletion-protection update.
 | S5 | Info | The trust subjects stay the immutable, environment-bound subjects. GitHub environment protection rules still guard the CD roles. | Kept. The tests compare them with the decided subjects. |
 | S6 | Medium | One CD role served both environments, so a token for the `stage` environment could update the prod function and write the prod state. Prod's required reviewers protect only jobs that use `environment: prod`, not the role. | Decided by the user and fixed in this change: one CD role per environment. `greeter-http-cd-deploy` becomes the prod role, trusted only for `:environment:prod`; `greeter-http-cd-stage` is created, trusted only for `:environment:stage`; each policy names only its environment's resources and state (D2, D4). |
 | S7 | Medium | `iam:PassRole` together with `lambda:UpdateFunctionConfiguration` let CD attach any of the four roles to either function. CD never updates the canary, so passing a canary role is never needed. | Decided by the user and fixed in this change: each role's `iam:PassRole` names exactly its own environment's function role, with `iam:PassedToService` `lambda.amazonaws.com`, and no canary role (D4, T5). Change 2's release-mode gate fails on a change to the function's `role` (Open Questions). |
-| S8 | Low | `kms:CreateGrant` through Lambda can still create a grant with any operations for any grantee. | Fixed: `KmsForLambda` adds `Bool` `kms:GrantIsForAWSResource` `true` (task 3.1), checked by task 1.5. |
+| S8 | Low | `kms:CreateGrant` through Lambda can still create a grant with any operations for any grantee. | Fixed: `KmsGrantForLambda` holds `kms:CreateGrant` alone, with `Bool` `kms:GrantIsForAWSResource` `true` (task 3.1), checked by task 1.5. |
 | S9 | Low | The policy file variables are paths. A `-var` override could point one at any file on disk. | Fixed: a validation requires the path to start with `policies/` or `tests/fixtures/` and contain no `..` (task 2.1). |
 | S10 | Medium | Planning the service root while assuming a CD role cannot run from a workstation, because each CD role trusts only GitHub OIDC subjects. | Fixed in the runbook: D8 step 6 uses `aws iam simulate-principal-policy` on both roles (task 5.1). The user runs it; it is read-only. |
 | S11 | Medium | Anyone who can run a workflow job with `environment: stage` or `environment: prod` gets that environment's CD role. Nothing in the repo checks that those GitHub environments allow only main and release tags. | Fixed in the runbook: D8 step 1 checks both environments' deployment branch policies and stops unless they allow only `main` and `v*` tags (task 5.1). That call reaches GitHub, not AWS. |
