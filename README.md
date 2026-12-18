@@ -566,26 +566,43 @@ sam local invoke GreeterFunction -t .aws-sam/build/template.yaml \
 
 ## Deploying
 
-```bash
-sam build --use-container -t infra/template.yaml
-sam deploy --guided
-```
+Stage and prod are managed by the Terraform root `infra/terraform/greeter-http`
+and deployed by CD (`.github/workflows/cd.yml`), never by hand. A pushed `v*`
+tag builds and publishes the release (see
+[Cutting a release](#cutting-a-release-maintainers)); CD then, for stage and
+after approval for prod:
 
-The template provisions a Ruby 3.3 Lambda, an HTTP API (`POST /greetings` with
+1. packages the release's Lambda zip with `bin/package-lambda`, which verifies
+   its `.sha256`;
+2. plans the root at the release commit with `<env>.tfvars`, the zip,
+   `release_tag` and `root_ref`;
+3. gates the plan with `bin/tf-plan-check --release`, which passes only an
+   update of the function, and writes its output to the job summary;
+4. applies exactly that saved plan, and smoke-tests the root's `api_endpoint`
+   output.
+
+Turning CD on, and rolling prod back with Terraform, are in
+`docs/runbooks/adopt-terraform.md` ("Deploy and roll back with Terraform"). A
+release that needs a change other than the function's is applied from `main`
+first, as that runbook says.
+
+The root manages a Ruby 3.3 Lambda, an HTTP API (`POST /greetings` with
 route throttling), the DynamoDB table (on-demand, PITR, SSE, TTL on
 `expires_at`), a least-privilege execution role (`dynamodb:GetItem` +
 `dynamodb:PutItem` + `dynamodb:UpdateItem` on that one table — the counter write
 is a `TransactWriteItems`, which DynamoDB authorizes by its underlying Put/Update
-actions, not by `TransactWriteItems` itself), X-Ray tracing, 14-day log
-retention, and CloudWatch alarms on 5xx rate and p95 latency.
+actions, not by `TransactWriteItems` itself), X-Ray tracing, log retention, and
+CloudWatch alarms on 5xx rate and p95 latency. `infra/template.yaml` stays only
+for `sam local` until SAM is removed.
 
-`sam deploy` prints the API base URL as the `ApiBaseUrl` output.
+`terraform -chdir=infra/terraform/greeter-http output -raw api_endpoint` gives
+the API base URL.
 
 ### Testing a deployment
 
 The function is wired to `POST /greetings` on the HTTP API's `$default` stage,
-so the endpoint is `<ApiBaseUrl>/greetings` (no stage segment in the path). Set a
-shell variable to the `ApiBaseUrl` output and exercise the contract:
+so the endpoint is `<api_endpoint>/greetings` (no stage segment in the path). Set
+a shell variable to the `api_endpoint` output and exercise the contract:
 
 ```bash
 BASE="https://xxxxxxxxxx.execute-api.<region>.amazonaws.com"   # the ApiBaseUrl output
@@ -764,39 +781,30 @@ What the release job does on a `v*` tag:
 
 - Asserts `GreeterHttp::VERSION` equals the tag (minus the `v`), failing the
   release before any build if they drift.
-- Runs `sam build` on the GitHub Ubuntu runner (its host Ruby is the latest 3.3.x via
-  `setup-ruby`, matching the Lambda `ruby3.3` ABI, so a plain `sam build`
-  vendors gems correctly — no `--use-container` needed in CI).
-- Packages a tarball `greeter-http-v0.1.0.tar.gz` laid out as a ready-to-deploy
-  SAM working directory: the build output sits at its conventional
-  `.aws-sam/build/` location (function code, vendored gems, and the built
-  template), with a `.sha256` checksum alongside.
 - Resolves the bundled `greeter-core` version from the lock and records it in the
   release notes, so the `greeter-http`↔`greeter-core` pairing is discoverable
   from the Release without decoding the tag.
-- Creates the GitHub Release and attaches both assets.
+- Builds the Lambda zip without SAM: copies `lambda_function.rb`, `lib/`,
+  `collector.yaml`, `Gemfile` and `Gemfile.lock` into `dist/function`, installs
+  the production gems there with Bundler (`deployment`, `without
+  development:test`, `path vendor/bundle`) on the Ubuntu x86_64 runner, whose
+  Ruby 3.3 matches the Lambda `ruby3.3` runtime, and fails if a test gem got in.
+- Zips it as `greeter-http-v0.1.0.zip` with a `.sha256`, and unzips it again to
+  check that the function, `.bundle/config` and `vendor/bundle/ruby/3.3.0` are
+  at its root.
+- Attaches `openapi.yaml` and `openapi.yaml.sha256` as their own assets.
+- Creates the GitHub Release with `gh release create --verify-tag`: a draft
+  until all four assets are attached, then published. Only then does it send
+  the `deploy-release` dispatch that starts CD.
 
-The release is a pre-built, ready-to-deploy artifact, not a running service — so
-you deploy it **without** re-running `sam build`. The tarball unpacks into a
-normal SAM working directory (the build output is at `.aws-sam/build/`), so a
-bare `sam deploy` finds it:
-
-```bash
-tar -xzf greeter-http-v0.1.0.tar.gz
-cd greeter-http-v0.1.0
-sam deploy --guided
-```
-
-`--guided` prompts for stack name, region, and parameters, then saves them to
-`samconfig.toml` for subsequent `sam deploy` runs. Leave `DynamoDbEndpoint`
-empty (it is a local-only override; see
-[Locally with the SAM CLI](#locally-with-the-sam-cli)). You need AWS credentials
-and a region configured, and permission to create the Lambda, HTTP API, DynamoDB
-table, IAM role, and alarms. The pinned dependency set is in the bundled
-`Gemfile.lock`.
+The release is the exact zip CD deploys with Terraform (see
+[Deploying](#deploying)); nothing rebuilds it. Releases are immutable once
+release immutability is on, so a tag cannot be reused: fix a bad release
+forward with a new patch tag. Releases before this change carry a SAM tarball
+instead of the zip; `bin/package-lambda` still accepts it.
 
 > **Note:** the `release` job needs `contents: write` (declared in the workflow)
 > to create the Release. Confirm the repository's Settings → Actions → Workflow
-> permissions allow it, otherwise the final step fails when the tag is pushed.
+> permissions allow it, otherwise the release step fails when the tag is pushed.
 
 See `openspec/` for the specification of externally observable behaviour.

@@ -1,4 +1,20 @@
 fileignoreconfig:
+- filename: spec/workflows/cd_terraform_deploy_spec.rb
+  checksum: 680b68a9fa3d65133410fe727c4cf8857163500a496870bbd8ecc6c027f6439b
+- filename: spec/fixtures/tf_plan/release-code-update.json
+  checksum: 39088dcf4a28573e78726b4502a7ba1a7feec443f0a156a865b295df1b0415ea
+- filename: infra/terraform/greeter-http/tests/the-root-records-the-release-it-applied.tftest.hcl
+  checksum: 3c080196021822e4487c717e9d685957f2923d76e37b1e8114acd6e30da36d71
+- filename: openspec/changes/deploy-with-terraform/design.md
+  checksum: 6e95018dd9e333f8dc9f4d39620527076e362a76c720a8d4b972c07283d45ee7
+- filename: openspec/changes/deploy-with-terraform/tasks.md
+  checksum: 66338fc33943bc13a19df85531006333fc684d39b904f24957bf656755e2172d
+- filename: openspec/changes/deploy-with-terraform/specs/terraform-deploy/spec.md
+  checksum: e09216beda967297318dbfb0bf03a5b4e1d191789158f80e56295cbaddb3ccb2
+- filename: openspec/changes/deploy-with-terraform/specs/pact-provider-verification/spec.md
+  checksum: 342b18422cbde6c5cfe90a109020b82c2cb20dedf30143979559d8af28c18939
+- filename: openspec/changes/deploy-with-terraform/specs/acceptance-gated-release/spec.md
+  checksum: c864867f386c1a65b38310ce51f4d18099cfcd4e640b161785a4c7d91f5e79da
 - filename: openspec/specs/shared-iam-roles/spec.md
   checksum: 5c98db347024dd724bd92a8870323a71a755951692c9870f703be48a37745209
 - filename: infra/terraform/shared/policies/README.md
@@ -58,7 +74,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: 7f23f1fb639714774f6eee7059cc4e97383233f1d22be6f31bd05352a4dc51b2
+  checksum: 2c1076653b90841e5fe1815b2d684961f6bf87d6effc02f50344d377520009df
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars
@@ -70,7 +86,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/prod.tfvars
   checksum: d260271e2d91932257b24409331ce1520d94d2ee8491866e57e469fcfd965ab0
 - filename: bin/tf-plan-check
-  checksum: 6aebebfac3a36f10cef0ef94e7baede50bbd701829fe947669b90d77f0190a4e
+  checksum: a291c314ca3c187e44dc6c5290b1841826d2cff3e0553dacd23f4ea04c8a7018
 - filename: bin/data-snapshot
   checksum: a1fbf9078b4f3a8e7804834fed6b59fc574f8505524ae273984b7a78da9d7497
 - filename: bin/tf-check
@@ -96,23 +112,23 @@ fileignoreconfig:
 - filename: spec/fixtures/tf_check/bin/fake-tool
   checksum: 58dd68958cb394f89098c43ffa4255d89345e18a620cb297122d672d485c058f
 - filename: infra/terraform/greeter-http/tests/function-configuration-matches-the-inventory.tftest.hcl
-  checksum: 6d32b86fd0d785d5f06cef1faf0a77402e33ee6229d828a4329e44bf967e3eca
+  checksum: 2c0c9a08f2c2aac554aeb3daa0bb9162eede64a91b20db8b426efdcda9cd93ba
 - filename: infra/terraform/greeter-http/tests/physical-names-match-the-inventory.tftest.hcl
-  checksum: 177878a74bedd390ca235094c4214d43c7ca067def975de537207f46dbc49459
+  checksum: f6d5eb9ddc3cc8acecf3589376b8dabd2fd854d1206da211ad7e23229bb1082f
 - filename: spec/bin/tf_check_spec.rb
   checksum: 2d95d808a5f0d06d966cfc7ef7d426a3f4a829f40d9f7c8b0354c0e1a39c2c70
 - filename: infra/terraform/greeter-http/tests/logs-table-and-api-stage-settings-match-the-inventory.tftest.hcl
-  checksum: 5a97ca9d5f0e082a52d8d98eff1160e62d052c2f1b5040ea0a95460a3fd98398
+  checksum: 19fdf1e6265f2868b00ff0b361ec44d936b5334d5e32383c32d6a9aa70792f09
 - filename: infra/terraform/greeter-http/tests/tags-match-the-inventory.tftest.hcl
-  checksum: 59582f78d575f5b4b35277f4cfebf22cad4793dcc6be7b498eee62137a3e15bd
+  checksum: b7df5ff92c6a335fc224f78bc665678268f032c03701c48ea1534d540de6549b
 - filename: infra/terraform/greeter-http/tests/no-alarm-email-is-subscribed.tftest.hcl
-  checksum: 28cd0c3d7cc9d596b3096b937b58c306e502d7808f7fe0dfdc4a87db2ce8fbd3
+  checksum: 1fbdb3c2fb02756651073982eb4c1311b05d7719db374b357aa4fff77b36f05c
 - filename: spec/bin/tf_plan_check_spec.rb
   checksum: 7923b63dfd62f41961507e96e29d670e3e4c27e6b0b5d612d01331865c98314f
 - filename: spec/infra/terraform_root_spec.rb
   checksum: 6e39160664d2d376f2360ea6ed338899a90157dbaeec7736cbd6d888b649c682
 - filename: infra/terraform/greeter-http/tests/each-tfvars-file-selects-one-environment.tftest.hcl
-  checksum: ff0eaf3c974865d52248b446c85d14701164c8d75fca4188e847c8ecd13a4a34
+  checksum: ec5674a2f1202657b3ea0be25a77718b02e01e91042ed6ac797b866773407d0e
 - filename: openspec/changes/adopt-terraform/tasks.md
   checksum: 68f5cd31ff1f3cbe86150d7045456afd1ffc7f0a545f4f293e21322f2442f841
 - filename: openspec/changes/adopt-terraform/specs/terraform-cutover/spec.md
@@ -158,7 +174,7 @@ fileignoreconfig:
 - filename: .github/actionlint.yaml
   checksum: d1b5ff1f231f742e1825e63723c4858614a343aafcec95567b92676794e2af34
 - filename: .github/workflows/cd.yml
-  checksum: e60e6d3aec9af243ca87d2060e6a246bac7e6de00b64e0e777816dd2a63db22d
+  checksum: deb03c1e2486c7f612d3d8e79c1cb7d35841a50bd808fcfa6c16378c9d2300dd
 - filename: .github/workflows/ci.yml
   checksum: 23db9eeb52aa49029966725bf8280535cb2f72d64cd5c37a39853cad447d6090
 - filename: .github/workflows/slo-report.yml
@@ -240,7 +256,7 @@ fileignoreconfig:
 - filename: docs/adr/0003-telemetry-port-and-backends.md
   checksum: 91c4161dd69640dd288cf8af6eafc2d7997a12f9e50aa60736bc16aadafaa713
 - filename: docs/observability.md
-  checksum: 7565e46da649dd12581daf951ad625147e71c035a436189ebd0388a123fb54cb  
+  checksum: 56faa2813482a5e3ebfdd5dea68e98483076dbce4539da2ebea3a5cc1c0fc9cb  
 - filename: features/step_definitions/smoke_steps.rb
   checksum: ecada729a20d37c3c9d457b0bd8a62e96153f03f296138d9d07b9d03a0a691ca
 - filename: features/support/env.rb
@@ -286,7 +302,7 @@ fileignoreconfig:
 - filename: spec/support/repo_trace_formatter.rb
   checksum: cdbf6ea6b55a65e9be04cb928ac0bb9ee9a67ea5da0e5b3f40d324115b81502d
 - filename: spec/workflows/cd_workflow_spec.rb
-  checksum: 504bd38362454e03231c9a5295c52a447f88bc011573f79272ff603b39c117dc
+  checksum: 02419c1c9252ffc3c237501d94d9b5c66ffdc6e9f8cd2bc8d907bd56c6b68e21
 - filename: spec/workflows/cd_zap_spec.rb
   checksum: a3e21170ca74523124ee25e8e21d553d55801d5eab4c34b623fcb066510c4a0c
 - filename: bin/zap-gate

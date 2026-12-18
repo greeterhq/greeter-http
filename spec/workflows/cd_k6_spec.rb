@@ -57,7 +57,8 @@ RSpec.describe 'CD k6 job' do
 
     expect(job('deploy-stage').fetch('outputs', {})['api_url']).to eq('${{ steps.smoke.outputs.api_url }}')
     expect(smoke).not_to be_nil, 'deploy-stage has no step with id: smoke'
-    expect(smoke['run']).to include('ApiBaseUrl').and include('api_url=').and include('GITHUB_OUTPUT')
+    expect(smoke['run']).to include('output -raw api_endpoint').and include('api_url=').and include('GITHUB_OUTPUT')
+    expect(smoke['run']).not_to include('ApiBaseUrl')
   end
 
   it 'fails the job on a breach: no continue-on-error on the job or its steps',

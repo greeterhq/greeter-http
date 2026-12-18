@@ -234,15 +234,17 @@ written `TFS` below. The files are `tmp/shared.tfplan` and
 after the apply, no CD role can run `sam deploy`, and `greeter-http-cd-deploy`
 no longer accepts a stage token.
 
-1. Check that only `main` and release tags can use the CD roles. For each of
-   `stage` and `prod`, run
+1. Check that only `main` can use the CD roles. CD starts only on a
+   `repository_dispatch`, which GitHub runs on the default branch, so every CD
+   job's ref is `refs/heads/main` and the release commit is reached only by its
+   SHA. The environments need no `v*` tag policy. For each of `stage` and
+   `prod`, run
    `gh api repos/greeterhq/greeter-http/environments/<env> --jq .deployment_branch_policy`
    and
    `gh api repos/greeterhq/greeter-http/environments/<env>/deployment-branch-policies --jq '[.branch_policies[] | {name, type}]'`.
    These calls reach GitHub, not AWS.
-   Check: `custom_branch_policies` is `true`, and the policies are exactly
-   `{"name":"main","type":"branch"}` and `{"name":"v*","type":"tag"}` for both
-   environments.
+   Check: `custom_branch_policies` is `true`, and the only policy is
+   `{"name":"main","type":"branch"}` for both environments.
    If it fails: stop. Fix the environment's deployment branch policy in the
    repository settings first; nothing in AWS has changed.
 
@@ -304,8 +306,128 @@ no longer accepts a stage token.
    Check: neither file exists.
    If it fails: delete them by hand.
 
+## Deploy and roll back with Terraform
+
+Turns CD back on once it deploys with Terraform (change
+`deploy-with-terraform`). From then on, CD packages the release's zip with
+`bin/package-lambda`, plans the release commit's root with `release_tag` and
+`root_ref`, gates the plan with `bin/tf-plan-check --release`, and applies the
+saved plan, first in stage and then, after approval, in prod. Start only when
+"Adopt the shared roles" is done and `cd.yml` is still disabled. `TFS` is as in
+"Adopt the shared roles", and `TF` as in "Rules for every step".
+
+1. Merge the `deploy-with-terraform` pull request into `main`.
+   Check: the CI run on the merge commit of `main` is green, and
+   `gh workflow list --repo greeterhq/greeter-http --all` still shows `cd.yml`
+   as disabled_manually.
+   If it fails: do not go on. Fix forward on a branch; CD stays disabled and
+   nothing in AWS has changed.
+
+2. Point each environment at its own CD role, then delete the repository-level
+   variable, which holds the prod role today:
+   `TFS init -reconfigure -backend-config=backend/shared.hcl`, then
+   `gh variable set AWS_DEPLOY_ROLE_ARN --env stage --repo greeterhq/greeter-http --body "$(TFS output -raw cd_stage_role_arn)"`,
+   `gh variable set AWS_DEPLOY_ROLE_ARN --env prod --repo greeterhq/greeter-http --body "$(TFS output -raw cd_prod_role_arn)"`,
+   and `gh variable delete AWS_DEPLOY_ROLE_ARN --repo greeterhq/greeter-http`.
+   Check: `gh variable list --env stage --repo greeterhq/greeter-http` shows
+   the `greeter-http-cd-stage` ARN, `gh variable list --env prod --repo greeterhq/greeter-http`
+   shows the `greeter-http-cd-deploy` ARN, and `gh variable list --repo greeterhq/greeter-http`
+   no longer lists `AWS_DEPLOY_ROLE_ARN`.
+   If it fails: do not enable CD. Set the missing variable again; a job whose
+   environment lacks it fails at the credentials step, and each role refuses the
+   other environment's token.
+
+3. Turn on release immutability for `greeterhq/greeter-http`: in the
+   repository settings, under General, Releases, enable release immutability.
+   CI publishes a release only after all four assets are attached, so every
+   release from now on is locked as published.
+   Check: the setting shows as on in the repository settings.
+   If it fails: do not enable CD. Without immutability a release's zip and its
+   `.sha256` can be replaced together after CI publishes them.
+
+4. Enable CD: `gh workflow enable cd.yml --repo greeterhq/greeter-http`.
+   Check: `gh workflow list --repo greeterhq/greeter-http --all` shows `cd.yml`
+   as active.
+   If it fails: run the command again; push no tag while `cd.yml` is disabled.
+
+5. Release: bump `lib/greeter_http/version.rb` on `main` through a pull
+   request, then tag the merge commit and push the tag:
+   `git tag v<major>.<minor>.<patch> origin/main` and
+   `git push origin v<major>.<minor>.<patch>`.
+   Check: the CI `release` job publishes the release with exactly
+   `greeter-http-<tag>.zip`, its `.sha256`, `openapi.yaml` and
+   `openapi.yaml.sha256`
+   (`gh release view <tag> --repo greeterhq/greeter-http --json assets --jq '.assets[].name'`),
+   and the CD run's `deploy-stage` job summary lists only the function's update
+   under "Plan gate (stage)".
+   If it fails: if CI fails, nothing is published or deployed; fix forward with
+   a new patch tag. If `deploy-stage` fails at the gate, nothing was applied;
+   see the note below. If stage fails the acceptance gate, k6 or ZAP,
+   `restore-stage` puts the last good release back. If the prod smoke fails, roll
+   prod back as below.
+
+### Roll back prod
+
+CD does not roll prod back. If the prod smoke fails, or a release misbehaves
+in prod, apply the last good release's zip with the root at the failed
+release's commit, as `restore-stage` does for stage. `<good>` is the last tag
+that passed in prod and `<failed>` the tag to roll back. `TFR` below is
+`terraform -chdir=tmp/rollback-root/infra/terraform/greeter-http`.
+
+1. Check out the failed release's root:
+   `git worktree add --detach "$PWD/tmp/rollback-root" <failed>`.
+   Check: `git -C tmp/rollback-root rev-parse HEAD` is the commit of `<failed>`.
+   If it fails: stop. Nothing has changed.
+
+2. Package the last good release:
+   `bin/package-lambda <good> "$PWD/tmp/lambda-<good>.zip"`.
+   Check: it exits 0; note the `source_code_hash` it prints.
+   If it fails: stop. Nothing has changed.
+
+3. Plan and gate:
+   `TFR init -reconfigure -backend-config=backend/prod.hcl -lockfile=readonly`, then
+   `TFR plan -var-file=prod.tfvars -var "lambda_zip=$PWD/tmp/lambda-<good>.zip" -var "release_tag=<good>" -var "root_ref=$(git -C tmp/rollback-root rev-parse HEAD)" -out="$PWD/tmp/prod.tfplan"`,
+   then `TFR show -json "$PWD/tmp/prod.tfplan" > "$PWD/tmp/plan-prod.json"`,
+   then `bin/tf-plan-check --release "$PWD/tmp/plan-prod.json"`.
+   Check: the gate exits 0, lists only the function's update, and its
+   `lambda source_code_hash` equals the hash from step 2.
+   If it fails: do not apply. Read each line the gate prints; a roll-back must
+   change only the function's code.
+
+4. Apply the gated plan: `TFR apply "$PWD/tmp/prod.tfplan"`, then
+   `bin/smoke` with `GREETER_BASE_URL` set to `$(TFR output -raw api_endpoint)`.
+   Check: the apply changes 1 resource, and `bin/smoke` passes.
+   If it fails: run steps 3 and 4 again. Never use `terraform import` or
+   `terraform state` commands to force it.
+
+5. Clean up:
+   `rm -f "$PWD/tmp/prod.tfplan" "$PWD/tmp/plan-prod.json"` and
+   `git worktree remove "$PWD/tmp/rollback-root"`.
+   Check: neither plan file exists, and `git worktree list` no longer shows
+   `tmp/rollback-root`.
+   If it fails: delete them by hand; the plan files hold the function's
+   environment variables.
+
+### A release that needs another change
+
+Release mode passes only an update of the function and turning the table's
+deletion protection on. A release that needs any other change (an alarm, SNS,
+logs, the API, the canary, KMS or IAM) fails the gate in `deploy-stage`, with
+`apply from main first (runbook)` on each line, and nothing is applied. Ship it
+in two steps: merge the change, plan it from `main` with `TF` for each
+environment, gate it (`bin/tf-plan-check` in adoption mode where it applies,
+otherwise by eye), and apply it. Only then tag the release, whose CD plan then
+holds only the function's update.
+
+### Fixing a bad release
+
+With release immutability on, the tag of a published release cannot be reused
+or moved, and its assets cannot be replaced. A bad release is fixed forward
+with a new patch tag: fix `main`, bump the patch version, and tag again.
+
 ## After both cutovers
 
-Leave `cd.yml` disabled. Enable it again only after `deploy-with-terraform` has
-merged and the shared roles are applied (`gh workflow enable cd.yml`). Keep the
-snapshot and watch files under `tmp/` as evidence until then.
+Leave `cd.yml` disabled. Enable it again only with "Deploy and roll back with
+Terraform" step 4, after `deploy-with-terraform` has merged and the shared roles
+are applied. Keep the snapshot and watch files under `tmp/` as evidence until
+then.

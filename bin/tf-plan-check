@@ -44,6 +44,24 @@
 # expected summary is "import 4, add 2, change 2, destroy 0". Failure lines
 # have the same form and the same rule: no plan value is printed.
 #
+# Release mode, for every CD plan of infra/terraform/greeter-http
+# (deploy-with-terraform design.md D4):
+#
+#   terraform -chdir=release/infra/terraform/greeter-http show -json "$PWD/tmp/<env>.tfplan" > tmp/plan-<env>.json
+#   bin/tf-plan-check --release tmp/plan-<env>.json
+#
+# Passes only what a CD role can apply, each listed on stdout as
+# "plan-check: <address>: update <attr>, <attr>":
+#   an update of the aws_lambda_function whose changed and unknown attributes
+#   do not include role;
+#   the aws_dynamodb_table update that is exactly deletion_protection_enabled
+#   from false to true (for detect-drift's local apply from main).
+# Everything else fails with a stderr line: a delete, a replace, an import, a
+# role change or unknown role, any other table update, and any create or
+# update of another resource, which ends ": apply from main first (runbook)".
+# No-ops and reads are ignored. It prints the same summary and
+# source_code_hash lines as adoption mode, and no plan value.
+#
 # Exit codes: 0 pass, 1 the gate fails, 2 the plan cannot be read.
 # Standard library only.
 
@@ -117,9 +135,10 @@ module TfPlanCheck
 
   module_function
 
-  def call(path, out: $stdout, err: $stderr, mode: :adoption)
+  # mode: nil for adoption, or TfPlanCheckShared or TfPlanCheckRelease.
+  def call(path, out: $stdout, err: $stderr, mode: nil)
     changes = load(path)
-    return TfPlanCheckShared.call(changes, out: out, err: err) if mode == :shared
+    return mode.call(changes, out: out, err: err) if mode
 
     counts = { import: 0, add: 0, change: 0, destroy: 0 }
     failures = []
@@ -335,11 +354,105 @@ module TfPlanCheckShared # rubocop:disable Style/OneClassPerFile
   end
 end
 
+# The gate on every CD plan (deploy-with-terraform design.md D4). It passes only
+# what a CD role can apply: an update of the function that neither changes nor
+# makes unknown its role, and the table's deletion_protection_enabled going
+# from false to true. Every other change fails. It reuses TfPlanCheck's
+# attribute helpers and its rule that no plan value is printed. A third
+# top-level module, for the same reason as TfPlanCheckShared.
+module TfPlanCheckRelease # rubocop:disable Style/OneClassPerFile
+  FUNCTION = 'aws_lambda_function'
+  TABLE = 'aws_dynamodb_table'
+  HINT = 'apply from main first (runbook)'
+
+  module_function
+
+  def call(changes, out:, err:)
+    tally = { counts: { import: 0, add: 0, change: 0, destroy: 0 }, passed: [], failures: [] }
+    managed = changes.reject { |resource| resource['mode'] == 'data' }
+    managed.each { |resource| classify(resource, tally) }
+    hash = managed.lazy.filter_map { |resource| TfPlanCheck.planned_hash(resource) }.first
+    report(tally, hash, out: out, err: err)
+  end
+
+  def report(tally, hash, out:, err:)
+    counts = tally[:counts]
+    out.puts "plan-check: import #{counts[:import]}, add #{counts[:add]}, change #{counts[:change]}, " \
+             "destroy #{counts[:destroy]}"
+    out.puts "plan-check: lambda source_code_hash #{hash}" if hash
+    tally[:passed].each { |line| out.puts "plan-check: #{line}" }
+    tally[:failures].each { |line| err.puts line }
+    tally[:failures].empty? ? 0 : 1
+  end
+
+  # Counts one resource change and adds its line to the passed or failures list.
+  def classify(resource, tally)
+    change = resource['change'] || {}
+    shown = TfPlanCheck.printable(resource['address'])
+    counts = tally[:counts]
+    if change['importing']
+      counts[:import] += 1
+      tally[:failures] << "#{shown}: import"
+    end
+    case action(change)
+    when :replace then tally[:failures] << replace_line(shown, change, counts)
+    when :delete then (counts[:destroy] += 1) && (tally[:failures] << "#{shown}: delete")
+    when :create then (counts[:add] += 1) && (tally[:failures] << "#{shown}: create: #{HINT}")
+    when :update then (counts[:change] += 1) && update_line(resource['type'], change, shown, tally)
+    end
+  end
+
+  def action(change)
+    actions = Array(change['actions'])
+    return :replace if actions.include?('create') && actions.include?('delete')
+
+    { ['create'] => :create, ['delete'] => :delete, ['update'] => :update }[actions]
+  end
+
+  def replace_line(shown, change, counts)
+    counts[:add] += 1
+    counts[:destroy] += 1
+    "#{shown}: replace #{TfPlanCheck.replace_attributes(change).join(', ')}".rstrip
+  end
+
+  def update_line(type, change, shown, tally)
+    passed = tally[:passed]
+    failures = tally[:failures]
+    changed = TfPlanCheck.changed_attributes(change)
+    unknown = TfPlanCheck.unknown_attributes(change)
+    shown_unknown = type == FUNCTION ? unknown & ['role'] : unknown
+    line = "#{shown}: update #{names(changed, shown_unknown).join(', ')}".rstrip
+    case type
+    when FUNCTION then (function_safe?(changed, unknown) ? passed : failures) << line
+    when TABLE then (protection_on?(change, changed, unknown) ? passed : failures) << line
+    else failures << "#{line}: #{HINT}"
+    end
+  end
+
+  # The function's computed attributes (version, last_modified, qualified_arn)
+  # are unknown on every code update; only its role may not be.
+  def function_safe?(changed, unknown)
+    !changed.include?('role') && !unknown.include?('role')
+  end
+
+  def protection_on?(change, changed, unknown)
+    changed == ['deletion_protection_enabled'] && unknown.empty? &&
+      change.dig('before', 'deletion_protection_enabled') == false &&
+      change.dig('after', 'deletion_protection_enabled') == true
+  end
+
+  def names(changed, unknown)
+    changed.map { |name| TfPlanCheck.printable(name) } +
+      unknown.map { |name| "#{TfPlanCheck.printable(name)} (known after apply)" }
+  end
+end
+
 if $PROGRAM_NAME == __FILE__
   args = ARGV.dup
-  mode = args.first == '--shared' ? (args.shift && :shared) : :adoption
+  mode = { '--shared' => TfPlanCheckShared, '--release' => TfPlanCheckRelease }[args.first]
+  args.shift if mode
   if args.size != 1 || args.first.start_with?('-')
-    warn 'usage: bin/tf-plan-check [--shared] PLAN_JSON'
+    warn 'usage: bin/tf-plan-check [--shared | --release] PLAN_JSON'
     exit 2
   end
   exit TfPlanCheck.call(args.first, mode: mode)

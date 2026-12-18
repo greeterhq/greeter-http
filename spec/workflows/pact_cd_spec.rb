@@ -143,6 +143,9 @@ RSpec.describe 'CD pact broker jobs' do
       expect(job('record-prod')).not_to have_key('continue-on-error')
       expect(job('deploy-prod')).not_to have_key('continue-on-error')
       expect(steps('deploy-prod').none? { |s| s.key?('continue-on-error') }).to be(true)
+      # No automatic roll-back: the runbook gives the prod roll-back with Terraform.
+      rollback = steps('deploy-prod').select { |s| s['run'].to_s.include?('infra/rollback.sh') }
+      expect(rollback).to eq([]), 'deploy-prod still calls infra/rollback.sh'
     end
   end
 

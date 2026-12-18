@@ -12,3 +12,13 @@ output "table_name" {
   description = "Name of the greeting-counter table."
   value       = module.counter.table_name
 }
+
+output "release_tag" {
+  description = "Tag of the release this root last applied."
+  value       = var.release_tag
+}
+
+output "root_ref" {
+  description = "Commit of this root that was last applied."
+  value       = var.root_ref
+}

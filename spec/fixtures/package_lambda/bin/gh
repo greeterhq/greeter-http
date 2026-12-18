@@ -2,14 +2,24 @@
 # frozen_string_literal: true
 
 # Fake gh for spec/bin/package_lambda_spec.rb. Logs its arguments, one call per
-# line, to FAKE_GH_LOG. For `gh release download ... --pattern NAME [--dir DIR]`
-# it copies each NAME from FAKE_GH_ASSETS into DIR (or the working directory).
+# line, to FAKE_GH_LOG.
+# - `gh release view <tag> ... --json assets --jq '.assets[].name'` prints the
+#   name of each file in FAKE_GH_ASSETS, one per line, sorted.
+# - `gh release download ... --pattern NAME [--dir DIR]` copies each NAME from
+#   FAKE_GH_ASSETS into DIR (or the working directory).
 # Any other command fails.
 
 require 'fileutils'
 require 'json'
 
 File.open(ENV.fetch('FAKE_GH_LOG'), 'a') { |log| log.puts(JSON.generate(ARGV)) }
+assets = ENV.fetch('FAKE_GH_ASSETS')
+
+if ARGV[0, 2] == %w[release view]
+  names = Dir.exist?(assets) ? Dir.children(assets).sort : []
+  names.each { |name| puts name } # rubocop:disable RSpec/Output -- a fake CLI answers on stdout
+  exit 0
+end
 
 unless ARGV[0, 2] == %w[release download]
   warn "fake gh: unsupported command #{ARGV.first(2).join(' ')}"
@@ -20,7 +30,7 @@ patterns = ARGV.each_index.select { |i| ARGV[i] == '--pattern' }.map { |i| ARGV.
 dir = ARGV.each_cons(2).find { |flag, _| ['--dir', '-D'].include?(flag) }&.last || Dir.pwd
 FileUtils.mkdir_p(dir)
 patterns.each do |name|
-  source = File.join(ENV.fetch('FAKE_GH_ASSETS'), name)
+  source = File.join(assets, name)
   unless File.exist?(source)
     warn "fake gh: no asset #{name}"
     exit 1

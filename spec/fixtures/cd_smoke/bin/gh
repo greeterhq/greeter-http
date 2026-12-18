@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stand-in for gh in the S4 examples of spec/workflows/cd_terraform_deploy_spec.rb.
+# A smoke step must not call GitHub, so any call is logged and fails.
+echo "gh $*" >> "$FAKE_TOOL_LOG"
+echo 'fake gh: a smoke step must not call gh' >&2
+exit 1
