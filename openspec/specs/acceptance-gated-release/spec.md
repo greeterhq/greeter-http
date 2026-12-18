@@ -66,20 +66,21 @@ test fails. The `k6` job runs after the gate and before the prod jobs.
 ### Requirement: A failed gate restores dev to the last recorded release
 The pipeline SHALL, when stage deployed successfully and the gate, the `k6` job or the `zap` job
 failed, redeploy to stage the http version the stage ledger last recorded, using
-that release's checksum-verified artifact, run the smoke checks, and mark the
-run failed.
+that release's checksum-verified artifact (its zip, or the tarball of an older
+release), applied with Terraform with the root at the failed release's commit,
+run the smoke checks, and mark the run failed.
 
 #### Scenario: Dev is restored after a gate failure
 - **WHEN** the stage deployment succeeded, the gate failed, and the stage ledger records http version `v0.5.20`
-- **THEN** the pipeline downloads the `v0.5.20` tarball and checksum, verifies the checksum, deploys it to the stage stack, and runs the smoke checks
+- **THEN** the pipeline packages `v0.5.20` with `bin/package-lambda`, which verifies its checksum, plans the root checked out at the failed release's commit with that zip, `release_tag` `v0.5.20` and `root_ref` the failed release's commit, gates the plan in release mode, applies it to stage, and runs the smoke checks
 
 #### Scenario: Dev is restored after an SLO load test failure
 - **WHEN** the stage deployment succeeded, the gate passed, the `k6` job failed, and the stage ledger records http version `v0.5.20`
-- **THEN** the pipeline downloads the `v0.5.20` tarball and checksum, verifies the checksum, deploys it to the stage stack, and runs the smoke checks
+- **THEN** the pipeline packages `v0.5.20` with `bin/package-lambda`, which verifies its checksum, plans the root checked out at the failed release's commit with that zip and `release_tag` `v0.5.20`, gates the plan in release mode, applies it to stage, and runs the smoke checks
 
 #### Scenario: Dev is restored after a ZAP scan failure
 - **WHEN** the stage deployment succeeded, the gate and the `k6` job passed, the `zap` job failed, and the stage ledger records http version `v0.5.20`
-- **THEN** the pipeline downloads the `v0.5.20` tarball and checksum, verifies the checksum, deploys it to the stage stack, and runs the smoke checks
+- **THEN** the pipeline packages `v0.5.20` with `bin/package-lambda`, which verifies its checksum, plans the root checked out at the failed release's commit with that zip and `release_tag` `v0.5.20`, gates the plan in release mode, applies it to stage, and runs the smoke checks
 
 #### Scenario: Restored run is still marked failed
 - **WHEN** stage has been restored and its smoke checks pass
@@ -91,7 +92,7 @@ run failed.
 
 #### Scenario: Corrupt artifact is not deployed
 - **WHEN** the restore artifact's checksum does not match
-- **THEN** nothing is deployed and the job fails
+- **THEN** `bin/package-lambda` fails before any plan, nothing is applied, and the job fails
 
 ### Requirement: Restore refuses an unsafe or unknown target
 The last-good-release reader SHALL print the recorded http version only when

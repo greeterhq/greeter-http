@@ -60,7 +60,7 @@ and no delete action but its lock file.
 #### Scenario: Every root resource can be read
 
 - **WHEN** each CD policy is compared with its environment's inventory
-- **THEN** every resource the service root manages in that environment is covered by the read actions its type needs, and every statement names only ARNs of that environment's resources, except the T4 statement
+- **THEN** every resource the service root manages in that environment is covered by the read actions its type needs, with `cloudwatch:DescribeAlarms` for the alarms coming only from the statement `CloudWatchDescribeAlarms`, and every statement names only ARNs of that environment's resources, except the T4 statement and `CloudWatchDescribeAlarms`, which holds exactly the action `cloudwatch:DescribeAlarms` and exactly the resource `arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*`, and is the only such statement in each policy
 
 #### Scenario: Lambda updates are limited to its own function
 

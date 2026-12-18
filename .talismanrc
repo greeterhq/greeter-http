@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: openspec/specs/terraform-deploy/spec.md
+  checksum: 0bb7a0b9c82055770278985705a363e2aeca0195c87f9c125c7caef94cf2d9dd
 - filename: openspec/changes/read-composite-alarms/design.md
   checksum: fbc19ec1fa6a7952fc832eaa55832788b41a3103cd032a9e435054f089c164f8
 - filename: openspec/changes/read-composite-alarms/specs/shared-iam-roles/spec.md

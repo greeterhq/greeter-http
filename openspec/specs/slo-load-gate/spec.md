@@ -78,7 +78,7 @@ each need `k6`.
 #### Scenario: deploy-dev exposes the API URL
 
 - **WHEN** the `deploy-stage` job is read
-- **THEN** it has the job output `api_url` equal to `steps.smoke.outputs.api_url`, and the smoke step writes that output from the stack's `ApiBaseUrl` output, the value it already resolves for `bin/smoke`
+- **THEN** it has the job output `api_url` equal to `steps.smoke.outputs.api_url`, and the smoke step writes that output from `terraform output -raw api_endpoint`, the value it already resolves for `bin/smoke`
 
 #### Scenario: A breach fails the job
 

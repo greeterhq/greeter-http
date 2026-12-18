@@ -75,7 +75,7 @@ requests that match no described operation are not validated.
 
 #### Scenario: The Lambda bundle stays free of the test gem
 - **WHEN** `git grep -n openapi_first -- lib exe infra` runs, the `Gemfile` is read, and `.github/workflows/ci.yml` is parsed
-- **THEN** the search finds nothing, `openapi_first` is declared only in the `:test` group, and the `release` job fails when `.aws-sam/build` contains an `openapi_first-*` directory
+- **THEN** the search finds nothing, `openapi_first` is declared only in the `:test` group, and the `release` job fails when the staging directory it zips into `greeter-http-<tag>.zip` contains an `openapi_first-*` directory, a step that runs after the bundle install and before the zip step
 
 ### Requirement: Breaking changes to openapi.yaml fail pull requests
 On every pull request, CI SHALL compare `openapi.yaml` with the base branch's
@@ -95,9 +95,15 @@ comparison only when the base branch has no `openapi.yaml`.
 - **THEN** the oasdiff step is skipped and the job passes, and the step runs whenever the base has the file
 
 ### Requirement: Releases carry the description
-The release tarball SHALL contain `openapi.yaml`, copied from the tagged
-commit, so later jobs and consumers use the released description.
+Each release SHALL publish `openapi.yaml`, copied from the tagged commit, as its
+own asset `openapi.yaml` with `openapi.yaml.sha256`, so later jobs and consumers
+use the released description. The Lambda zip does not contain it, because the
+function never reads it.
 
 #### Scenario: The tarball includes openapi.yaml
 - **WHEN** `.github/workflows/ci.yml` is parsed
-- **THEN** the `release` job copies `openapi.yaml` into the package directory before the `tar` step, so `greeter-http-<tag>/openapi.yaml` is in the tarball
+- **THEN** the `release` job builds no tarball, and `openapi.yaml` reaches the release only as its own asset, so no `.tar.gz` file is attached by the release step
+
+#### Scenario: The release uploads openapi.yaml with its checksum
+- **WHEN** `.github/workflows/ci.yml` is parsed
+- **THEN** the `release` job copies `openapi.yaml` into `dist/`, writes `dist/openapi.yaml.sha256` with `sha256sum`, and attaches both in the release step
