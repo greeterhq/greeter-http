@@ -65,6 +65,9 @@ Terraform deploy policy.
   module-built trust.
 - `terraform-stack`: "Local Terraform checks run without AWS" also covers
   `infra/terraform/shared`.
+- `live-docs-traceability`: "Every requirement has a tagged test" no longer
+  asks for a tagged test of a requirement that an active change removes, such
+  as the slo-iam-policies requirement this change removes.
 
 ## Non-goals
 

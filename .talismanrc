@@ -6,7 +6,7 @@ fileignoreconfig:
 - filename: openspec/changes/adopt-shared-roles/specs/terraform-stack/spec.md
   checksum: d80fa3ae7f265c1cb21b9b413528fc080f9efb96fa132d7707569ae05a7a7152
 - filename: openspec/changes/adopt-shared-roles/specs/shared-iam-roles/spec.md
-  checksum: a828ef3dd7e41ce3bab08bace035f259d0d890e816e938f93a63043d5610060c
+  checksum: 89b1d8a5ae18d2bdbf06f6373cda5eae3b7aa29a0f3985bd63de23b756438c5a
 - filename: openspec/changes/adopt-shared-roles/proposal.md
   checksum: b59389a9b3db99fa1079b74976ee2394261c4fae314cdfd1ab99f5ecea800b5a
 - filename: openspec/specs/terraform-cutover/spec.md

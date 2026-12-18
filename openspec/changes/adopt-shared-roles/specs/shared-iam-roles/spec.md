@@ -71,12 +71,12 @@ and no delete action but its lock file.
 #### Scenario: State access is limited to the service state
 
 - **WHEN** each CD policy is read
-- **THEN** `s3:GetObject` and `s3:PutObject` cover only `greeter-http/<env>.tfstate` and `greeter-http/<env>.tfstate.tflock` of its environment, `s3:DeleteObject` covers only that `.tflock` file, `s3:ListBucket` covers only the state bucket with an `s3:prefix` condition on that state key, and no statement covers `greeter-http/shared.tfstate` or the other environment's state
+- **THEN** `s3:GetObject` and `s3:PutObject` cover only `greeter-http/<env>.tfstate` and `greeter-http/<env>.tfstate.tflock` of its environment, `s3:DeleteObject` covers only that `.tflock` file, `s3:ListBucket` covers only the state bucket, with an `s3:prefix` condition on that state key, and its environment's canary bucket, and no statement covers `greeter-http/shared.tfstate` or the other environment's state
 
 #### Scenario: Resource star is limited to unscopable actions (T4)
 
 - **WHEN** the shared root is planned with both CD policy files
-- **THEN** the plan succeeds, and every statement whose `Resource` contains `*` holds only actions in the T4 list of design.md
+- **THEN** the plan succeeds, and every statement whose `Resource` is exactly `"*"` holds only actions in the T4 list of design.md
 
 #### Scenario: A scopable action on Resource star fails the plan (T4)
 

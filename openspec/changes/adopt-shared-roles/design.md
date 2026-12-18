@@ -144,7 +144,7 @@ resource wildcards, except where noted.
 | `SnsRead` | `sns:GetTopicAttributes`, `sns:ListTagsForResource` | the topic ARN |
 | `CloudWatchAlarms` | `cloudwatch:DescribeAlarms`, `cloudwatch:ListTagsForResource` | the 9 alarm ARNs |
 | `CloudWatchSloDashboard` | `cloudwatch:GetDashboard` | the dashboard ARN |
-| `CanaryBucketRead` | the `s3:GetBucket*` reads and `s3:Get*Configuration` reads that `aws_s3_bucket` and its configuration resources use, each named | the canary bucket ARN |
+| `CanaryBucketRead` | `s3:ListBucket` (the provider's existence check), and the `s3:GetBucket*` reads and `s3:Get*Configuration` reads that `aws_s3_bucket` and its configuration resources use, each named | the canary bucket ARN only |
 | `CanaryRead` | `synthetics:GetCanary`, `synthetics:ListTagsForResource` | the canary ARN |
 
 Why each choice:
@@ -152,8 +152,10 @@ Why each choice:
   and the stage policy names no prod ARN, so stage cannot reach prod. Prod's
   required reviewers then guard everything the prod role can do.
 - **T4 list:** `logs:DescribeLogGroups`, because it has no resource-level
-  scope. Any other `*` statement fails the validation on the policy file
-  variable.
+  scope. T4 means a `Resource` of exactly `"*"`; a scoped ARN that ends in a
+  wildcard, such as `arn:aws:apigateway:eu-west-2::/apis/<id>/*`, is not T4.
+  Any other statement with `Resource` `"*"` fails the validation on the policy
+  file variable.
 - **T5 (S7):** each role passes only its own function role, and only to
   Lambda. CD never updates the canary (no `synthetics:UpdateCanary`), so it
   never passes a canary role. The canary role stays in `IamRead`, because a
@@ -176,7 +178,8 @@ Why each choice:
 The validations on `cd_prod_policy_file` and `cd_stage_policy_file` enforce:
 - the path starts with `policies/` or `tests/fixtures/` and contains no `..`
   (S9);
-- T4: every statement with a `*` in `Resource` holds only T4-list actions;
+- T4: every statement whose `Resource` is exactly `"*"` holds only T4-list
+  actions;
 - T5: `iam:PassRole` is only on exactly that environment's function role ARN,
   and always with `StringEquals` `iam:PassedToService` `lambda.amazonaws.com`;
 - no action contains `*`, and no `NotAction` or `NotResource` is used.
@@ -222,6 +225,8 @@ Requirement slugs used in the `requirement:` metadata:
 | policy | The function role variables match the inventories | `spec/infra/terraform_shared_root_spec.rb` (static), comparing `shared.tfvars` with `greeter-http-prod.json` and `greeter-http-stage.json` |
 | policy | Every root resource can be read; Lambda updates are limited to its own function; state access is limited to the service state; no delete, create or wildcard action is allowed | `spec/infra/cd_deploy_policy_spec.rb`, reading each policy file with its environment's inventory |
 | SLO read, and the modified slo-iam-policies requirements | all their scenarios | `spec/infra/slo_iam_spec.rb` and `spec/support/slo_iam_check.rb`, updated for two policy files |
+| import | All three roles use the pinned module (the lock file locks only aws) | `spec/infra/terraform_shared_root_spec.rb` (static) |
+| live-docs-traceability "Every requirement has a tagged test" | A requirement removed by an active change needs no tagged test | `spec/trace_check_spec.rb` with `spec/fixtures/trace_check/removed/`; the logic is `RepoTrace::Check` in `spec/support/repo_trace/check.rb` |
 | terraform-stack "Local Terraform checks" | all its scenarios | `spec/bin/tf_check_spec.rb`, `spec/infra/terraform_root_spec.rb`, `spec/workflows/terraform_job_spec.rb`, updated |
 
 Each Terraform test file is traced by one example in
