@@ -7,7 +7,8 @@ module RepoTrace
   # { requirement_slug => { file:, scenarios: Set } }. Main specs count every
   # heading; change deltas count only headings inside ADDED and MODIFIED
   # sections, and a MODIFIED requirement adds its scenarios to the main-spec
-  # requirement of the same slug.
+  # requirement of the same slug. Requirements an active change REMOVES stay
+  # known (tags on them still match) but need no tagged test.
   module Headings
     REQUIREMENT = /\A### Requirement:\s*(.+?)\s*\z/
     SCENARIO = /\A#### Scenario:\s*(.+?)\s*\z/
@@ -22,6 +23,25 @@ module RepoTrace
       Dir.glob(change_glob).reject { |file| file.include?('/changes/archive/') }
          .each { |file| read(file, known, delta: true) }
       known
+    end
+
+    # Slugs of the requirements that active (not archived) changes list under
+    # REMOVED Requirements. They need no tagged test until the change is
+    # archived and the heading leaves the main spec.
+    def removed(change_glob:)
+      active = Dir.glob(change_glob).reject { |file| file.include?('/changes/archive/') }
+      active.each_with_object(Set.new) { |file, slugs| removed_in(file, slugs) }
+    end
+
+    def removed_in(file, slugs)
+      section = nil
+      File.foreach(file, chomp: true) do |line|
+        if (match = DELTA_SECTION.match(line))
+          section = match[1]
+        elsif section == 'REMOVED' && (requirement = REQUIREMENT.match(line))
+          slugs << Slug.call(requirement[1])
+        end
+      end
     end
 
     def read(file, known, delta:)
@@ -125,10 +145,11 @@ module RepoTrace
 
     def call(spec_glob:, change_glob:, example_glob:, feature_glob:, exclude_glob: nil)
       known = Headings.call(spec_glob: spec_glob, change_glob: change_glob)
+      removed = Headings.removed(change_glob: change_glob)
       excluded = exclude_glob ? Dir.glob(exclude_glob) : []
       problems = []
       tags = Tags.rspec(files(example_glob, excluded)) + Tags.features(files(feature_glob, excluded), problems)
-      uncovered(known, tags) + problems + tag_problems(known, tags)
+      uncovered(known.except(*removed), tags) + problems + tag_problems(known, tags)
     end
 
     def files(glob, excluded)

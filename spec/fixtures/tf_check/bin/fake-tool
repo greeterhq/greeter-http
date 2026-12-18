@@ -4,10 +4,12 @@
 # Stand-in for terraform, tflint and checkov in spec/bin/tf_check_spec.rb (they
 # are symlinks to this file). Each call appends one JSON line with the tool,
 # its check, its working directory and its arguments to FAKE_TOOL_LOG, and
-# exits 1 when its check equals FAKE_TOOL_FAIL.
+# exits 1 when its check equals FAKE_TOOL_FAIL and, if FAKE_TOOL_FAIL_ROOT is
+# set, the directory it works on ends with that root's name.
 #
 # The check of a terraform call is its subcommand (fmt, init, validate, test);
-# tflint and checkov are their own check.
+# tflint and checkov are their own check. The directory is the -chdir= or
+# --chdir= argument, checkov's -d argument, or the working directory.
 
 require 'json'
 
@@ -16,4 +18,11 @@ check = tool == 'terraform' ? ARGV.find { |arg| !arg.start_with?('-') } : tool
 File.open(ENV.fetch('FAKE_TOOL_LOG'), 'a') do |log|
   log.puts(JSON.generate('tool' => tool, 'check' => check, 'cwd' => Dir.pwd, 'args' => ARGV))
 end
-exit(check == ENV.fetch('FAKE_TOOL_FAIL', '') ? 1 : 0)
+
+chdir = ARGV.find { |arg| arg.start_with?('-chdir=', '--chdir=') }&.split('=', 2)&.last
+directory = ARGV[ARGV.index('-d') + 1] if tool == 'checkov' && ARGV.include?('-d')
+target = File.expand_path(chdir || directory || '.')
+root = ENV.fetch('FAKE_TOOL_FAIL_ROOT', '')
+root_matches = root.empty? || File.basename(target) == root
+
+exit(check == ENV.fetch('FAKE_TOOL_FAIL', '') && root_matches ? 1 : 0)

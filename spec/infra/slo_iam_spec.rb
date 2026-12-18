@@ -4,17 +4,17 @@ require 'spec_helper'
 require 'json'
 require_relative '../support/slo_iam_check'
 
-# Red tests for the add-slos change (capability: slo-iam-policies).
+# Tests for the slo-iam-policies capability, as adopt-shared-roles changes it.
 #
-# The real-file examples compare infra/cd-deploy-policy.json,
-# infra/slo-report-policy.json and infra/slo-report-trust-policy.json with the
-# exact content in SloIamCheck. The failure-path examples add one extra item to a
-# copy of the expected content, so "an extra grant fails rspec" is itself tested.
-# bin/iam-check is not involved: it covers only the function role.
+# The real-file examples compare the two CD policies and the report policy in
+# infra/terraform/shared/policies/, and the report role's subjects in
+# shared.tfvars, with the exact content in SloIamCheck. The failure-path
+# examples add one extra item to a copy of the expected content, so "an extra
+# grant fails rspec" is itself tested. The trust policy itself is built by the
+# github-oidc-role module from those subjects.
 RSpec.describe 'SLO IAM policies' do
   let(:root) { File.expand_path('../..', __dir__) }
-  let(:others) { JSON.parse(File.read(File.join(root, 'spec', 'fixtures', 'slo', 'cd-deploy-policy-others.json'))) }
-  let(:golden_cd) { { 'Statement' => SloIamCheck.golden_cd_statements } }
+  let(:environments) { SloIamCheck::ENVIRONMENTS }
 
   def real(relative)
     path = File.join(root, relative)
@@ -22,74 +22,86 @@ RSpec.describe 'SLO IAM policies' do
     JSON.parse(File.read(path))
   end
 
+  def tfvars
+    expect(File).to exist(File.join(root, SloIamCheck::TFVARS_FILE)), "#{SloIamCheck::TFVARS_FILE} does not exist yet"
+    SloIamCheck.tfvars
+  end
+
   def copy(object)
     Marshal.load(Marshal.dump(object))
   end
 
-  it 'gives CloudWatchAlarms its current six actions plus PutCompositeAlarm on *',
-     requirement: 'the-cd-role-has-exactly-the-cloudwatch-permissions-the-slo-resources-need',
-     scenario: 'cloudwatchalarms-gains-only-putcompositealarm' do
-    expect(SloIamCheck.cloudwatch_alarms(real(SloIamCheck::CD_FILE))).to eq([])
+  describe 'each CD policy' do
+    it 'gives CloudWatchAlarms the two read actions on exactly its environment\'s nine alarms',
+       requirement: 'each-cd-role-can-only-read-its-own-environment-s-slo-resources',
+       scenario: 'the-alarm-statement-is-exact' do
+      expect(environments.map { |env| SloIamCheck.alarm_arns(env).size }).to eq([9, 9])
+      problems = environments.flat_map do |env|
+        SloIamCheck.cloudwatch_alarms(real(SloIamCheck.cd_file(env)), env)
+      end
+
+      expect(problems).to eq([])
+    end
+
+    it 'gives CloudWatchSloDashboard cloudwatch:GetDashboard on exactly its environment\'s dashboard',
+       requirement: 'each-cd-role-can-only-read-its-own-environment-s-slo-resources',
+       scenario: 'the-dashboard-statement-is-exact' do
+      problems = environments.flat_map { |env| SloIamCheck.dashboard(real(SloIamCheck.cd_file(env)), env) }
+
+      expect(problems).to eq([])
+    end
+
+    it 'names no cloudwatch: action outside those two statements',
+       requirement: 'each-cd-role-can-only-read-its-own-environment-s-slo-resources',
+       scenario: 'no-other-cloudwatch-action-is-allowed' do
+      problems = environments.flat_map do |env|
+        policy = real(SloIamCheck.cd_file(env))
+        SloIamCheck.other_cloudwatch(policy, env) + SloIamCheck.cloudwatch_alarms(policy, env).grep(/has a /) +
+          SloIamCheck.dashboard(policy, env).grep(/has a /)
+      end
+
+      expect(problems).to eq([])
+    end
   end
 
-  it 'gives CloudWatchSloDashboard the three dashboard actions on exactly the two -slo dashboards',
-     requirement: 'the-cd-role-has-exactly-the-cloudwatch-permissions-the-slo-resources-need',
-     scenario: 'the-dashboard-statement-is-exact' do
-    expect(SloIamCheck.dashboard(real(SloIamCheck::CD_FILE))).to eq([])
-  end
-
-  it 'gives CloudWatchListDashboards exactly cloudwatch:ListDashboards on *',
-     requirement: 'the-cd-role-has-exactly-the-cloudwatch-permissions-the-slo-resources-need',
-     scenario: 'the-list-statement-is-exact' do
-    expect(SloIamCheck.list_dashboards(real(SloIamCheck::CD_FILE))).to eq([])
-  end
-
-  it 'leaves every other statement equal to its frozen copy',
-     requirement: 'the-cd-role-has-exactly-the-cloudwatch-permissions-the-slo-resources-need',
-     scenario: 'other-statements-of-the-cd-policy-are-untouched' do
-    policy = real(SloIamCheck::CD_FILE)
-
-    expect(SloIamCheck.other_statements(policy, others)).to eq([])
-    expect(policy['Statement'].flat_map(&:keys) & SloIamCheck::FORBIDDEN_KEYS).to be_empty
-  end
-
-  it 'has exactly one statement: Allow cloudwatch:GetMetricData on *',
+  it 'has exactly one statement, Allow cloudwatch:GetMetricData on *, equal to the live policy',
      requirement: 'the-report-role-has-read-only-permissions',
      scenario: 'the-permissions-policy-is-exact' do
     policy = real(SloIamCheck::REPORT_FILE)
 
     expect(policy['Version']).to eq('2012-10-17')
     expect(SloIamCheck.permissions(policy)).to eq([])
+    expect(policy).to eq(SloIamCheck.live_report_policy)
   end
 
-  it 'trusts only the GitHub OIDC provider for this repository\'s main branch, by its immutable subject',
+  it 'gives the report role exactly the immutable main-branch subject and the live OIDC provider',
      requirement: 'the-report-role-trusts-only-this-repository-s-main-branch',
      scenario: 'the-trust-policy-is-exact' do
-    policy = real(SloIamCheck::TRUST_FILE)
+    values = tfvars
 
-    expect(policy['Version']).to eq('2012-10-17')
-    expect(SloIamCheck.trust(policy)).to eq([])
+    expect(SloIamCheck.subjects(values['slo_report_subjects'])).to eq([])
+    expect(values['slo_report_subjects']).to eq([SloIamCheck.live_report_subject])
+    expect(values['oidc_provider_arn']).to eq(SloIamCheck::PROVIDER)
   end
 
-  it 'fails when the sub is the old repository subject, naming the condition, the value found and the one expected',
+  it 'rejects the old repository subject, naming the subject found and the one expected',
      requirement: 'the-report-role-trusts-only-this-repository-s-main-branch',
      scenario: 'the-old-repository-subject-is-rejected' do
-    sub = 'token.actions.githubusercontent.com:sub'
-    old = copy(SloIamCheck.golden_trust_policy)
-    old['Statement'].first['Condition']['StringEquals'][sub] = SloIamCheck::OLD_SUBJECT
-
-    expect(SloIamCheck.trust(old)).to include(a_string_including(sub, SloIamCheck::OLD_SUBJECT, SloIamCheck::SUBJECT))
-    expect(real(SloIamCheck::TRUST_FILE).dig('Statement', 0, 'Condition', 'StringEquals', sub))
-      .not_to eq(SloIamCheck::OLD_SUBJECT)
+    expect(SloIamCheck.subjects([SloIamCheck::OLD_SUBJECT]))
+      .to include(a_string_including(SloIamCheck::OLD_SUBJECT, SloIamCheck::SUBJECT))
+    expect(Array(tfvars['slo_report_subjects'])).not_to include(SloIamCheck::OLD_SUBJECT)
   end
 
   describe 'the failure path, on copies of the expected content' do
     it 'finds no problem in the expected content itself' do
       expect(SloIamCheck.permissions(SloIamCheck.golden_report_policy)).to eq([])
-      expect(SloIamCheck.trust(SloIamCheck.golden_trust_policy)).to eq([])
-      expect(SloIamCheck.cloudwatch_alarms(golden_cd)).to eq([])
-      expect(SloIamCheck.dashboard(golden_cd)).to eq([])
-      expect(SloIamCheck.list_dashboards(golden_cd)).to eq([])
+      expect(SloIamCheck.subjects([SloIamCheck::SUBJECT])).to eq([])
+      environments.each do |env|
+        golden = SloIamCheck.golden_cd_policy(env)
+        expect(SloIamCheck.cloudwatch_alarms(golden, env)).to eq([])
+        expect(SloIamCheck.dashboard(golden, env)).to eq([])
+        expect(SloIamCheck.other_cloudwatch(golden, env)).to eq([])
+      end
     end
 
     it 'fails for an extra action, naming the file and the action',
@@ -97,23 +109,30 @@ RSpec.describe 'SLO IAM policies' do
        scenario: 'an-extra-action-fails' do
       report = copy(SloIamCheck.golden_report_policy)
       report['Statement'].first['Action'] << 'cloudwatch:GetMetricStatistics'
-      cd = copy(golden_cd)
-      SloIamCheck.statement(cd, 'CloudWatchSloDashboard')['Action'] << 'cloudwatch:PutMetricStream'
+      expect(SloIamCheck.permissions(report))
+        .to include(a_string_including('slo-report.json', 'cloudwatch:GetMetricStatistics'))
 
-      expect(SloIamCheck.permissions(report)).to include(a_string_including('slo-report-policy.json',
-'cloudwatch:GetMetricStatistics'))
-      expect(SloIamCheck.dashboard(cd)).to include(a_string_including('cd-deploy-policy.json',
-'cloudwatch:PutMetricStream'))
+      environments.each do |env|
+        cd = copy(SloIamCheck.golden_cd_policy(env))
+        SloIamCheck.statement(cd, 'CloudWatchSloDashboard')['Action'] << 'cloudwatch:PutDashboard'
+        expect(SloIamCheck.dashboard(cd, env))
+          .to include(a_string_including("cd-deploy-#{env}.json", 'cloudwatch:PutDashboard'))
+      end
     end
 
     it 'fails for an extra resource, naming the statement and the resource',
        requirement: 'an-extra-grant-in-any-of-these-policies-fails-rspec',
        scenario: 'an-extra-resource-fails' do
-      cd = copy(golden_cd)
-      SloIamCheck.statement(cd, 'CloudWatchSloDashboard')['Resource'] << 'arn:aws:cloudwatch::757721680185:dashboard/*'
-
-      expect(SloIamCheck.dashboard(cd)).to include(a_string_including('CloudWatchSloDashboard',
-                                                                      'arn:aws:cloudwatch::757721680185:dashboard/*'))
+      environments.each do |env|
+        other = (environments - [env]).first
+        [
+          'arn:aws:cloudwatch::757721680185:dashboard/*', SloIamCheck.dashboard_arn(other)
+        ].each do |extra|
+          cd = copy(SloIamCheck.golden_cd_policy(env))
+          SloIamCheck.statement(cd, 'CloudWatchSloDashboard')['Resource'] << extra
+          expect(SloIamCheck.dashboard(cd, env)).to include(a_string_including('CloudWatchSloDashboard', extra))
+        end
+      end
     end
 
     it 'fails for a second statement, naming the file',
@@ -121,30 +140,18 @@ RSpec.describe 'SLO IAM policies' do
        scenario: 'an-extra-statement-fails' do
       report = copy(SloIamCheck.golden_report_policy)
       report['Statement'] << { 'Effect' => 'Allow', 'Action' => ['cloudwatch:ListMetrics'], 'Resource' => '*' }
-      trust = copy(SloIamCheck.golden_trust_policy)
-      trust['Statement'] << copy(trust['Statement'].first)
 
-      expect(SloIamCheck.permissions(report)).to include(a_string_including('slo-report-policy.json', '2 statements'))
-      expect(SloIamCheck.trust(trust)).to include(a_string_including('slo-report-trust-policy.json', '2 statements'))
+      expect(SloIamCheck.permissions(report)).to include(a_string_including('slo-report.json', '2 statements'))
     end
 
-    it 'fails for a wildcard sub, StringLike, a missing aud or an extra condition key, naming the condition',
+    it 'fails for a second subject or a wildcard subject, naming the subject',
        requirement: 'an-extra-grant-in-any-of-these-policies-fails-rspec',
        scenario: 'a-looser-trust-condition-fails' do
-      sub = 'token.actions.githubusercontent.com:sub'
-      wildcard = copy(SloIamCheck.golden_trust_policy)
-      wildcard['Statement'].first['Condition']['StringEquals'][sub] = 'repo:greeterhq/greeter-http:*'
-      like = copy(SloIamCheck.golden_trust_policy)
-      like['Statement'].first['Condition'] = { 'StringLike' => like['Statement'].first['Condition']['StringEquals'] }
-      no_aud = copy(SloIamCheck.golden_trust_policy)
-      no_aud['Statement'].first['Condition']['StringEquals'].delete('token.actions.githubusercontent.com:aud')
-      extra = copy(SloIamCheck.golden_trust_policy)
-      extra['Statement'].first['Condition']['StringEquals']['token.actions.githubusercontent.com:iss'] = 'x'
+      second = 'repo:greeterhq@343557488/greeter-http@1411751625:ref:refs/heads/other'
+      wildcard = 'repo:greeterhq/greeter-http:*'
 
-      expect(SloIamCheck.trust(wildcard)).to include(a_string_including(sub, 'repo:greeterhq/greeter-http:*'))
-      expect(SloIamCheck.trust(like)).to include(a_string_including('StringLike'))
-      expect(SloIamCheck.trust(no_aud)).to include(a_string_including('aud'))
-      expect(SloIamCheck.trust(extra)).to include(a_string_including('iss'))
+      expect(SloIamCheck.subjects([SloIamCheck::SUBJECT, second])).to include(a_string_including(second))
+      expect(SloIamCheck.subjects([wildcard])).to include(a_string_including(wildcard))
     end
   end
 end

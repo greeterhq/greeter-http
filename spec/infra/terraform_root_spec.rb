@@ -159,19 +159,29 @@ RSpec.describe 'Terraform root infra/terraform/greeter-http' do
   end
 
   describe 'local checks' do
-    it 'gives every checkov skip a reason',
+    # Both roots bin/tf-check covers (adopt-shared-roles design.md D7).
+    let(:check_roots) { [tf_root, File.join(repo_root, 'infra', 'terraform', 'shared')] }
+
+    it 'gives every checkov skip a reason in both roots',
        requirement: 'local-terraform-checks-run-without-aws',
        scenario: 'every-checkov-skip-has-a-reason' do
-      expect_root_files
-      without_reason = tf_text.scan(/checkov:skip.*$/).grep_v(/\Acheckov:skip=[A-Z0-9_]+:\s*\S.*\z/)
-      expect(without_reason).to eq([]), "checkov skips without a reason: #{without_reason}"
+      check_roots.each do |root|
+        files = Dir[File.join(root, '*.tf')]
+        expect(files).not_to be_empty, "no .tf files in #{root}"
+        text = files.map { |path| File.read(path) }.join("\n")
+        without_reason = text.scan(/checkov:skip.*$/).grep_v(/\Acheckov:skip=[A-Z0-9_]+:\s*\S.*\z/)
+        expect(without_reason).to eq([]), "checkov skips without a reason in #{root}: #{without_reason}"
+      end
     end
 
-    it 'runs every Terraform test under the mock provider with command = plan',
+    it 'runs every Terraform test of both roots under the mock provider with command = plan',
        requirement: 'local-terraform-checks-run-without-aws',
        scenario: 'terraform-tests-use-only-the-mock-provider' do
-      tests = Dir[File.join(tf_root, 'tests', '*.tftest.hcl')]
-      expect(tests).not_to be_empty
+      tests = check_roots.flat_map do |root|
+        found = Dir[File.join(root, 'tests', '*.tftest.hcl')]
+        expect(found).not_to be_empty, "no Terraform tests in #{root}/tests"
+        found
+      end
 
       tests.each do |path|
         text = File.read(path)
@@ -194,7 +204,9 @@ RSpec.describe 'Terraform root infra/terraform/greeter-http' do
       expect(missing).to eq([]), ".gitignore does not ignore #{missing}"
 
       kept = ['infra/terraform/greeter-http/.terraform.lock.hcl',
-              'infra/terraform/greeter-http/tests/fixtures/lambda-package.txt']
+              'infra/terraform/greeter-http/tests/fixtures/lambda-package.txt',
+              'infra/terraform/shared/.terraform.lock.hcl',
+              'infra/terraform/shared/tests/fixtures/t4-update-function-code-on-star.json']
       kept.each do |path|
         _out, _err, status = Open3.capture3('git', 'check-ignore', '-q', '--no-index', path, chdir: repo_root)
         expect(status.exitstatus).to eq(1), "#{path} is ignored by git"
