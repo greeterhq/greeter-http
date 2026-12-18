@@ -157,8 +157,8 @@ The system SHALL run `pact-broker record-deployment --pacticipant greeter-http -
 
 #### Scenario: Prod smoke fails
 
-- **WHEN** the prod smoke fails and rollback runs
-- **THEN** no deployment to `prod` is recorded
+- **WHEN** the prod smoke fails
+- **THEN** `deploy-prod` fails, no deployment to `prod` is recorded, and no automatic roll-back runs: `deploy-prod` calls no `infra/rollback.sh`, and the "Deploy and roll back with Terraform" section of `docs/runbooks/adopt-terraform.md` gives the prod roll-back with Terraform and the last good tag
 
 ### Requirement: Broker records the restored dev version
 

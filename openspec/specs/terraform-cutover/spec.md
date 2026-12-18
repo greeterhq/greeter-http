@@ -86,10 +86,11 @@ every other change and the attributes it touches.
 
 The root SHALL take the package path as variable `lambda_zip` and compute
 `source_code_hash` from that file. `bin/package-lambda <tag> <out.zip>` SHALL
-download `greeter-http-<tag>.tar.gz` and its `.sha256` from the GitHub release
-with `gh`, verify the checksum, and zip
-`greeter-http-<tag>/.aws-sam/build/GreeterFunction/` into `out.zip`. It SHALL
-never build gems or run a build.
+download `greeter-http-<tag>.zip` and its `.sha256` with `gh` when the release
+has them, and otherwise `greeter-http-<tag>.tar.gz` and its `.sha256`, verify
+the checksum, and write `out.zip`: the zip unchanged, or the tarball's
+`greeter-http-<tag>/.aws-sam/build/GreeterFunction/` zipped. It SHALL never
+build gems or run a build.
 
 #### Scenario: The root hashes the given package
 
@@ -98,8 +99,13 @@ never build gems or run a build.
 
 #### Scenario: A verified release becomes the function zip
 
-- **WHEN** `bin/package-lambda v0.5.32 out.zip` runs with a stubbed `gh` that returns a tarball and a matching checksum
+- **WHEN** `bin/package-lambda v0.5.32 out.zip` runs with a stubbed `gh` whose release has only a tarball and a matching checksum
 - **THEN** `gh release download` was called for `greeter-http-v0.5.32.tar.gz` and its `.sha256`, and `out.zip` holds exactly the files of the tarball's `greeter-http-v0.5.32/.aws-sam/build/GreeterFunction/` at its root
+
+#### Scenario: A zip release is used unchanged
+
+- **WHEN** `bin/package-lambda v0.5.33 out.zip` runs with a stubbed `gh` whose release has `greeter-http-v0.5.33.zip`, a matching `.sha256` and no tarball
+- **THEN** `gh release download` was called for the zip and its `.sha256` only, and `out.zip` is byte for byte the release's zip
 
 #### Scenario: The package hash is printed
 
@@ -108,13 +114,18 @@ never build gems or run a build.
 
 #### Scenario: A checksum mismatch stops packaging
 
-- **WHEN** the downloaded tarball does not match its `.sha256`
+- **WHEN** the downloaded zip or tarball does not match its `.sha256`
 - **THEN** it exits non-zero naming the checksum failure and does not write `out.zip`
 
 #### Scenario: A tarball without the built function stops packaging
 
 - **WHEN** the tarball has no `greeter-http-<tag>/.aws-sam/build/GreeterFunction/` directory
 - **THEN** it exits non-zero naming the missing directory, does not write `out.zip`, and runs no `bundle`, `sam` or other build command
+
+#### Scenario: A release with neither form stops packaging
+
+- **WHEN** the release has neither `greeter-http-<tag>.zip` nor `greeter-http-<tag>.tar.gz`
+- **THEN** it exits non-zero naming both missing assets and does not write `out.zip`
 
 #### Scenario: A malformed tag is rejected
 

@@ -71,14 +71,16 @@ name the file and the extra item.
 
 `spec/infra/slo_iam_spec.rb` SHALL check `policies/cd-deploy-prod.json` and
 `policies/cd-deploy-stage.json` in `infra/terraform/shared`. Each SHALL allow
-only `cloudwatch:DescribeAlarms` and `cloudwatch:ListTagsForResource` on exactly
-its environment's alarm ARNs and `cloudwatch:GetDashboard` on exactly its
-dashboard ARN. No CD role SHALL create, change or delete an alarm or dashboard.
+only `cloudwatch:ListTagsForResource` on exactly its environment's alarm ARNs,
+`cloudwatch:DescribeAlarms` only on
+`arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*`, and
+`cloudwatch:GetDashboard` on exactly its dashboard ARN. No CD role SHALL create,
+change or delete an alarm or dashboard.
 
 #### Scenario: The alarm statement is exact
 
 - **WHEN** each CD policy file is parsed
-- **THEN** the statement `CloudWatchAlarms` has Effect `Allow`, exactly the actions `cloudwatch:DescribeAlarms` and `cloudwatch:ListTagsForResource`, and exactly the 9 alarm ARNs `arn:aws:cloudwatch:eu-west-2:757721680185:alarm:<name>` of the nine alarms in that file's environment inventory, and none of the other environment's
+- **THEN** the statement `CloudWatchAlarms` has Effect `Allow`, exactly the action `cloudwatch:ListTagsForResource`, and exactly the 9 alarm ARNs `arn:aws:cloudwatch:eu-west-2:757721680185:alarm:<name>` of the nine alarms in that file's environment inventory, and none of the other environment's, and the statement `CloudWatchDescribeAlarms` has Effect `Allow`, exactly the action `cloudwatch:DescribeAlarms`, and exactly the one resource `arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*`
 
 #### Scenario: The dashboard statement is exact
 
@@ -88,4 +90,4 @@ dashboard ARN. No CD role SHALL create, change or delete an alarm or dashboard.
 #### Scenario: No other CloudWatch action is allowed
 
 - **WHEN** each CD policy file is parsed
-- **THEN** no statement other than those two names a `cloudwatch:` action, and neither has a `Condition`, `NotAction` or `NotResource`
+- **THEN** no statement other than `CloudWatchAlarms`, `CloudWatchDescribeAlarms` and `CloudWatchSloDashboard` names a `cloudwatch:` action, and none of the three has a `Condition`, `NotAction` or `NotResource`
