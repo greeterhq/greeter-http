@@ -87,8 +87,9 @@ other managed resource SHALL exist in the root.
 
 Every module input SHALL equal the live value in the environment's inventory,
 including names, tags, runtime, memory 256, timeout, layers, environment
-variables, log retention, the KMS key description, table settings with
-deletion protection as it is today, alarms, dashboard, canary and bucket.
+variables, log retention, the KMS key description, table settings, alarms,
+dashboard, canary and bucket, except deletion protection, which SHALL be
+`true` (detect-drift design.md D6).
 `alarm_email` SHALL be `""` because neither environment has a live
 subscription.
 
@@ -105,7 +106,7 @@ subscription.
 #### Scenario: Logs, table and API stage settings match the inventory
 
 - **WHEN** each tfvars file is planned under the mock provider
-- **THEN** log retention is 14 days, deletion protection is `false`, the TTL attribute is `expires_at`, the throttle burst is 50, the throttle rate is 25 and the access log format equals the live stage's format
+- **THEN** log retention is 14 days, deletion protection is `true`, the TTL attribute is `expires_at`, the throttle burst is 50, the throttle rate is 25 and the access log format equals the live stage's format
 
 #### Scenario: Tags match the inventory
 
