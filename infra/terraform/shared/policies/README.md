@@ -1,6 +1,6 @@
 # Policies of the GitHub OIDC roles
 
-The inline policies of the three roles that the shared root
+The inline policies of the four roles that the shared root
 `infra/terraform/shared` manages. Terraform attaches each file with the
 `github-oidc-role` module (greeter-infra-modules v0.1.0); nobody attaches them
 by hand. The trust policies are not files: the module builds each one from the
@@ -11,6 +11,7 @@ role's subjects in `shared.tfvars`, with `StringEquals` on the subject and the
 |---|---|---|
 | `cd-deploy-prod.json` | `greeter-http-cd-deploy` (prod CD) | `...:environment:prod` |
 | `cd-deploy-stage.json` | `greeter-http-cd-stage` (stage CD) | `...:environment:stage` |
+| `drift.json` | `greeter-http-drift` (read-only drift detection) | `...:ref:refs/heads/main` |
 | `slo-report.json` | `greeter-http-slo-report` | `...:ref:refs/heads/main` |
 
 Every subject starts with the immutable prefix
@@ -91,6 +92,56 @@ CloudTrail shows the denial on a wildcard resource. Only then give the action a
 statement of its own on exactly that wildcard resource, as
 `CloudWatchDescribeAlarms` does, and record why. Then apply the shared root
 from main.
+
+## The drift policy
+
+`greeter-http-drift` is the read-only role that the nightly
+`.github/workflows/drift.yml` workflow assumes to plan stage and prod with
+`-lock=false -detailed-exitcode` (change `detect-drift`, design.md D1 to D3).
+Set the repository variable `AWS_DRIFT_ROLE_ARN` to the shared root's
+`drift_role_arn` output.
+
+It reads what a CD plan reads, in both environments, and nothing else: every
+read statement of `cd-deploy-stage.json` and `cd-deploy-prod.json`, each with
+both environments' ARNs, and the two service state objects.
+`spec/infra/drift_policy_spec.rb` derives the expected reads from the same
+inventories as the CD policy spec, so the two cannot disagree.
+
+| Sid | Why |
+|---|---|
+| `StateList` | `s3:ListBucket` on the state bucket, only for keys under `greeter-http/stage.tfstate` and `greeter-http/prod.tfstate`. |
+| `StateObjects` | `s3:GetObject` on the two service state objects. No `PutObject`, no lock file. |
+| `LambdaRead` | The reads a refresh of each function makes. |
+| `LambdaLayer` | Read the ADOT collector layer version both functions use. |
+| `IamRead` | Refresh both function roles and both canary roles. |
+| `KmsRead` | Refresh both KMS keys. |
+| `KmsDecryptForLambda` | `kms:Decrypt` on both keys, only through Lambda (`kms:ViaService`): the function's refresh reads its CMK-encrypted environment variables as the caller. No `Encrypt` and no `CreateGrant`. |
+| `DynamoDbRead` | Refresh both tables. `dynamodb:DescribeTable` is also the workflow's deletion protection check. |
+| `LogsRead` | Read the tags of the four log groups. |
+| `LogsDescribe` | `logs:DescribeLogGroups` on `*` (T4), as in the CD policies. |
+| `ApiRead` | `apigateway:GET` on both HTTP APIs and their sub-resources. |
+| `SnsRead` | Refresh both paging topics. |
+| `CloudWatchAlarms` | `cloudwatch:ListTagsForResource` on the 18 alarms. |
+| `CloudWatchDescribeAlarms` | Exactly the statement of the CD policies: `cloudwatch:DescribeAlarms` on `alarm:*`, where CloudTrail records the composite alarms' refresh. |
+| `CloudWatchSloDashboard` | Read both SLO dashboards. |
+| `CanaryBucketRead` | The bucket reads of both canary artifacts buckets. |
+| `CanaryRead` | Refresh both canaries. |
+
+- **Trust.** The only subject is this repository's main branch, the same as
+  the SLO report role's, so the workflow uses no GitHub environment. The
+  condition fixes the branch, not the workflow: any workflow on `main` with
+  `id-token: write` could assume the role (detect-drift design.md S1). That is
+  accepted because the role only reads, and branch protection on `main`
+  guards which workflows exist there.
+- **No lock file.** The plan runs with `-lock=false`. An S3 lock is written
+  with `PutObject`, which the role does not have, so a drift run can never hold
+  or break a lock that CD or the user needs.
+- **No shared state.** No statement names `greeter-http/shared.tfstate`: the
+  drift role cannot read the roles' own state.
+- **Checks.** The root's validations of `drift_policy_file` fail a plan whose
+  drift policy holds anything but `Get`, `List` and `Describe` actions,
+  `apigateway:GET` and `kms:Decrypt`, a wildcard action, `NotAction`,
+  `NotResource`, or `Resource "*"` outside the T4 list.
 
 ## The SLO report role
 

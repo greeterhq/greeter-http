@@ -30,8 +30,8 @@
 # maps): only addresses, actions and attribute names, plus the planned Lambda
 # source_code_hash, a public hash the operator compares with bin/package-lambda.
 #
-# Shared mode, for the first plan of infra/terraform/shared
-# (adopt-shared-roles design.md D5):
+# Shared mode, for the adoption plan of infra/terraform/shared
+# (adopt-shared-roles design.md D5) and for the drift role plan (below):
 #
 #   terraform -chdir=infra/terraform/shared show -json "$PWD/tmp/shared.tfplan" > tmp/plan-shared.json
 #   bin/tf-plan-check --shared tmp/plan-shared.json
@@ -43,6 +43,13 @@
 # deleted or replaced. The SLO role and its policy must have no change. The
 # expected summary is "import 4, add 2, change 2, destroy 0". Failure lines
 # have the same form and the same rule: no plan value is printed.
+#
+# Shared mode also accepts the drift role plan (detect-drift design.md D4): a
+# plan with no import whose only changes are the creates of
+# module.drift_role's role and inline policy, with nothing updated, deleted or
+# replaced. Its summary is "import 0, add 2, change 0, destroy 0". A plan with
+# any import is judged as the adoption plan, one without as the drift role
+# plan, so a failure names every resource outside the shape it was judged by.
 #
 # Release mode, for every CD plan of infra/terraform/greeter-http
 # (deploy-with-terraform design.md D4):
@@ -281,13 +288,26 @@ module TfPlanCheckShared # rubocop:disable Style/OneClassPerFile
     'module.cd_prod_role.aws_iam_role.this' => %w[assume_role_policy],
     'module.cd_prod_role.aws_iam_role_policy.this' => %w[policy]
   }.freeze
+  # The drift role plan (detect-drift design.md D4): the roles are already
+  # adopted, so nothing is imported; the drift role and its policy are the only
+  # creates, and nothing is updated, deleted or replaced.
+  DRIFT_CREATES = %w[
+    module.drift_role.aws_iam_role.this
+    module.drift_role.aws_iam_role_policy.this
+  ].freeze
+
+  # The two accepted shapes. A plan with any import is judged as the adoption
+  # plan; one without is judged as the drift role plan.
+  ADOPTION = { imports: IMPORTS, creates: CREATES, updates: UPDATES }.freeze
+  DRIFT = { imports: [], creates: DRIFT_CREATES, updates: {} }.freeze
 
   module_function
 
   def call(changes, out:, err:)
     counts = { import: 0, add: 0, change: 0, destroy: 0 }
     managed = changes.reject { |resource| resource['mode'] == 'data' }
-    failures = managed.flat_map { |resource| classify(resource, counts) } + missing_imports(managed)
+    shape = managed.any? { |resource| resource.dig('change', 'importing') } ? ADOPTION : DRIFT
+    failures = managed.flat_map { |resource| classify(resource, counts, shape) } + missing_imports(managed, shape)
     out.puts "plan-check: import #{counts[:import]}, add #{counts[:add]}, change #{counts[:change]}, " \
              "destroy #{counts[:destroy]}"
     failures.each { |line| err.puts line }
@@ -295,26 +315,27 @@ module TfPlanCheckShared # rubocop:disable Style/OneClassPerFile
   end
 
   # Counts one resource change and returns its failure lines.
-  def classify(resource, counts)
+  def classify(resource, counts, shape)
     change = resource['change'] || {}
     address = resource['address'].to_s
     shown = TfPlanCheck.printable(address)
-    import_failures(address, shown, change, counts) + action_failures(address, shown, change, counts)
+    import_failures(address, shown, change, counts, shape) +
+      action_failures(address, shown, change, counts, shape)
   end
 
-  def import_failures(address, shown, change, counts)
+  def import_failures(address, shown, change, counts, shape)
     return [] unless change['importing']
 
     counts[:import] += 1
-    IMPORTS.include?(address) ? [] : ["#{shown}: import not expected"]
+    shape[:imports].include?(address) ? [] : ["#{shown}: import not expected"]
   end
 
-  def action_failures(address, shown, change, counts)
+  def action_failures(address, shown, change, counts, shape)
     case action(change)
     when :replace then replace_failure(shown, change, counts)
-    when :create then create_failure(address, shown, change, counts)
+    when :create then create_failure(address, shown, change, counts, shape)
     when :delete then (counts[:destroy] += 1) && ["#{shown}: delete"]
-    when :update then (counts[:change] += 1) && update_failures(address, shown, change)
+    when :update then (counts[:change] += 1) && update_failures(address, shown, change, shape)
     else []
     end
   end
@@ -332,15 +353,16 @@ module TfPlanCheckShared # rubocop:disable Style/OneClassPerFile
     ["#{shown}: replace #{TfPlanCheck.replace_attributes(change).join(', ')}".rstrip]
   end
 
-  def create_failure(address, shown, change, counts)
+  def create_failure(address, shown, change, counts, shape)
     counts[:add] += 1
-    CREATES.include?(address) && !change['importing'] ? [] : ["#{shown}: create"]
+    shape[:creates].include?(address) && !change['importing'] ? [] : ["#{shown}: create"]
   end
 
-  # An update passes only on the two prod CD role addresses, changing only
-  # their allowed attribute; the line names every other attribute.
-  def update_failures(address, shown, change)
-    allowed = UPDATES.fetch(address, [])
+  # In the adoption plan, an update passes only on the two prod CD role
+  # addresses, changing only their allowed attribute; the drift role plan
+  # allows no update. The line names every other attribute.
+  def update_failures(address, shown, change, shape)
+    allowed = shape[:updates].fetch(address, [])
     names = (TfPlanCheck.changed_attributes(change) - allowed).map { |name| TfPlanCheck.printable(name) } +
             (TfPlanCheck.unknown_attributes(change) - allowed).map do |name|
               "#{TfPlanCheck.printable(name)} (known after apply)"
@@ -348,9 +370,9 @@ module TfPlanCheckShared # rubocop:disable Style/OneClassPerFile
     names.empty? ? [] : ["#{shown}: update #{names.join(', ')}"]
   end
 
-  def missing_imports(changes)
+  def missing_imports(changes, shape)
     imported = changes.filter_map { |resource| resource['address'] if resource.dig('change', 'importing') }
-    (IMPORTS - imported).map { |address| "#{TfPlanCheck.printable(address)}: import missing" }
+    (shape[:imports] - imported).map { |address| "#{TfPlanCheck.printable(address)}: import missing" }
   end
 end
 

@@ -34,19 +34,19 @@ and `infra/terraform/greeter-http/tests/logs-table-and-api-stage-settings-match-
 
 ## 2. The shared root and the drift policy
 
-- [ ] 2.1 Write `infra/terraform/shared/policies/drift.json` as design.md D2 describes, every ARN from `infra/terraform/inventory/greeter-http-<env>.json` and the CD policies. Verify `spec/infra/drift_policy_spec.rb` passes.
-- [ ] 2.2 Add `module "drift_role"`, the variables `drift_role_name`, `drift_description`, `drift_policy_name`, `drift_subjects` and `drift_policy_file` with the validations of design.md D1, their values in `shared.tfvars`, and the output `drift_role_arn`. Update the header comments of `main.tf` and `imports.tf` (no import block for the drift role). Verify `spec/infra/terraform_shared_root_spec.rb` passes and `bin/tf-check` exits 0, so every shared Terraform test passes.
-- [ ] 2.3 Add the drift role and `drift.json` to `infra/terraform/shared/policies/README.md`: the role table, a section with the Sid table of design.md D2, the trust and why it is shared with the SLO report role (design.md S1), and why there is no lock file and no `shared.tfstate`. Verify `git grep -n 'greeter-http-drift' -- infra/terraform/shared/policies/README.md` finds the role table row.
-- [ ] 2.4 Set `table_deletion_protection = true` in `infra/terraform/greeter-http/stage.tfvars` and `prod.tfvars`, and update the description of `table_deletion_protection` in `infra/terraform/greeter-http/variables.tf` to say it is on, turned on once with `update-table` (design.md D6). Change nothing else in the service root. Verify `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/infra/terraform_tests_spec.rb` passes and `bin/tf-check` exits 0.
+- [x] 2.1 Write `infra/terraform/shared/policies/drift.json` as design.md D2 describes, every ARN from `infra/terraform/inventory/greeter-http-<env>.json` and the CD policies. Verify `spec/infra/drift_policy_spec.rb` passes.
+- [x] 2.2 Add `module "drift_role"`, the variables `drift_role_name`, `drift_description`, `drift_policy_name`, `drift_subjects` and `drift_policy_file` with the validations of design.md D1, their values in `shared.tfvars`, and the output `drift_role_arn`. Update the header comments of `main.tf` and `imports.tf` (no import block for the drift role). Verify `spec/infra/terraform_shared_root_spec.rb` passes and `bin/tf-check` exits 0, so every shared Terraform test passes.
+- [x] 2.3 Add the drift role and `drift.json` to `infra/terraform/shared/policies/README.md`: the role table, a section with the Sid table of design.md D2, the trust and why it is shared with the SLO report role (design.md S1), and why there is no lock file and no `shared.tfstate`. Verify `git grep -n 'greeter-http-drift' -- infra/terraform/shared/policies/README.md` finds the role table row.
+- [x] 2.4 Set `table_deletion_protection = true` in `infra/terraform/greeter-http/stage.tfvars` and `prod.tfvars`, and update the description of `table_deletion_protection` in `infra/terraform/greeter-http/variables.tf` to say it is on, turned on once with `update-table` (design.md D6). Change nothing else in the service root. Verify `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/infra/terraform_tests_spec.rb` passes and `bin/tf-check` exits 0.
 
 ## 3. The workflow and the shared gate
 
-- [ ] 3.1 Add the drift role shape to `TfPlanCheckShared` in `bin/tf-plan-check` as design.md D4 describes, and update its header comment and usage line. Verify `spec/bin/tf_plan_check_shared_spec.rb`, `spec/bin/tf_plan_check_spec.rb` and `spec/bin/tf_plan_check_release_spec.rb` pass and `bundle exec rubocop bin/tf-plan-check` reports no offense.
-- [ ] 3.2 Write `.github/workflows/drift.yml` as design.md D3 describes, with a header comment (triggers, auth, the required variable `AWS_DRIFT_ROLE_ARN`, what fails the run, and where the full plan goes), every action pinned to the SHA the other workflows use. Verify `spec/workflows/drift_workflow_spec.rb` and `spec/workflows/security_ci_spec.rb` pass and `bin/check-action-pins .github/workflows/drift.yml` reports no problem.
+- [x] 3.1 Add the drift role shape to `TfPlanCheckShared` in `bin/tf-plan-check` as design.md D4 describes, and update its header comment and usage line. Verify `spec/bin/tf_plan_check_shared_spec.rb`, `spec/bin/tf_plan_check_spec.rb` and `spec/bin/tf_plan_check_release_spec.rb` pass and `bundle exec rubocop bin/tf-plan-check` reports no offense.
+- [x] 3.2 Write `.github/workflows/drift.yml` as design.md D3 describes, with a header comment (triggers, auth, the required variable `AWS_DRIFT_ROLE_ARN`, what fails the run, and where the full plan goes), every action pinned to the SHA the other workflows use. Verify `spec/workflows/drift_workflow_spec.rb` and `spec/workflows/security_ci_spec.rb` pass and `bin/check-action-pins .github/workflows/drift.yml` reports no problem.
 
 ## 4. Runbook
 
-- [ ] 4.1 Add "Turn on drift detection" to `docs/runbooks/adopt-terraform.md`, after "Apply a change to the CD policies", with `TFS` as in the rest of the runbook, every file under `tmp/`, and the steps of design.md Migration Plan in this order:
+- [x] 4.1 Add "Turn on drift detection" to `docs/runbooks/adopt-terraform.md`, after "Apply a change to the CD policies", with `TFS` as in the rest of the runbook, every file under `tmp/`, and the steps of design.md Migration Plan in this order:
   1. merge;
   2. plan the shared root from main to `$PWD/tmp/shared.tfplan`, write `$PWD/tmp/plan-shared.json`, and gate it with `bin/tf-plan-check --shared "$PWD/tmp/plan-shared.json"` (`import 0, add 2, change 0, destroy 0`);
   3. `TFS apply "$PWD/tmp/shared.tfplan"`, then remove the plan files;
@@ -56,13 +56,13 @@ and `infra/terraform/greeter-http/tests/logs-table-and-api-stage-settings-match-
   7. `gh workflow run drift.yml --repo greeterhq/greeter-http --ref main`, checked by no drift and protection `True` in both environments.
 
   Give each step a "Check" line and an "If it fails" line. Verify `spec/docs/detect_drift_docs_spec.rb` and `spec/docs/adopt_terraform_docs_spec.rb` pass.
-- [ ] 4.2 Add the subsection "When drift is reported": read the addresses and the `Plan:` line in the job summary; make the live value match the reviewed configuration on main through a release, changing the configuration on main first when the live value is the one to keep; never apply the service root locally (design.md D6). A failing deletion protection check is fixed with the same `aws dynamodb update-table --deletion-protection-enabled` command, then a manual `drift.yml` run; never by setting the value to `false`. After a "Roll back prod" (which keeps its local apply), the next drift run reports `module.api.aws_lambda_function.this` with only `filename` changed, the local zip path: say that this is expected and clears at the next CD deploy, and that any other changed attribute is real drift. Verify `spec/docs/detect_drift_docs_spec.rb` passes.
+- [x] 4.2 Add the subsection "When drift is reported": read the addresses and the `Plan:` line in the job summary; make the live value match the reviewed configuration on main through a release, changing the configuration on main first when the live value is the one to keep; never apply the service root locally (design.md D6). A failing deletion protection check is fixed with the same `aws dynamodb update-table --deletion-protection-enabled` command, then a manual `drift.yml` run; never by setting the value to `false`. After a "Roll back prod" (which keeps its local apply), the next drift run reports `module.api.aws_lambda_function.this` with only `filename` changed, the local zip path: say that this is expected and clears at the next CD deploy, and that any other changed attribute is real drift. Verify `spec/docs/detect_drift_docs_spec.rb` passes.
 
 ## 5. Verify and docs
 
-- [ ] 5.1 Run `bundle exec rspec` and `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` with `GREETER_BASE_URL` and `DYNAMODB_ENDPOINT` unset, and verify 0 failures.
-- [ ] 5.2 Run `bundle exec cucumber` with `GREETER_BASE_URL` unset and verify that every scenario passes or is a skipped `@smoke` scenario.
-- [ ] 5.3 Run `bundle exec rubocop` and verify no offenses.
-- [ ] 5.4 Run `bin/tf-check` without AWS credentials and verify exit 0, and that checkov on `infra/terraform/shared` reports no new finding.
-- [ ] 5.5 Run `bin/check-action-pins` on every file in `.github/workflows/` and verify no problem.
-- [ ] 5.6 Run `openspec validate detect-drift --strict` and `openspec validate --all --strict`, and verify both pass.
+- [x] 5.1 Run `bundle exec rspec` and `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` with `GREETER_BASE_URL` and `DYNAMODB_ENDPOINT` unset, and verify 0 failures.
+- [x] 5.2 Run `bundle exec cucumber` with `GREETER_BASE_URL` unset and verify that every scenario passes or is a skipped `@smoke` scenario.
+- [x] 5.3 Run `bundle exec rubocop` and verify no offenses.
+- [x] 5.4 Run `bin/tf-check` without AWS credentials and verify exit 0, and that checkov on `infra/terraform/shared` reports no new finding.
+- [x] 5.5 Run `bin/check-action-pins` on every file in `.github/workflows/` and verify no problem.
+- [x] 5.6 Run `openspec validate detect-drift --strict` and `openspec validate --all --strict`, and verify both pass.

@@ -87,7 +87,7 @@ variable "ttl_attribute" {
 
 variable "table_deletion_protection" {
   type        = bool
-  description = "Deletion protection of the live table, as it is today."
+  description = "Deletion protection of the table: true in both environments. The user turns it on once with aws dynamodb update-table (detect-drift design.md D6), so a plan shows no table change."
 }
 
 # --- Function ------------------------------------------------------------------

@@ -174,6 +174,72 @@ variable "cd_stage_policy_file" {
   }
 }
 
+# --- drift role (detect-drift design.md D1) --------------------------------------
+
+variable "drift_role_name" {
+  type        = string
+  description = "Name of the read-only drift role."
+}
+
+variable "drift_description" {
+  type        = string
+  description = "Description of the read-only drift role."
+}
+
+variable "drift_policy_name" {
+  type        = string
+  description = "Name of the drift role's inline policy."
+}
+
+variable "drift_subjects" {
+  type        = list(string)
+  description = "OIDC subjects the drift role trusts: exactly this repository's main branch, as for the SLO report role."
+}
+
+variable "drift_policy_file" {
+  type        = string
+  description = "Path, relative to this root, of the drift role's read-only policy (detect-drift design.md D2)."
+  default     = "policies/drift.json"
+
+  validation {
+    condition     = (startswith(var.drift_policy_file, "policies/") || startswith(var.drift_policy_file, "tests/fixtures/")) && !strcontains(var.drift_policy_file, "..")
+    error_message = "drift_policy_file must start with policies/ or tests/fixtures/ and contain no \"..\"."
+  }
+
+  # T4: Resource exactly "*" only for actions with no resource-level scope.
+  validation {
+    condition = try(alltrue([
+      for statement in flatten([jsondecode(file("${path.module}/${var.drift_policy_file}")).Statement]) :
+      !contains(flatten([try(statement.Resource, [])]), "*") ||
+      alltrue([for action in flatten([try(statement.Action, [])]) : contains(["logs:DescribeLogGroups"], action)])
+    ]), false)
+    error_message = "T4: a statement with Resource \"*\" may hold only logs:DescribeLogGroups."
+  }
+
+  # No wildcard action, and no NotAction or NotResource.
+  validation {
+    condition = try(alltrue([
+      for statement in flatten([jsondecode(file("${path.module}/${var.drift_policy_file}")).Statement]) :
+      !can(statement.NotAction) && !can(statement.NotResource) &&
+      alltrue([for action in flatten([try(statement.Action, [])]) : !strcontains(action, "*")])
+    ]), false)
+    error_message = "The drift policy may have no wildcard action, NotAction or NotResource."
+  }
+
+  # Read-only: every action is a Get, List or Describe, or apigateway:GET or
+  # kms:Decrypt. That rules out iam:PassRole and every write.
+  validation {
+    condition = try(alltrue([
+      for statement in flatten([jsondecode(file("${path.module}/${var.drift_policy_file}")).Statement]) :
+      alltrue([
+        for action in flatten([try(statement.Action, [])]) :
+        can(regex("^[a-z0-9-]+:(Get|List|Describe)", action)) || contains(["apigateway:GET", "kms:Decrypt"], action)
+      ])
+    ]), false)
+    error_message = "The drift policy may hold only reads: Get, List or Describe actions, apigateway:GET and kms:Decrypt."
+  }
+}
+
 # --- SLO report role -------------------------------------------------------------
 
 variable "slo_report_role_name" {
