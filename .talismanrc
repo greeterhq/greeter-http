@@ -1,4 +1,14 @@
 fileignoreconfig:
+- filename: openspec/changes/detect-drift/design.md
+  checksum: 2073de4c0a0eb2f1e4823b403d7c140021db448693c5d872b4bb79e245ea1b76
+- filename: openspec/changes/detect-drift/tasks.md
+  checksum: 122396e764089bd6e1207fac64a05d7cc1465019363bd3b71f339dd79ddbdf87
+- filename: openspec/changes/detect-drift/proposal.md
+  checksum: 4ae9f0e50cc71c611c1e1d32df79cc8583aa3ae89a47646f40d47f6c13cdb1ed
+- filename: openspec/changes/detect-drift/specs/terraform-stack/spec.md
+  checksum: d947e66f5b1bfe030c2b33747fca1ab5f51f26c8c1622a202e2c079462196b28
+- filename: openspec/changes/detect-drift/specs/shared-iam-roles/spec.md
+  checksum: 04741ada22fb04b1015bffe10cbbbab6fb072d9c880a0140a3333afe52a09217
 - filename: openspec/specs/terraform-deploy/spec.md
   checksum: 0bb7a0b9c82055770278985705a363e2aeca0195c87f9c125c7caef94cf2d9dd
 - filename: openspec/changes/read-composite-alarms/design.md
