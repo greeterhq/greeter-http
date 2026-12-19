@@ -1,0 +1,64 @@
+#!/bin/sh
+# Fake terraform for spec/workflows/drift_workflow_spec.rb. Logs its arguments
+# to FAKE_TOOL_LOG.
+# - `terraform [-chdir=DIR] output -raw NAME` prints FAKE_RELEASE_TAG,
+#   FAKE_ROOT_REF or FAKE_TABLE_NAME for release_tag, root_ref and table_name.
+# - `terraform [-chdir=DIR] plan ...` writes plan text and exits FAKE_PLAN_EXIT:
+#   0 no changes; 2 one in-place update with FAKE_MARKER in an attribute line;
+#   1 an Error: line with detail lines on stdout and on stderr.
+# Every other command fails.
+echo "terraform $*" >> "$FAKE_TOOL_LOG"
+command=""
+name=""
+for arg in "$@"; do
+  case "$arg" in
+    -chdir=*) ;;
+    *)
+      if [ -z "$command" ]; then
+        command="$arg"
+      elif [ "$command" = "output" ] && [ "$arg" != "-raw" ]; then
+        name="$arg"
+      fi
+      ;;
+  esac
+done
+
+if [ "$command" = "output" ]; then
+  case "$name" in
+    release_tag) printf '%s' "$FAKE_RELEASE_TAG"; exit 0 ;;
+    root_ref) printf '%s' "$FAKE_ROOT_REF"; exit 0 ;;
+    table_name) printf '%s' "$FAKE_TABLE_NAME"; exit 0 ;;
+  esac
+  echo "fake terraform: unknown output $name" >&2
+  exit 1
+fi
+
+if [ "$command" = "plan" ]; then
+  case "$FAKE_PLAN_EXIT" in
+    0)
+      echo "No changes. Your infrastructure matches the configuration."
+      exit 0
+      ;;
+    2)
+      echo "Terraform will perform the following actions:"
+      echo ""
+      echo "  # module.api.aws_lambda_function.this will be updated in-place"
+      echo "  ~ resource \"aws_lambda_function\" \"this\" {"
+      echo "      ~ description = \"old\" -> \"${FAKE_MARKER}\""
+      echo "    }"
+      echo ""
+      echo "Plan: 0 to add, 1 to change, 0 to destroy."
+      exit 2
+      ;;
+    *)
+      echo "Error: fake plan failure"
+      echo "  on main.tf line 1: detail-stdout-${FAKE_MARKER}"
+      echo "│ Error: fake stderr failure" >&2
+      echo "│   detail-stderr-${FAKE_MARKER}" >&2
+      exit 1
+      ;;
+  esac
+fi
+
+echo "fake terraform: unsupported command $command" >&2
+exit 1

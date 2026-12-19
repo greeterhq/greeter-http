@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stand-in for bundle in spec/workflows/drift_workflow_spec.rb: no drift step
+# under test may call it, so any call is logged and fails.
+echo "bundle $*" >> "$FAKE_TOOL_LOG"
+echo 'fake bundle: a drift step under test must not call bundle' >&2
+exit 1

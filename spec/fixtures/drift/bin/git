@@ -1,0 +1,10 @@
+#!/bin/sh
+# Fake git for spec/workflows/drift_workflow_spec.rb. Logs its arguments to
+# FAKE_TOOL_LOG. `git merge-base --is-ancestor REF origin/main` exits
+# FAKE_ANCESTOR (0: REF is on main). Every other call fails.
+echo "git $*" >> "$FAKE_TOOL_LOG"
+if [ "$1" = "merge-base" ] && [ "$2" = "--is-ancestor" ]; then
+  exit "${FAKE_ANCESTOR:-1}"
+fi
+echo "fake git: unsupported call $1" >&2
+exit 1

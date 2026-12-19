@@ -5,8 +5,9 @@
 #   terraform test -var-file=shared.tfvars -filter=tests/role-settings-and-trust-match-the-decided-roles.tftest.hcl
 #
 # A test cannot read resources inside a module (design.md Context), so this
-# checks the root variables the modules receive against the live inventory
-# and the decided stage role (design.md D2). Path and maximum session duration
+# checks the root variables the modules receive against the live inventory,
+# the decided stage role (design.md D2) and the decided drift role
+# (detect-drift design.md D1). Path and maximum session duration
 # are not root variables, so spec/infra/terraform_shared_root_spec.rb checks
 # them statically: main.tf leaves them at the module defaults, / and 3600,
 # which are the live values.
@@ -113,6 +114,30 @@ run "the_roles_have_the_decided_settings_and_trust" {
       jsondecode(file("../inventory/shared.json")).slo_report_role.role.AssumeRolePolicyDocument.Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"]
     ])
     error_message = "slo_report_subjects must be exactly the live SLO role subject."
+  }
+
+  # --- drift role: created by detect-drift, main branch only --------------------
+  # Path / and 3600 seconds are the module defaults that main.tf leaves alone,
+  # checked statically by spec/infra/terraform_shared_root_spec.rb.
+
+  assert {
+    condition     = var.drift_role_name == "greeter-http-drift"
+    error_message = "drift_role_name must be greeter-http-drift."
+  }
+
+  assert {
+    condition     = var.drift_description == "Read-only drift detection for greeterhq/greeter-http"
+    error_message = "drift_description must be the decided drift role description."
+  }
+
+  assert {
+    condition     = var.drift_policy_name == "greeter-http-drift"
+    error_message = "drift_policy_name must be greeter-http-drift."
+  }
+
+  assert {
+    condition     = var.drift_subjects == tolist(["repo:greeterhq@343557488/greeter-http@1411751625:ref:refs/heads/main"]) && var.drift_subjects == var.slo_report_subjects
+    error_message = "drift_subjects must be exactly the main-branch subject the SLO report role trusts."
   }
 
 }

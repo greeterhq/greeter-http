@@ -1,8 +1,16 @@
 fileignoreconfig:
+- filename: spec/support/drift_policy_check.rb
+  checksum: 720e432022f90af71680720e3d6957a789355af40a2b0562260798c632df8e3d
+- filename: infra/terraform/shared/tests/the-drift-policy-is-read-only.tftest.hcl
+  checksum: d6056f11d3bb3186700f4e8b6c14c09041af3620662859a282c8f8b4f9fafa8f
+- filename: infra/terraform/shared/tests/fixtures/drift-passrole.json
+  checksum: 6624ef1929c71dc31c722f79281b5a7702fb529876c5b965fe470d8141876db2
+- filename: spec/workflows/drift_workflow_spec.rb
+  checksum: 39d276c4d0945d1bf2a4b5ed78f67aa60fd51d009204f08a901360965a7ad84a
 - filename: openspec/changes/detect-drift/design.md
   checksum: 2073de4c0a0eb2f1e4823b403d7c140021db448693c5d872b4bb79e245ea1b76
 - filename: openspec/changes/detect-drift/tasks.md
-  checksum: 122396e764089bd6e1207fac64a05d7cc1465019363bd3b71f339dd79ddbdf87
+  checksum: bd5c0e65d04ea25003e51023c3643584ce89f6d43bdb295acf94a30f277fc1b1
 - filename: openspec/changes/detect-drift/proposal.md
   checksum: 4ae9f0e50cc71c611c1e1d32df79cc8583aa3ae89a47646f40d47f6c13cdb1ed
 - filename: openspec/changes/detect-drift/specs/terraform-stack/spec.md

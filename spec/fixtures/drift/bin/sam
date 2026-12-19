@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stand-in for sam in spec/workflows/drift_workflow_spec.rb: no drift step
+# under test may call it, so any call is logged and fails.
+echo "sam $*" >> "$FAKE_TOOL_LOG"
+echo 'fake sam: a drift step under test must not call sam' >&2
+exit 1

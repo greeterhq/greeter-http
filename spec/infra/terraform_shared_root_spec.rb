@@ -92,7 +92,9 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
     [attribute(terraform, 'required_version'), aws]
   end
 
-  it 'composes the three roles with the pinned github-oidc-role module and the service root constraints',
+  # The scenario keeps its adopt-shared-roles heading; detect-drift adds
+  # drift_role, so there are four module blocks.
+  it 'composes the four roles with the pinned github-oidc-role module and the service root constraints',
      requirement: 'the-shared-root-adopts-the-github-oidc-roles-by-import',
      scenario: 'all-three-roles-use-the-pinned-module' do
     expect_root_files
@@ -101,7 +103,7 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
     end
 
     expect(sources).to eq('cd_prod_role' => module_source, 'cd_stage_role' => module_source,
-                          'slo_report_role' => module_source)
+                          'slo_report_role' => module_source, 'drift_role' => module_source)
     service = Dir[File.join(service_root, '*.tf')].map { |path| File.read(path) }.join("\n")
     expect(constraints(tf_text)).to eq(constraints(service))
     expect(constraints(tf_text)).to all(be_a(String))
@@ -145,6 +147,10 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
       [attribute(body, 'to'), attribute(body, 'id')]
     end
 
+    # cd_stage_role and drift_role are created, so neither has an import block.
+    module_names = blocks(tf_text, 'module').map { |header, _body| header[/module\s+"([^"]+)"/, 1] }
+    expect(module_names).to include('cd_stage_role', 'drift_role')
+    expect(imports.map(&:first).grep(/\Amodule\.(cd_stage_role|drift_role)\./)).to eq([])
     expect(imports.map(&:first)).to contain_exactly(
       'module.cd_prod_role.aws_iam_role.this', 'module.cd_prod_role.aws_iam_role_policy.this',
       'module.slo_report_role.aws_iam_role.this', 'module.slo_report_role.aws_iam_role_policy.this'
@@ -168,7 +174,8 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
 
   # Path and maximum session duration are not root variables, so a Terraform
   # test cannot check them. The live roles have / and 3600, and main.tf sets
-  # neither, so all three roles get the module defaults, / and 3600.
+  # neither, so every role gets the module defaults, / and 3600; that includes
+  # the drift role, which detect-drift decides has / and 3600 seconds.
   it 'gives every role path / and 3600 seconds by leaving both at the module defaults',
      requirement: 'the-shared-root-adopts-the-github-oidc-roles-by-import',
      scenario: 'role-settings-and-trust-match-the-decided-roles' do
@@ -182,6 +189,18 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
     main_path = File.join(tf_root, 'main.tf')
     expect(File.exist?(main_path)).to be(true), 'infra/terraform/shared/main.tf is missing'
     expect(File.read(main_path)).not_to match(/^\s*(path|max_session_duration)\s*=/)
+  end
+
+  it 'outputs the drift role ARN from the drift_role module',
+     requirement: 'the-drift-role-can-only-read-both-environments-resources-and-service-state',
+     scenario: 'the-drift-role-s-arn-is-an-output' do
+    outputs_path = File.join(tf_root, 'outputs.tf')
+    expect(File.exist?(outputs_path)).to be(true), 'infra/terraform/shared/outputs.tf is missing'
+    outputs = blocks(File.read(outputs_path), 'output').to_h do |header, body|
+      [header[/output\s+"([^"]+)"/, 1], attribute(body, 'value')]
+    end
+
+    expect(outputs['drift_role_arn']).to eq('module.drift_role.role_arn')
   end
 
   it 'sets each function role ARN variable to the function role in its environment inventory',
