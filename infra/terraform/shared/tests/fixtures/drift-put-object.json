@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StateObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::greeterhq-tfstate-757721680185-eu-west-2/greeter-http/stage.tfstate",
+        "arn:aws:s3:::greeterhq-tfstate-757721680185-eu-west-2/greeter-http/prod.tfstate"
+      ]
+    }
+  ]
+}

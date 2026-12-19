@@ -39,7 +39,7 @@ RSpec.describe 'Terraform tests of infra/terraform/shared', :terraform do
     status.success? ? {} : { 'test' => output }
   end
 
-  it 'gives the three roles their decided settings and trust',
+  it 'gives the four roles their decided settings and trust',
      requirement: 'the-shared-root-adopts-the-github-oidc-roles-by-import',
      scenario: 'role-settings-and-trust-match-the-decided-roles' do
     expect(failures('role-settings-and-trust-match-the-decided-roles')).to eq({})
@@ -68,6 +68,22 @@ RSpec.describe 'Terraform tests of infra/terraform/shared', :terraform do
        requirement: 'each-cd-role-s-policy-allows-a-terraform-deploy-of-its-own-environment-and-nothing-more',
        scenario: 'a-broad-or-unconditioned-passrole-fails-the-plan-t5' do
       expect(failures('a-broad-or-unconditioned-passrole-fails-the-plan-t5')).to eq({})
+    end
+  end
+
+  # detect-drift design.md D1, D2.
+  describe 'the drift policy validations' do
+    # A plan-time check of the real drift.json. Its scenario, "The drift policy
+    # holds no write", is traced by spec/infra/drift_policy_spec.rb, so this
+    # example carries no requirement: tag.
+    it 'plans the drift policy, which holds only reads and no lock file or shared state' do
+      expect(failures('the-drift-policy-is-read-only')).to eq({})
+    end
+
+    it 'fails the plan for a write in the drift policy',
+       requirement: 'the-drift-role-can-only-read-both-environments-resources-and-service-state',
+       scenario: 'a-write-in-the-drift-policy-fails-the-plan' do
+      expect(failures('a-write-in-the-drift-policy-fails-the-plan')).to eq({})
     end
   end
 end

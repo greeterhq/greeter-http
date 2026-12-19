@@ -1,4 +1,24 @@
 fileignoreconfig:
+- filename: .github/workflows/drift.yml
+  checksum: 0dab1b8f5f1b5dbcd2e7d5e21123060d0d4482fbe0d802dcb669f1c705001bb4
+- filename: spec/support/drift_policy_check.rb
+  checksum: 720e432022f90af71680720e3d6957a789355af40a2b0562260798c632df8e3d
+- filename: infra/terraform/shared/tests/the-drift-policy-is-read-only.tftest.hcl
+  checksum: d6056f11d3bb3186700f4e8b6c14c09041af3620662859a282c8f8b4f9fafa8f
+- filename: infra/terraform/shared/tests/fixtures/drift-passrole.json
+  checksum: 6624ef1929c71dc31c722f79281b5a7702fb529876c5b965fe470d8141876db2
+- filename: spec/workflows/drift_workflow_spec.rb
+  checksum: 39d276c4d0945d1bf2a4b5ed78f67aa60fd51d009204f08a901360965a7ad84a
+- filename: openspec/changes/detect-drift/design.md
+  checksum: 2073de4c0a0eb2f1e4823b403d7c140021db448693c5d872b4bb79e245ea1b76
+- filename: openspec/changes/detect-drift/tasks.md
+  checksum: a46fa70114f121ca7acf3261b6e7fc276987be1cd6bcdce61964371ac9e9f46a
+- filename: openspec/changes/detect-drift/proposal.md
+  checksum: 4ae9f0e50cc71c611c1e1d32df79cc8583aa3ae89a47646f40d47f6c13cdb1ed
+- filename: openspec/changes/detect-drift/specs/terraform-stack/spec.md
+  checksum: d947e66f5b1bfe030c2b33747fca1ab5f51f26c8c1622a202e2c079462196b28
+- filename: openspec/changes/detect-drift/specs/shared-iam-roles/spec.md
+  checksum: 04741ada22fb04b1015bffe10cbbbab6fb072d9c880a0140a3333afe52a09217
 - filename: openspec/specs/terraform-deploy/spec.md
   checksum: 0bb7a0b9c82055770278985705a363e2aeca0195c87f9c125c7caef94cf2d9dd
 - filename: openspec/changes/read-composite-alarms/design.md
@@ -26,9 +46,9 @@ fileignoreconfig:
 - filename: openspec/specs/shared-iam-roles/spec.md
   checksum: 5c98db347024dd724bd92a8870323a71a755951692c9870f703be48a37745209
 - filename: infra/terraform/shared/policies/README.md
-  checksum: 501697dbd427d6e1b2a7f850bc236585b97feb35fc5812b8d1d7a79fc2e238a6
+  checksum: 519faee200e46ce1087ec27a4f0567ad462007047cfd99b3209b762f1e40d736
 - filename: infra/terraform/shared/variables.tf
-  checksum: e5dd1d1c58561e55c4b89329a87381f9884f3d58dd96cb3f03cc0a92afc78874
+  checksum: 86dfd1b6ba002b4d00858966f85d299e439a3ed7fcb3f73c84999c27b73efe1c
 - filename: infra/terraform/shared/policies/cd-deploy-prod.json
   checksum: 463238da9a6aad627b45e9ec78f8ac19991c0ef806ad3a1b9383e8c2a9714260
 - filename: infra/terraform/shared/policies/cd-deploy-stage.json
@@ -40,7 +60,7 @@ fileignoreconfig:
 - filename: infra/terraform/shared/.terraform.lock.hcl
   checksum: 650056557c97af8856c80bfd0dd3e3cff10a501a8279bfd33e46aa228466a9fb
 - filename: infra/terraform/shared/main.tf
-  checksum: d1b3d2dbeac6770c2e3a6664b0c43951670a7a99f83e2f7525965d82465411e7
+  checksum: b834c22ede97a6196830e97bb9fcc2efd2d17e93db3c0c0f33767c5cb22cf092
 - filename: spec/support/cd_deploy_policy_check.rb
   checksum: a7a0f8726da906030c8c6378cdc997c22f64eca13b596b65fe8828efad83f08e
 - filename: spec/infra/cd_deploy_policy_spec.rb
@@ -82,7 +102,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: 2c1076653b90841e5fe1815b2d684961f6bf87d6effc02f50344d377520009df
+  checksum: cd73fab18999d0a62d9924ec1c2ee5fc2fe8d0a7f95e3c45c6cb8eb9ee1d757d
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars

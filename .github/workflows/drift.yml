@@ -1,0 +1,208 @@
+# .github/workflows/drift.yml
+#
+# Nightly drift detection for greeter-http (detect-drift design.md D3).
+#
+# Triggers: every night at 02:41 UTC, and on demand (workflow_dispatch). The
+# job runs only for refs/heads/main.
+#
+# For each of stage and prod it reads release_tag and root_ref from the
+# environment's Terraform state, checks out that release's root into release/,
+# packages that release's Lambda zip to the path CD uses (so filename does not
+# show as drift), and plans the root read-only with -lock=false and
+# -detailed-exitcode and the same -var values as cd.yml. Then it checks that
+# the environment's table has deletion protection on.
+#
+# What fails the run:
+#   - the plan finds a change (exit 2) or fails (exit 1);
+#   - the table's DeletionProtectionEnabled is not True;
+#   - a value read from state is malformed, or root_ref is not on main;
+#   - vars.AWS_DRIFT_ROLE_ARN is not set.
+#
+# Where the plan goes: the plan's stdout and stderr go only to
+# tmp/drift-<env>.txt on the runner, never to the log or an artifact, because
+# a plan holds attribute values. The job summary gets the changed resource
+# addresses and the Plan: line in a fenced block; on a plan error the log gets
+# only the lines that start with "Error:".
+#
+# AUTH: GitHub OIDC -> the read-only drift role, greeter-http-drift
+# (infra/terraform/shared/policies/drift.json and its README). Its trust policy
+# fixes the subject to this repository's main branch, so the job uses NO GitHub
+# environment (an environment changes the subject). The role reads both
+# environments' resources and service state and takes no lock.
+#
+# Required repository variables: AWS_REGION and AWS_DRIFT_ROLE_ARN (the shared
+# root's drift_role_arn output). The job uses no secret; bin/package-lambda
+# downloads the release with github.token and contents: read.
+#
+# Every action is pinned by commit SHA, copied from the other workflows, with
+# the version in the comment next to it.
+name: Drift
+
+"on":
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+
+# No permissions by default; the job declares what it needs.
+permissions: {}
+
+# Its own group: a shared group with CD would let a pending drift run replace a
+# queued deploy. Two concurrent plans are harmless: this role takes no lock.
+concurrency:
+  group: drift
+  cancel-in-progress: false
+
+env:
+  # Keep in sync with cd.yml.
+  RUBY_VERSION: "3.3"
+
+jobs:
+  drift:
+    name: Drift (${{ matrix.environment }})
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [stage, prod]
+    permissions:
+      id-token: write          # OIDC -> AWS
+      contents: read           # checkout and the release download
+    steps:
+      # The tools come from main, with the history for the ancestry check.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # bin/package-lambda uses only the Ruby standard library.
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Check the drift role is configured
+        env:
+          ROLE_ARN: ${{ vars.AWS_DRIFT_ROLE_ARN }}
+        run: |
+          if [ -z "${ROLE_ARN}" ]; then
+            echo "::error::the repository variable AWS_DRIFT_ROLE_ARN is not set"
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DRIFT_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Terraform init (main, to read the state)
+        env:
+          ENVIRONMENT: ${{ matrix.environment }}
+        run: |
+          terraform -chdir=infra/terraform/greeter-http init -backend-config=backend/${ENVIRONMENT}.hcl -lockfile=readonly -input=false
+
+      # The values come from state, so they are checked before use. A failure
+      # prints a fixed message that never holds the value.
+      - name: Read the release that was applied
+        id: outputs
+        env:
+          ENVIRONMENT: ${{ matrix.environment }}
+        run: |
+          tag="$(terraform -chdir=infra/terraform/greeter-http output -raw release_tag)"
+          ref="$(terraform -chdir=infra/terraform/greeter-http output -raw root_ref)"
+          table="$(terraform -chdir=infra/terraform/greeter-http output -raw table_name)"
+          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::the release_tag in state is not vX.Y.Z"
+            exit 1
+          fi
+          if ! [[ "${ref}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::the root_ref in state is not a full commit SHA"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "${ref}" origin/main; then
+            echo "::error::the root_ref in state is not on main"
+            exit 1
+          fi
+          case "${table}" in
+            "greeter-http-${ENVIRONMENT}-"*) ;;
+            *) echo "::error::the table_name in state is not this environment's table"; exit 1 ;;
+          esac
+          printf 'release_tag=%s\nroot_ref=%s\ntable_name=%s\n' "${tag}" "${ref}" "${table}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the applied release's Terraform root
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.outputs.outputs.root_ref }}
+          path: release
+          persist-credentials: false
+
+      - name: Package the applied release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.outputs.outputs.release_tag }}
+        run: |
+          bin/package-lambda "${TAG}" "${GITHUB_WORKSPACE}/tmp/lambda-release.zip"
+
+      - name: Terraform init (the release's root)
+        env:
+          ENVIRONMENT: ${{ matrix.environment }}
+        run: |
+          terraform -chdir=release/infra/terraform/greeter-http init -backend-config=backend/${ENVIRONMENT}.hcl -lockfile=readonly -input=false
+
+      # Exit 0: no drift. 2: drift, listed by address only. 1: the plan failed;
+      # only its Error: lines reach the log.
+      - name: Plan for drift
+        id: plan
+        env:
+          ENVIRONMENT: ${{ matrix.environment }}
+          TAG: ${{ steps.outputs.outputs.release_tag }}
+          REF: ${{ steps.outputs.outputs.root_ref }}
+        run: |
+          file="tmp/drift-${ENVIRONMENT}.txt"
+          mkdir -p tmp
+          code=0
+          terraform -chdir=release/infra/terraform/greeter-http plan -lock=false -detailed-exitcode -input=false -no-color \
+            -var-file="${ENVIRONMENT}.tfvars" \
+            -var "lambda_zip=${GITHUB_WORKSPACE}/tmp/lambda-release.zip" \
+            -var "release_tag=${TAG}" \
+            -var "root_ref=${REF}" > "${file}" 2>&1 || code=$?
+          case "${code}" in
+            0)
+              printf '### Drift (%s)\n\nNo drift: the plan has no changes.\n' "${ENVIRONMENT}" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            2)
+              {
+                printf '### Drift (%s)\n\n```text\n' "${ENVIRONMENT}"
+                grep -E '^  # [^ ]+ ' "${file}" | sed -E 's/^  # ([^ ]+) .*/\1/' || true
+                grep -E '^Plan: ' "${file}" || true
+                printf '```\n'
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::drift found in ${ENVIRONMENT}; the job summary lists the resources"
+              exit 1
+              ;;
+            *)
+              grep -E '^(│ )?Error:' "${file}" || true
+              printf '### Drift (%s)\n\nThe plan failed.\n' "${ENVIRONMENT}" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::the drift plan of ${ENVIRONMENT} failed"
+              exit 1
+              ;;
+          esac
+
+      # Runs after drift too, but not when the state could not be read.
+      - name: Check deletion protection
+        if: ${{ !cancelled() && steps.outputs.outcome == 'success' }}
+        env:
+          ENVIRONMENT: ${{ matrix.environment }}
+          TABLE: ${{ steps.outputs.outputs.table_name }}
+        run: |
+          protected="$(aws dynamodb describe-table --table-name "${TABLE}" --query Table.DeletionProtectionEnabled --output text)"
+          if [ "${protected}" != "True" ]; then
+            echo "::error::deletion protection is off on the ${ENVIRONMENT} table"
+            exit 1
+          fi
+          printf 'Deletion protection is on in %s.\n' "${ENVIRONMENT}" >> "$GITHUB_STEP_SUMMARY"

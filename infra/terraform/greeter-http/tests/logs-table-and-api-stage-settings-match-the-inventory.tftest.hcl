@@ -195,8 +195,11 @@ run "logs_table_and_api_stage_settings_match_the_inventory" {
   }
 
   assert {
-    condition     = var.table_deletion_protection == false && var.table_deletion_protection == jsondecode(file("../inventory/greeter-http-${var.environment}.json")).table.DeletionProtectionEnabled
-    error_message = "table_deletion_protection must be false, as the inventory table is today."
+    # detect-drift design.md D6: deletion protection is the one input that is
+    # not the inventory value. The user turns it on with update-table, and the
+    # inventory stays the adoption snapshot (false), so it is not compared.
+    condition     = var.table_deletion_protection == true
+    error_message = "table_deletion_protection must be true: detect-drift turns deletion protection on (design.md D6), and the inventory is the adoption snapshot."
   }
 
   assert {

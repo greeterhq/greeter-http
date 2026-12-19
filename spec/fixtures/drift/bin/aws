@@ -1,0 +1,12 @@
+#!/bin/sh
+# Fake AWS CLI for spec/workflows/drift_workflow_spec.rb. Logs its arguments to
+# FAKE_TOOL_LOG. `aws dynamodb describe-table ...` prints FAKE_PROTECTION (True
+# or False), as `--query Table.DeletionProtectionEnabled --output text` does.
+# Every other call fails, so a step that calls anything else fails the example.
+echo "aws $*" >> "$FAKE_TOOL_LOG"
+if [ "$1" = "dynamodb" ] && [ "$2" = "describe-table" ]; then
+  echo "$FAKE_PROTECTION"
+  exit 0
+fi
+echo "fake aws: unsupported call $1 $2" >&2
+exit 1

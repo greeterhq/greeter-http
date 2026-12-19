@@ -361,6 +361,113 @@ roles", and every file is under `tmp/`.
    Check: the file does not exist.
    If it fails: delete it by hand.
 
+## Turn on drift detection
+
+Creates the read-only drift role, turns deletion protection on for both
+tables, and starts the nightly `.github/workflows/drift.yml` (change
+`detect-drift`). The workflow plans stage and prod with `-lock=false
+-detailed-exitcode`, fails on any change, and fails unless each table has
+deletion protection on. `TFS` is as in "Adopt the shared roles", and every
+file is under `tmp/`. Deletion protection is turned on with the AWS CLI, never
+with a local `terraform apply`: a local apply writes the local zip path to the
+function's `filename`, which the drift plan would then report.
+
+1. Merge the `detect-drift` pull request into `main`.
+   Check: the CI run on the merge commit of `main` is green.
+   If it fails: do not go on. Fix forward on a branch; nothing in AWS has
+   changed.
+
+2. Plan the shared root from `main` and gate it: check out `main`, then
+   `TFS init -reconfigure -backend-config=backend/shared.hcl`,
+   `TFS plan -var-file=shared.tfvars -out="$PWD/tmp/shared.tfplan"`,
+   `TFS show -json "$PWD/tmp/shared.tfplan" > "$PWD/tmp/plan-shared.json"`, and
+   `bin/tf-plan-check --shared "$PWD/tmp/plan-shared.json"`.
+   Check: the gate exits 0 and prints `plan-check: import 0, add 2, change 0, destroy 0`;
+   the two creates are `module.drift_role.aws_iam_role.this` and
+   `module.drift_role.aws_iam_role_policy.this`.
+   If it fails: do not apply. Each stderr line names a resource and its action
+   or attributes; a change to another role means main and the live roles
+   differ, which must be fixed first. Remove the plan files (step 3).
+
+3. Apply the gated plan: `TFS apply "$PWD/tmp/shared.tfplan"`, then
+   `rm -f "$PWD/tmp/shared.tfplan" "$PWD/tmp/plan-shared.json"`.
+   Check: the apply reports 0 imported, 2 added, 0 changed, 0 destroyed, a
+   second `TFS plan -var-file=shared.tfvars` shows no changes, and neither plan
+   file exists.
+   If it fails: run the plan and the gate again (step 2) and read the error.
+   To undo, revert the change on `main` and apply the shared root again, which
+   deletes the drift role.
+
+4. Turn deletion protection on for both tables, with your admin profile:
+   `aws dynamodb update-table --table-name greeter-http-stage-GreetingsTable-OIWBVGR90REH --deletion-protection-enabled`
+   and
+   `aws dynamodb update-table --table-name greeter-http-prod-GreetingsTable-1UG4GQFCBKEED --deletion-protection-enabled`.
+   Check: for each table,
+   `aws dynamodb describe-table --table-name <table> --query Table.DeletionProtectionEnabled --output text`
+   prints `True`.
+   If it fails: run the `update-table` command again for that table and read
+   the error. Never set protection to false, and never use a local
+   `terraform apply` for this.
+
+5. Start this step only after step 4's check prints `True` for both tables.
+   Cut release v0.5.34, as "Deploy and roll back with Terraform" step 5 does:
+   bump `lib/greeter_http/version.rb` and `info.version` in `openapi.yaml`
+   to 0.5.34 on `main` through a pull request, then `git tag v0.5.34 origin/main`
+   and `git push origin v0.5.34`. It ships `table_deletion_protection = true`,
+   which the live tables already have.
+   Check: the "Plan gate" summary of `deploy-stage` and of `deploy-prod` shows
+   `plan-check: import 0, add 0, change 1, destroy 0`, with only
+   `module.api.aws_lambda_function.this` listed.
+   If it fails: if a Plan gate lists the table, that environment's table is
+   still unprotected. Release mode lets that change through, but the CD role
+   has no `dynamodb:UpdateTable`, so the apply fails with AccessDenied,
+   possibly after the Lambda was updated. Run step 4 for that table, check that
+   it prints `True`, then re-run the failed jobs with
+   `gh run rerun <run-id> --failed --repo greeterhq/greeter-http`. For any
+   other failure, follow "Deploy and roll back with Terraform".
+
+6. Set the drift role for the workflow:
+   `gh variable set AWS_DRIFT_ROLE_ARN --repo greeterhq/greeter-http --body "$(TFS output -raw drift_role_arn)"`.
+   Check: `gh variable list --repo greeterhq/greeter-http` shows
+   `AWS_DRIFT_ROLE_ARN` with the `greeter-http-drift` ARN.
+   If it fails: set it again; until it is set, every drift run fails at its
+   first check with a fixed message.
+
+7. Run the workflow by hand:
+   `gh workflow run drift.yml --repo greeterhq/greeter-http --ref main`.
+   Check: both jobs, `Drift (stage)` and `Drift (prod)`, pass; each job summary
+   says no drift, and the protection check reports `True` ("Deletion protection
+   is on").
+   If it fails: read the job summary and follow "When drift is reported"
+   below.
+
+### When drift is reported
+
+A failing run names the cause in its job summary or its `::error::` line.
+
+- **Drift.** The summary lists, in a fenced block, the address of each
+  resource the plan would change and the plan's `Plan:` line. No value is
+  shown. Find out who changed the resource (CloudTrail for the address's
+  resource) and decide which value is right. If the reviewed configuration on
+  `main` is right, a release puts it back: the next CD deploy applies the
+  configuration. If the live value is the one to keep, change the
+  configuration on `main` first, then release. Never apply the service root
+  locally to fix drift.
+- **After "Roll back prod".** That roll-back keeps its local apply, which
+  writes the local zip path to the function's `filename` in state. The next
+  drift run of prod then reports `module.api.aws_lambda_function.this` with
+  only `filename` changed. That is expected and clears at the next CD deploy.
+  Any other changed attribute is real drift.
+- **Deletion protection off.** Run the same
+  `aws dynamodb update-table --table-name <table> --deletion-protection-enabled`
+  command for that environment's table, then run `drift.yml` by hand
+  (step 7). Never fix it by setting the value to `false`, and never by a local
+  `terraform apply`.
+- **The plan failed.** The log shows only the plan's `Error:` lines. An
+  `AccessDenied` means the drift policy misses a read: fix it as
+  `infra/terraform/shared/policies/README.md` says ("If a deploy fails with
+  AccessDenied"), in `drift.json`.
+
 ## Deploy and roll back with Terraform
 
 Turns CD back on once it deploys with Terraform (change
