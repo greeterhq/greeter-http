@@ -240,6 +240,30 @@ variable "drift_policy_file" {
   }
 }
 
+# --- plan role (plan-on-pull-request design.md D1, D2) ---------------------------
+# The plan role's policy is drift_policy_file, so it has no policy file
+# variable of its own.
+
+variable "plan_role_name" {
+  type        = string
+  description = "Name of the read-only role that plans pull requests."
+}
+
+variable "plan_description" {
+  type        = string
+  description = "Description of the read-only plan role."
+}
+
+variable "plan_policy_name" {
+  type        = string
+  description = "Name of the plan role's inline policy."
+}
+
+variable "plan_subjects" {
+  type        = list(string)
+  description = "OIDC subjects the plan role trusts: exactly this repository's pull_request subject."
+}
+
 # --- SLO report role -------------------------------------------------------------
 
 variable "slo_report_role_name" {

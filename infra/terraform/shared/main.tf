@@ -1,8 +1,9 @@
 # The GitHub OIDC roles of greeter-http (design.md D1): one CD role per
-# environment, the read-only drift role and the SLO report role.
-# greeter-http-cd-deploy (the prod role) and greeter-http-slo-report are
-# adopted by import (imports.tf); greeter-http-cd-stage and greeter-http-drift
-# are created. Each role's inline policy is a file in
+# environment, the read-only drift role, the read-only plan role and the SLO
+# report role. greeter-http-cd-deploy (the prod role) and
+# greeter-http-slo-report are adopted by import (imports.tf);
+# greeter-http-cd-stage, greeter-http-drift and greeter-http-plan are created.
+# Each role's inline policy is a file in
 # policies/, checked by the validations in variables.tf. path and
 # max_session_duration are left at the module defaults, / and 3600, which are
 # the live values.
@@ -40,6 +41,23 @@ module "drift_role" {
   oidc_provider_arn = var.oidc_provider_arn
   subjects          = var.drift_subjects
   policy_name       = var.drift_policy_name
+  policy_json       = file("${path.module}/${var.drift_policy_file}")
+}
+
+# The read-only plan role (plan-on-pull-request design.md D1, D2): created, not
+# imported. It trusts only this repository's pull_request subject. Its policy
+# is policies/drift.json, read through var.drift_policy_file on purpose: a
+# plan needs exactly the reads a nightly drift plan needs, a copy would drift
+# from the original, and the drift_policy_file validations then guard both
+# roles. Widening drift.json widens both roles.
+module "plan_role" {
+  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8"
+
+  role_name         = var.plan_role_name
+  description       = var.plan_description
+  oidc_provider_arn = var.oidc_provider_arn
+  subjects          = var.plan_subjects
+  policy_name       = var.plan_policy_name
   policy_json       = file("${path.module}/${var.drift_policy_file}")
 }
 

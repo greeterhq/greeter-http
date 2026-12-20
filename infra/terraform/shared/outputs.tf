@@ -13,6 +13,11 @@ output "drift_role_arn" {
   value       = module.drift_role.role_arn
 }
 
+output "plan_role_arn" {
+  description = "ARN of the read-only plan role, greeter-http-plan. Set it as the repository variable AWS_PLAN_ROLE_ARN."
+  value       = module.plan_role.role_arn
+}
+
 output "slo_report_role_arn" {
   description = "ARN of the SLO report role, greeter-http-slo-report."
   value       = module.slo_report_role.role_arn

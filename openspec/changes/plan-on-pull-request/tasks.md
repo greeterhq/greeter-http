@@ -139,39 +139,39 @@ replaced. Steps are found by what they run, not by id.
 
 ## 2. Shared root: the plan role
 
-- [ ] 2.1 `infra/terraform/shared/variables.tf`: add `plan_role_name`,
+- [x] 2.1 `infra/terraform/shared/variables.tf`: add `plan_role_name`,
   `plan_description`, `plan_policy_name` and `plan_subjects`, each with a
   description and no default. No `plan_policy_file` variable.
-- [ ] 2.2 `infra/terraform/shared/main.tf`: add `module "plan_role"` from the
+- [x] 2.2 `infra/terraform/shared/main.tf`: add `module "plan_role"` from the
   pinned `github-oidc-role` source, `policy_json =
   file("${path.module}/${var.drift_policy_file}")`, with a comment that says
   why the file is reused (design.md D2). Leave `path` and
   `max_session_duration` at the module defaults. Update the header comment.
-- [ ] 2.3 `infra/terraform/shared/outputs.tf`: add `plan_role_arn` with the
+- [x] 2.3 `infra/terraform/shared/outputs.tf`: add `plan_role_arn` with the
   description in the spec. `infra/terraform/shared/shared.tfvars`: add
   `greeter-http-plan`, its description, `greeter-http-plan` as policy name and
   the one subject `repo:greeterhq@343557488/greeter-http@1411751625:pull_request`.
-- [ ] 2.4 `infra/terraform/shared/policies/README.md`: say the plan role
+- [x] 2.4 `infra/terraform/shared/policies/README.md`: say the plan role
   shares `drift.json`, with its trust, and that a change to `drift.json` is a
   change to both roles. Change "the four roles" to five. Read the other
   sections against the new role before changing them.
-- [ ] 2.5 Run `terraform fmt`, `terraform init -backend=false`,
+- [x] 2.5 Run `terraform fmt`, `terraform init -backend=false`,
   `terraform validate` and `terraform test` for the shared root through
   `bin/tf-check`, and show tests 1.5 to 1.7 green. Run nothing that reaches
   AWS: no `plan`, `apply`, `import` or `state`.
 
 ## 3. The plan gate
 
-- [ ] 3.1 `bin/tf-plan-check`: move `action` from `TfPlanCheckShared` and
+- [x] 3.1 `bin/tf-plan-check`: move `action` from `TfPlanCheckShared` and
   `TfPlanCheckRelease` into `TfPlanCheck` (design.md D6) and point both at it.
   Change nothing else in those modules. Run the existing `--shared` and
   `--release` specs and the adoption specs unedited; they stay green.
-- [ ] 3.2 `bin/tf-plan-check --shared`: pick the shape as design.md D6 says
+- [x] 3.2 `bin/tf-plan-check --shared`: pick the shape as design.md D6 says
   (any import, else a `module.plan_role` create, else the drift role plan),
   add the plan role shape, and print `create missing` for a missing create of
   the plan role shape. Test 1.1 turns green. The drift and adoption shapes
   behave as before.
-- [ ] 3.3 `bin/tf-plan-check --pull-request [--allow-stateful-destroy]`: add
+- [x] 3.3 `bin/tf-plan-check --pull-request [--allow-stateful-destroy]`: add
   `TfPlanCheckPullRequest`, the stateful type list as one frozen constant, the
   report, the digest and the guard. `--allow-stateful-destroy` is valid only
   with `--pull-request`; update the usage line and the header comment of the
@@ -181,16 +181,16 @@ replaced. Steps are found by what they run, not by id.
   `point_in_time_recovery` block's `enabled` from `true` to `false`, or the
   block removed) or an `aws_kms_key`'s `is_enabled` (from `true` to `false`)
   needs the flag, with the stderr line the spec gives. Test 1.2 turns green.
-- [ ] 3.4 RuboCop clean for `bin/tf-plan-check` and the new specs.
+- [x] 3.4 RuboCop clean for `bin/tf-plan-check` and the new specs.
 
 ## 4. The workflow
 
-- [ ] 4.1 `.github/workflows/plan.yml`: the triggers with no `paths` filter
+- [x] 4.1 `.github/workflows/plan.yml`: the triggers with no `paths` filter
   (design.md D9), `permissions: {}`,
   `defaults.run.shell: bash`, concurrency and the header comment (what it
   does, what fails, where the plan goes, the auth and the required variable),
   in the style of `drift.yml`.
-- [ ] 4.2 The `plan-stage` job, with `permissions` exactly `contents: read`,
+- [x] 4.2 The `plan-stage` job, with `permissions` exactly `contents: read`,
   `id-token: write`, `issues: read` and `pull-requests: read`: fork check, the relevance check with the
   list of design.md D10 (`gh api --paginate` of `pulls/<n>/files` with
   `GH_TOKEN` from `github.token` through `env`, `relevant=false` and a notice
@@ -206,16 +206,16 @@ replaced. Steps are found by what they run, not by id.
   head repository as a fork; the `Error:` lines are cut to 300 characters and
   printed between `::stop-commands::<token>` and its end token, with a token
   made at run time.
-- [ ] 4.3 The approval step and the gate step of `plan-stage`, with the job
+- [x] 4.3 The approval step and the gate step of `plan-stage`, with the job
   summary and the job output `report`. The step order and wording follow the
   spec; every value reaches the shell through `env`. Security fixes (design.md
   S3, S5, S8): the report is cut to 60000 characters and written as one line of
   base64; the summary fences the report and the blocked lines with a fence
   longer than any backtick run inside; the pull request number is checked as
   digits before it goes into an API path.
-- [ ] 4.4 The `plan-prod` job: the same as `plan-stage` with the environment
+- [x] 4.4 The `plan-prod` job: the same as `plan-stage` with the environment
   changed. Test 1.3's equality example guards the copy.
-- [ ] 4.5 The `comment` job: no `uses`, marker lookup among
+- [x] 4.5 The `comment` job: no `uses`, marker lookup among
   `github-actions[bot]` comments, the fence, the 60000-character cut, the
   update or create. Security fixes (design.md S3, S6, S8): decode the base64
   report, read `pulls/<n>` and write nothing when the head commit is no longer
@@ -225,12 +225,12 @@ replaced. Steps are found by what they run, not by id.
   check) or, with no marked comment, call no `POST`, name the planned commit in the comment, and check the
   comment id as digits before it goes into a path. Tests 1.3 and 1.4 turn
   green.
-- [ ] 4.6 Run `bin/check-action-pins .github/workflows/plan.yml`. Do not run
+- [x] 4.6 Run `bin/check-action-pins .github/workflows/plan.yml`. Do not run
   `pinact`: CI's lint job does.
 
 ## 5. Runbook
 
-- [ ] 5.1 `docs/runbooks/adopt-terraform.md`: add the section "Plan on pull
+- [x] 5.1 `docs/runbooks/adopt-terraform.md`: add the section "Plan on pull
   request" at the end, with the five steps in the spec's order, each with
   `Check:` and `If it fails:`, the exact `gh variable set`, `gh label create`
   and ruleset `gh api` commands, the six contexts and `strict` on. Say in the
@@ -245,21 +245,21 @@ replaced. Steps are found by what they run, not by id.
   (design.md D9). In step 4, the Check also confirms that each plan check's
   job summary shows the relevance check ran without its lookup-failed line.
   Test 1.8 turns green.
-- [ ] 5.2 Do not run the runbook's commands. They reach AWS or GitHub; the
+- [x] 5.2 Do not run the runbook's commands. They reach AWS or GitHub; the
   user runs them.
 
 ## 6. Verify and docs
 
-- [ ] 6.1 `bundle exec rspec` (the new files first, then the whole suite) and
+- [x] 6.1 `bundle exec rspec` (the new files first, then the whole suite) and
   `bundle exec cucumber`, both green. The `terraform: true` examples need
   `GREETER_TERRAFORM_TESTS=1`.
-- [ ] 6.2 `bundle exec rubocop` clean.
-- [ ] 6.3 `bin/tf-check` passes for both roots (fmt, init without backend,
+- [x] 6.2 `bundle exec rubocop` clean.
+- [x] 6.3 `bin/tf-check` passes for both roots (fmt, init without backend,
   validate, tflint, checkov, test).
-- [ ] 6.4 `openspec validate plan-on-pull-request --strict`, then
+- [x] 6.4 `openspec validate plan-on-pull-request --strict`, then
   `openspec validate --all --strict --no-interactive`.
-- [ ] 6.5 Check that `cd.yml`, `drift.yml`, `policies/drift.json` and the
+- [x] 6.5 Check that `cd.yml`, `drift.yml`, `policies/drift.json` and the
   service root have no diff, and that no file holds an email address, a
   secret or a token.
-- [ ] 6.6 Hand over to the user, who commits and runs the runbook section.
+- [x] 6.6 Hand over to the user, who commits and runs the runbook section.
   Do not commit, and do not touch `.talismanrc`.
