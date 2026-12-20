@@ -86,4 +86,19 @@ RSpec.describe 'Terraform tests of infra/terraform/shared', :terraform do
       expect(failures('a-write-in-the-drift-policy-fails-the-plan')).to eq({})
     end
   end
+
+  # plan-on-pull-request design.md D1.
+  describe 'the plan role' do
+    it 'gives the plan role its decided settings and the pull_request subject',
+       requirement: 'the-plan-role-reads-like-the-drift-role-and-trusts-only-pull-requests-of-this-repository',
+       scenario: 'the-plan-role-has-the-decided-settings-and-subject' do
+      expect(failures('the-plan-role-has-the-decided-settings-and-subject')).to eq({})
+    end
+
+    it 'lets only the plan role trust a pull_request subject',
+       requirement: 'the-plan-role-reads-like-the-drift-role-and-trusts-only-pull-requests-of-this-repository',
+       scenario: 'only-the-plan-role-trusts-a-pull-request-subject' do
+      expect(failures('only-the-plan-role-trusts-a-pull-request-subject')).to eq({})
+    end
+  end
 end

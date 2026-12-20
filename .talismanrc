@@ -1,4 +1,12 @@
 fileignoreconfig:
+- filename: spec/workflows/plan_workflow_steps_spec.rb
+  checksum: b37ab5be578c7cb4eee1eba65b61a32bd9c1b468c2265669a73f83502978b96a
+- filename: spec/workflows/plan_workflow_spec.rb
+  checksum: c6b0c8121ada0e0946d3529d8d1195e49e51165723287c22c787353714651094
+- filename: spec/support/plan_step_runner.rb
+  checksum: 65e56175a70a80e33a713b100103e7136646712af01b3f16079778c9c7a9b4ea
+- filename: spec/bin/tf_plan_check_pull_request_spec.rb
+  checksum: 1ae1b1eb191b30b13534fcc93316166fb356fa772ddc74c500d366d334de1f63
 - filename: openspec/changes/plan-on-pull-request/design.md
   checksum: e76d2acc0579574ae8d675fa5459d25ae4d3e4b42881c61a3b25992771923330
 - filename: openspec/changes/plan-on-pull-request/tasks.md

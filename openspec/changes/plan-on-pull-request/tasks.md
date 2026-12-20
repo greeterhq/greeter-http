@@ -29,7 +29,7 @@ the `#!/bin/sh` stubs in `spec/fixtures/plan/bin` then `/usr/bin:/bin`, a
 temporary `HOME`, and only the step's own `env` with its `${{ }}` values
 replaced. Steps are found by what they run, not by id.
 
-- [ ] 1.1 `spec/bin/tf_plan_check_plan_role_spec.rb`, with the fixture
+- [x] 1.1 `spec/bin/tf_plan_check_plan_role_spec.rb`, with the fixture
   `spec/fixtures/tf_plan/plan-role.json` (the two creates of
   `module.plan_role`, no import).
   - `ra` / `the-plan-role-plan-passes-the-shared-gate`
@@ -37,7 +37,7 @@ replaced. Steps are found by what they run, not by id.
     created, only the policy created, both plus the drift role's creates, both
     plus another create, an update, a delete, a replace and an import
     alongside; each exits 1, and the missing one prints `create missing`)
-- [ ] 1.2 `spec/bin/tf_plan_check_pull_request_spec.rb`, with fixtures
+- [x] 1.2 `spec/bin/tf_plan_check_pull_request_spec.rb`, with fixtures
   `spec/fixtures/tf_plan/pull-request-*.json` built by the spec from one base
   plan (the existing `import-only.json` is read, not changed).
   - `r3` / `a-plan-with-no-change-prints-the-empty-digest`
@@ -56,7 +56,7 @@ replaced. Steps are found by what they run, not by id.
     also that a log group's `retention_in_days` and the key's `policy` stay
     unguarded)
   - `r4` / `the-approval-flag-passes-a-stateful-destroy`
-- [ ] 1.3 `spec/workflows/plan_workflow_spec.rb`: static reads of
+- [x] 1.3 `spec/workflows/plan_workflow_spec.rb`: static reads of
   `.github/workflows/plan.yml`.
   - `r1` / `triggers-paths-and-permissions`
   - `r1` / `every-file-the-root-reads-is-in-the-relevant-list` (reads the
@@ -74,7 +74,7 @@ replaced. Steps are found by what they run, not by id.
     `bin/check-action-pins` and compares the SHAs with `drift.yml`)
   - `r7` / `a-step-error-fails-the-job`
   - `r7` / `values-reach-the-shell-only-through-env`
-- [ ] 1.4 `spec/workflows/plan_workflow_steps_spec.rb`: sealed runs of single
+- [x] 1.4 `spec/workflows/plan_workflow_steps_spec.rb`: sealed runs of single
   steps of `plan.yml` and of the comment job, with stubs for `terraform`,
   `gh`, `bin/tf-plan-check` and `bin/package-lambda` in
   `spec/fixtures/plan/bin`.
@@ -104,23 +104,23 @@ replaced. Steps are found by what they run, not by id.
     `No relevant file changed at <head sha>. No plan ran.`; with a changed
     head commit no `PATCH`; with no marked comment no `POST` and no `PATCH`;
     one job planned gives the fixed section line)
-- [ ] 1.5 `spec/infra/plan_role_spec.rb`: static reads of the shared root.
+- [x] 1.5 `spec/infra/plan_role_spec.rb`: static reads of the shared root.
   - `rb` / `the-plan-role-uses-the-drift-policy-file-and-no-copy`
   - `rb` / `the-plan-role-arn-is-an-output`
-- [ ] 1.6 `infra/terraform/shared/tests/the-plan-role-has-the-decided-settings-and-subject.tftest.hcl`
+- [x] 1.6 `infra/terraform/shared/tests/the-plan-role-has-the-decided-settings-and-subject.tftest.hcl`
   (mock provider, `command = plan`, `-var-file=shared.tfvars`, an
   `override_resource` for each of the four import targets, as the existing
   shared tests do).
   - `rb` / `the-plan-role-has-the-decided-settings-and-subject`
-- [ ] 1.7 `infra/terraform/shared/tests/only-the-plan-role-trusts-a-pull-request-subject.tftest.hcl`
+- [x] 1.7 `infra/terraform/shared/tests/only-the-plan-role-trusts-a-pull-request-subject.tftest.hcl`
   (same setup).
   - `rb` / `only-the-plan-role-trusts-a-pull-request-subject`
-- [ ] 1.8 `spec/docs/plan_on_pull_request_runbook_spec.rb`: reads
+- [x] 1.8 `spec/docs/plan_on_pull_request_runbook_spec.rb`: reads
   `docs/runbooks/adopt-terraform.md`.
   - `r8` / `the-steps-are-in-order`
   - `r8` / `each-step-has-a-check-and-a-recovery`
   - `r8` / `the-ruleset-command-lists-the-six-checks`
-- [ ] 1.9 Two edits to protected files, allowed only while the user has
+- [x] 1.9 Two edits to protected files, allowed only while the user has
   opened the guard for the red tests (do not open, close or work around the
   guard yourself; if it is closed, wait for the user):
   - Edit the existing example of `ra` /
@@ -132,7 +132,7 @@ replaced. Steps are found by what they run, not by id.
   - If the file that traces the Terraform tests (the `terraform: true`
     examples) lists the `.tftest.hcl` files, add the two new files of 1.6 and
     1.7 to it, in its existing format. If it does not list them, leave it.
-- [ ] 1.10 Run the new tests and record, for each, that it fails and why.
+- [x] 1.10 Run the new tests and record, for each, that it fails and why.
   No scenario has two examples and none has none: check by listing every
   `@scenario-` tag in the new files against the scenario headings of the two
   spec deltas.

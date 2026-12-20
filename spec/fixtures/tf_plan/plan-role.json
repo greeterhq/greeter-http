@@ -1,0 +1,300 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.17.3",
+  "resource_changes": [
+    {
+      "address": "module.cd_prod_role.aws_iam_role.this",
+      "module_address": "module.cd_prod_role",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "greeter-http-cd-deploy",
+          "path": "/",
+          "description": "OIDC deploy role for greeterhq/greeter-http CD",
+          "max_session_duration": 3600,
+          "assume_role_policy": "fixture-trust-prod-only",
+          "tags": {}
+        },
+        "after": {
+          "name": "greeter-http-cd-deploy",
+          "path": "/",
+          "description": "OIDC deploy role for greeterhq/greeter-http CD",
+          "max_session_duration": 3600,
+          "assume_role_policy": "fixture-trust-prod-only",
+          "tags": {}
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.cd_prod_role.aws_iam_role_policy.this",
+      "module_address": "module.cd_prod_role",
+      "mode": "managed",
+      "type": "aws_iam_role_policy",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "greeter-http-cd-deploy",
+          "role": "greeter-http-cd-deploy",
+          "policy": "fixture-policy-terraform-deploy-prod"
+        },
+        "after": {
+          "name": "greeter-http-cd-deploy",
+          "role": "greeter-http-cd-deploy",
+          "policy": "fixture-policy-terraform-deploy-prod"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.cd_stage_role.aws_iam_role.this",
+      "module_address": "module.cd_stage_role",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "greeter-http-cd-stage",
+          "path": "/",
+          "description": "OIDC deploy role for greeterhq/greeter-http CD (stage)",
+          "max_session_duration": 3600,
+          "assume_role_policy": "fixture-trust-stage-only",
+          "tags": null
+        },
+        "after": {
+          "name": "greeter-http-cd-stage",
+          "path": "/",
+          "description": "OIDC deploy role for greeterhq/greeter-http CD (stage)",
+          "max_session_duration": 3600,
+          "assume_role_policy": "fixture-trust-stage-only",
+          "tags": null
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.cd_stage_role.aws_iam_role_policy.this",
+      "module_address": "module.cd_stage_role",
+      "mode": "managed",
+      "type": "aws_iam_role_policy",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "greeter-http-cd-stage",
+          "policy": "fixture-policy-terraform-deploy-stage"
+        },
+        "after": {
+          "name": "greeter-http-cd-stage",
+          "policy": "fixture-policy-terraform-deploy-stage"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.slo_report_role.aws_iam_role.this",
+      "module_address": "module.slo_report_role",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "greeter-http-slo-report",
+          "path": "/",
+          "description": null,
+          "max_session_duration": 3600,
+          "assume_role_policy": "fixture-trust-main",
+          "tags": {}
+        },
+        "after": {
+          "name": "greeter-http-slo-report",
+          "path": "/",
+          "description": null,
+          "max_session_duration": 3600,
+          "assume_role_policy": "fixture-trust-main",
+          "tags": {}
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.slo_report_role.aws_iam_role_policy.this",
+      "module_address": "module.slo_report_role",
+      "mode": "managed",
+      "type": "aws_iam_role_policy",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "greeter-http-slo-report",
+          "role": "greeter-http-slo-report",
+          "policy": "fixture-policy-slo-report"
+        },
+        "after": {
+          "name": "greeter-http-slo-report",
+          "role": "greeter-http-slo-report",
+          "policy": "fixture-policy-slo-report"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.drift_role.aws_iam_role.this",
+      "module_address": "module.drift_role",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "greeter-http-drift",
+          "path": "/",
+          "description": "Read-only drift detection for greeterhq/greeter-http",
+          "max_session_duration": 3600,
+          "assume_role_policy": "fixture-trust-main-only",
+          "tags": null,
+          "arn": "fixture-arn",
+          "id": "fixture-id",
+          "unique_id": "fixture-unique_id",
+          "create_date": "fixture-create_date"
+        },
+        "after": {
+          "name": "greeter-http-drift",
+          "path": "/",
+          "description": "Read-only drift detection for greeterhq/greeter-http",
+          "max_session_duration": 3600,
+          "assume_role_policy": "fixture-trust-main-only",
+          "tags": null,
+          "arn": "fixture-arn",
+          "id": "fixture-id",
+          "unique_id": "fixture-unique_id",
+          "create_date": "fixture-create_date"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.drift_role.aws_iam_role_policy.this",
+      "module_address": "module.drift_role",
+      "mode": "managed",
+      "type": "aws_iam_role_policy",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "greeter-http-drift",
+          "policy": "fixture-policy-drift-read-only",
+          "id": "fixture-id",
+          "role": "fixture-role"
+        },
+        "after": {
+          "name": "greeter-http-drift",
+          "policy": "fixture-policy-drift-read-only",
+          "id": "fixture-id",
+          "role": "fixture-role"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.plan_role.aws_iam_role.this",
+      "module_address": "module.plan_role",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "greeter-http-plan",
+          "path": "/",
+          "description": "Read-only plan on pull request for greeterhq/greeter-http",
+          "max_session_duration": 3600,
+          "assume_role_policy": "fixture-trust-pull-request-only",
+          "tags": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "id": true,
+          "unique_id": true,
+          "create_date": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "module.plan_role.aws_iam_role_policy.this",
+      "module_address": "module.plan_role",
+      "mode": "managed",
+      "type": "aws_iam_role_policy",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "greeter-http-plan",
+          "policy": "fixture-policy-drift-read-only"
+        },
+        "after_unknown": {
+          "id": true,
+          "role": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    }
+  ]
+}

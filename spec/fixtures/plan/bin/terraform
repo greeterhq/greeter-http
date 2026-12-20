@@ -1,0 +1,78 @@
+#!/bin/sh
+# Fake terraform for spec/workflows/plan_workflow_steps_spec.rb. Logs its
+# arguments to FAKE_TOOL_LOG.
+# - `terraform [-chdir=DIR] init ...` exits 0.
+# - `terraform [-chdir=DIR] output -raw NAME` prints FAKE_RELEASE_TAG or
+#   FAKE_ROOT_REF for release_tag and root_ref.
+# - `terraform [-chdir=DIR] plan ...` exits FAKE_PLAN_EXIT. 0: one line with
+#   FAKE_MARKER on stdout and one on stderr, and the -out file is written.
+#   1: an `Error: something failed` line and a detail line with FAKE_MARKER on
+#   stdout, and a `│ Error:` line of more than 300 characters and a detail
+#   line with FAKE_MARKER on stderr.
+# - `terraform [-chdir=DIR] show -json PATH` prints a plan JSON with
+#   FAKE_MARKER in a value.
+# Every other command fails.
+echo "terraform $*" >> "$FAKE_TOOL_LOG"
+command=""
+name=""
+out=""
+next_is_out=""
+for arg in "$@"; do
+  if [ -n "$next_is_out" ]; then
+    out="$arg"
+    next_is_out=""
+    continue
+  fi
+  case "$arg" in
+    -chdir=*) ;;
+    -out=*) out="${arg#-out=}" ;;
+    -out) next_is_out=1 ;;
+    *)
+      if [ -z "$command" ]; then
+        command="$arg"
+      elif [ "$command" = "output" ] && [ "$arg" != "-raw" ]; then
+        name="$arg"
+      fi
+      ;;
+  esac
+done
+
+case "$command" in
+  init)
+    exit 0
+    ;;
+  output)
+    case "$name" in
+      release_tag) printf '%s' "$FAKE_RELEASE_TAG"; exit 0 ;;
+      root_ref) printf '%s' "$FAKE_ROOT_REF"; exit 0 ;;
+    esac
+    echo "fake terraform: unknown output $name" >&2
+    exit 1
+    ;;
+  plan)
+    if [ "${FAKE_PLAN_EXIT:-0}" = "0" ]; then
+      [ -n "$out" ] && printf 'fake plan\n' > "$out"
+      echo "Plan: 0 to add, 1 to change, 0 to destroy. stdout-${FAKE_MARKER}"
+      echo "Warning: stderr-${FAKE_MARKER}" >&2
+      exit 0
+    fi
+    echo "Error: something failed"
+    echo "  on main.tf line 1: detail-stdout-${FAKE_MARKER}"
+    headline=""
+    i=0
+    while [ "$i" -lt 40 ]; do
+      headline="${headline}HEADLINE-"
+      i=$((i + 1))
+    done
+    echo "│ Error: ${headline}" >&2
+    echo "│   detail-stderr-${FAKE_MARKER}" >&2
+    exit 1
+    ;;
+  show)
+    printf '{"format_version":"1.2","resource_changes":[],"variables":{"m":{"value":"%s"}}}\n' "$FAKE_MARKER"
+    exit 0
+    ;;
+esac
+
+echo "fake terraform: unsupported command $command" >&2
+exit 1

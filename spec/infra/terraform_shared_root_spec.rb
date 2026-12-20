@@ -93,8 +93,9 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
   end
 
   # The scenario keeps its adopt-shared-roles heading; detect-drift adds
-  # drift_role, so there are four module blocks.
-  it 'composes the four roles with the pinned github-oidc-role module and the service root constraints',
+  # drift_role and plan-on-pull-request adds plan_role, so there are five
+  # module blocks.
+  it 'composes the five roles with the pinned github-oidc-role module and the service root constraints',
      requirement: 'the-shared-root-adopts-the-github-oidc-roles-by-import',
      scenario: 'all-three-roles-use-the-pinned-module' do
     expect_root_files
@@ -103,7 +104,8 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
     end
 
     expect(sources).to eq('cd_prod_role' => module_source, 'cd_stage_role' => module_source,
-                          'slo_report_role' => module_source, 'drift_role' => module_source)
+                          'slo_report_role' => module_source, 'drift_role' => module_source,
+                          'plan_role' => module_source)
     service = Dir[File.join(service_root, '*.tf')].map { |path| File.read(path) }.join("\n")
     expect(constraints(tf_text)).to eq(constraints(service))
     expect(constraints(tf_text)).to all(be_a(String))

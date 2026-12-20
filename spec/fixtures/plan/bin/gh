@@ -1,0 +1,79 @@
+#!/bin/sh
+# Fake gh for spec/workflows/plan_workflow_steps_spec.rb. Only `gh api` works.
+# Logs its arguments to FAKE_TOOL_LOG and one line "METHOD PATH" per call to
+# FAKE_GH_CALLS. PATH has its leading /, its query string and a leading
+# repos/greeterhq/greeter-http/ or repos/{owner}/{repo}/ removed. The method is
+# --method or -X, else POST when a field or --input is given, else GET.
+# - GET: exits 1 when FAKE_GH_DIR/PATH.fail exists; prints FAKE_GH_DIR/PATH.json
+#   (through `jq -r EXPR` when --jq EXPR is given) when it exists; otherwise
+#   fails as a 404 does.
+# - Any other method: appends the fields and the --input body to FAKE_GH_BODY
+#   and prints {}.
+printf 'gh' >> "$FAKE_TOOL_LOG"
+for arg in "$@"; do printf ' %s' "$arg" >> "$FAKE_TOOL_LOG"; done
+echo >> "$FAKE_TOOL_LOG"
+
+if [ "$1" != "api" ]; then
+  echo "fake gh: unsupported command $1" >&2
+  exit 1
+fi
+shift
+
+method=""
+path=""
+jq_expr=""
+sent=""
+body="${FAKE_GH_BODY}.pending"
+: > "$body"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X | --method) method="$2"; shift 2 ;;
+    --method=*) method="${1#--method=}"; shift ;;
+    -q | --jq) jq_expr="$2"; shift 2 ;;
+    --jq=*) jq_expr="${1#--jq=}"; shift ;;
+    -f | -F | --field | --raw-field) sent=1; printf '%s\n' "$2" >> "$body"; shift 2 ;;
+    --input)
+      sent=1
+      if [ "$2" = "-" ]; then cat >> "$body"; else cat "$2" >> "$body"; fi
+      shift 2
+      ;;
+    -H | --header | -t | --template | --hostname | --cache | -p | --preview) shift 2 ;;
+    -*) shift ;;
+    *)
+      [ -z "$path" ] && path="$1"
+      shift
+      ;;
+  esac
+done
+
+if [ -z "$method" ]; then
+  if [ -n "$sent" ]; then method=POST; else method=GET; fi
+fi
+path="${path#/}"
+path="${path%%\?*}"
+path="${path#repos/greeterhq/greeter-http/}"
+path="${path#repos/\{owner\}/\{repo\}/}"
+echo "$method $path" >> "$FAKE_GH_CALLS"
+
+if [ "$method" != "GET" ]; then
+  cat "$body" >> "$FAKE_GH_BODY"
+  rm -f "$body"
+  echo '{}'
+  exit 0
+fi
+rm -f "$body"
+
+if [ -f "$FAKE_GH_DIR/$path.fail" ]; then
+  echo "fake gh: HTTP 500 for $path" >&2
+  exit 1
+fi
+if [ -f "$FAKE_GH_DIR/$path.json" ]; then
+  if [ -n "$jq_expr" ]; then
+    jq -r "$jq_expr" < "$FAKE_GH_DIR/$path.json"
+    exit $?
+  fi
+  cat "$FAKE_GH_DIR/$path.json"
+  exit 0
+fi
+echo "gh: Not Found (HTTP 404)" >&2
+exit 1
