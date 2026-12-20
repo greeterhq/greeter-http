@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: openspec/specs/plan-on-pull-request/spec.md
+  checksum: 75bb7bc940f11518ca593eeadafc795107fb86679b5278a089e9da48e42833bf
 - filename: .github/workflows/plan.yml
   checksum: ef131f8c1f2aafd4de46dc322a917fd631a718a71b79737496b3ec100f77abb8
 - filename: spec/workflows/plan_workflow_steps_spec.rb
@@ -90,7 +92,7 @@ fileignoreconfig:
 - filename: openspec/changes/deploy-with-terraform/specs/acceptance-gated-release/spec.md
   checksum: c864867f386c1a65b38310ce51f4d18099cfcd4e640b161785a4c7d91f5e79da
 - filename: openspec/specs/shared-iam-roles/spec.md
-  checksum: d7c4b9f1b3ff8d69345f58f31c9d5e84a722863d230aba3055696f67aa50ffea
+  checksum: 61ff5d31449e2564f561fedb4b0fbbd87576fcc0e472a18f9a636374571dfc3d
 - filename: infra/terraform/shared/policies/README.md
   checksum: 519faee200e46ce1087ec27a4f0567ad462007047cfd99b3209b762f1e40d736
 - filename: infra/terraform/shared/variables.tf
