@@ -453,7 +453,7 @@ RSpec.describe 'Plan workflow steps' do
       expect(Base64.strict_decode64(value).force_encoding('UTF-8').chomp).to eq(report)
       expect(lines - encoded).to all(match(/\A[a-z_]+=\S*\z/))
       long = gate_run('x' * 70_000)[:github_output][/^report=(\S+)$/, 1]
-      expect(Base64.strict_decode64(long.to_s).length).to be_between(1, 60_000)
+      expect(Base64.strict_decode64(long.to_s).length).to be_between(1, 30_000)
       expect(steps_of(comment_job).filter_map { |step| step['run'] }.join).to match(/base64\s+(?:-d|-D|--decode)\b/)
     end
 
@@ -506,18 +506,24 @@ RSpec.describe 'Plan workflow steps' do
       expect(section(failed, PlanWorkflow::PROD_NAME)).to include('The plan failed. See the workflow run.')
     end
 
-    it 'fences a hostile report safely and cuts it at 60000 characters',
+    # Each report is just over 30000 characters, so each base64 env value stays
+    # well under Linux's 128 KiB limit for one string (E2BIG).
+    it 'fences a hostile report safely, cuts each report at 30000 characters and keeps the body within 65536',
        requirement: 'one-comment-per-pull-request-is-written-by-a-job-with-no-aws-access',
        scenario: 'the-report-cannot-break-out-of-its-fence' do
       hostile = ['@octocat ```', '`````', '<!-- hidden -->', 'module.a.aws_b.c: update name',
-                 *Array.new(4000) { |i| "line #{i} of a long report" }].join("\n")
-      body = sent_body(comment_run(values: comment_values(stage: hostile)))
+                 *Array.new(1200) { |i| "line #{i} of a long report" }].join("\n")
+      expect(hostile.length).to be_between(30_001, 32_000)
+      body = sent_body(comment_run(values: comment_values(stage: hostile, prod: hostile)))
 
-      fence, text = fenced_blocks(body).find { |_fence, inner| inner.include?('@octocat') }
-      expect(text).not_to be_nil, body[0, 500]
-      expect(safe_fence?(fence, text)).to be(true)
-      expect(text.length).to be <= 60_000 + 'Report truncated.'.length + 2
-      expect(body.lines.map(&:strip)).to include('Report truncated.')
+      blocks = fenced_blocks(body).select { |_fence, inner| inner.include?('@octocat') }
+      expect(blocks.size).to eq(2), body[0, 500]
+      blocks.each do |fence, text|
+        expect(safe_fence?(fence, text)).to be(true)
+        expect(text.chomp.length).to eq(30_000)
+      end
+      expect(body.lines.map(&:strip).count('Report truncated.')).to eq(2)
+      expect(body.length).to be <= 65_536
       outside = fenced_blocks(body).reduce(body) { |rest, (_f, inner)| rest.sub(inner, '') }
       expect(outside).not_to include('@octocat')
       expect(outside.scan('<!--').size).to eq(1)

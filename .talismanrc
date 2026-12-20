@@ -1,6 +1,6 @@
 fileignoreconfig:
 - filename: openspec/specs/plan-on-pull-request/spec.md
-  checksum: 75bb7bc940f11518ca593eeadafc795107fb86679b5278a089e9da48e42833bf
+  checksum: 41a7a0e69b4dfad0832d9d71b71f9a0cb5ee0e97f7657ac6f1e0a57df521cecb
 - filename: .github/workflows/plan.yml
   checksum: ef131f8c1f2aafd4de46dc322a917fd631a718a71b79737496b3ec100f77abb8
 - filename: spec/workflows/plan_workflow_steps_spec.rb

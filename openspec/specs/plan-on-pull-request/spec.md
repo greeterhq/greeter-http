@@ -1,7 +1,7 @@
 # plan-on-pull-request Specification
 
 ## Purpose
-TBD - created by archiving change plan-on-pull-request. Update Purpose after archive.
+Plan every pull request that changes the greeter-http Terraform root against stage and prod with a read-only role, fail a stateful destroy unless an admin or maintainer approved it, and report both plans in one pull request comment that holds no plan values.
 
 ## Requirements
 
@@ -228,7 +228,7 @@ request or a cancelled run.
 #### Scenario: The report reaches the comment job as one base64 line
 
 - **WHEN** the gate step runs with a stubbed `bin/tf-plan-check` whose report holds newlines, a line equal to a heredoc delimiter, `::set-output` and `::add-mask::` lines
-- **THEN** the job output `report` it writes to `$GITHUB_OUTPUT` is exactly one line of base64 characters that decodes to the report, `$GITHUB_OUTPUT` holds no other key written from report text, the report is cut to 60000 characters before it is encoded, and the comment step decodes it before it builds the body
+- **THEN** the job output `report` it writes to `$GITHUB_OUTPUT` is exactly one line of base64 characters that decodes to the report, `$GITHUB_OUTPUT` holds no other key written from report text, the report is cut to 30000 characters before it is encoded, and the comment step decodes it before it builds the body
 
 #### Scenario: A stale run does not overwrite a newer comment
 
@@ -258,8 +258,8 @@ request or a cancelled run.
 
 #### Scenario: The report cannot break out of its fence
 
-- **WHEN** a report holds a line with a run of three backticks, another with five, a `<!--` and an `@octocat`, and the report is longer than 60000 characters
-- **THEN** the fence around it has more backticks than the longest run inside it, the body is cut to 60000 characters of report with the fixed last line `Report truncated.`, and the body holds no text outside a fenced block except the marker, the headings and fixed lines
+- **WHEN** a report holds a line with a run of three backticks, another with five, a `<!--` and an `@octocat`, and the report is longer than 30000 characters
+- **THEN** the fence around it has more backticks than the longest run inside it, each environment's section is cut to 30000 characters of report with the fixed last line `Report truncated.`, the body built from two reports at that cut is at most 65536 characters, and the body holds no text outside a fenced block except the marker, the headings and fixed lines
 
 ### Requirement: Every action is pinned and any error fails the job
 

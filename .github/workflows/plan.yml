@@ -315,7 +315,8 @@ jobs:
 
       # The report goes to the summary in a fence longer than any backtick run
       # inside it (design.md S5), and to the job output as one base64 line, cut
-      # to 60000 characters first (design.md S3). The log gets neither.
+      # to 30000 characters first (design.md S3), so the two reports fit in one
+      # comment of at most 65536 characters. The log gets neither.
       - name: Gate the plan
         id: gate
         if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
@@ -354,7 +355,7 @@ jobs:
               printf 'A stateful destroy needs the label allow-stateful-destroy, added by an admin or maintainer.\n'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-          encoded="$(head -c 60000 "${report}" | base64 | tr -d '\n')"
+          encoded="$(head -c 30000 "${report}" | base64 | tr -d '\n')"
           printf 'report=%s\n' "${encoded}" >> "$GITHUB_OUTPUT"
           if [ "${gate}" -ne 0 ]; then
             echo "::error::the plan gate of stage failed; the job summary says why"
@@ -607,7 +608,8 @@ jobs:
 
       # The report goes to the summary in a fence longer than any backtick run
       # inside it (design.md S5), and to the job output as one base64 line, cut
-      # to 60000 characters first (design.md S3). The log gets neither.
+      # to 30000 characters first (design.md S3), so the two reports fit in one
+      # comment of at most 65536 characters. The log gets neither.
       - name: Gate the plan
         id: gate
         if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
@@ -646,7 +648,7 @@ jobs:
               printf 'A stateful destroy needs the label allow-stateful-destroy, added by an admin or maintainer.\n'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-          encoded="$(head -c 60000 "${report}" | base64 | tr -d '\n')"
+          encoded="$(head -c 30000 "${report}" | base64 | tr -d '\n')"
           printf 'report=%s\n' "${encoded}" >> "$GITHUB_OUTPUT"
           if [ "${gate}" -ne 0 ]; then
             echo "::error::the plan gate of prod failed; the job summary says why"
@@ -721,8 +723,8 @@ jobs:
             fi
             local report="$3"
             local truncated=""
-            if [ "${#report}" -gt 60000 ]; then
-              report="${report:0:60000}"
+            if [ "${#report}" -gt 30000 ]; then
+              report="${report:0:30000}"
               truncated=1
             fi
             local fence
@@ -747,6 +749,13 @@ jobs:
               section 'Terraform plan (stage)' "${STAGE_PLANNED}" "$(decode "${STAGE_REPORT}")"
               section 'Terraform plan (prod)' "${PROD_PLANNED}" "$(decode "${PROD_REPORT}")"
             )"
+          fi
+
+          # A GitHub comment body holds at most 65536 characters. Two reports
+          # cut to 30000 fit; only very long fences could push the body over,
+          # and then the comment points to the job summaries instead.
+          if [ "${#body}" -gt 65536 ]; then
+            body="$(printf '%s\nPlanned commit: %s\n\nThe reports are too long for one comment. See the job summaries of the plan checks.' "${MARKER}" "${HEAD_SHA}")"
           fi
 
           if [ -n "${id}" ]; then
