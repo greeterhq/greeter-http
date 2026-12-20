@@ -1,4 +1,10 @@
 fileignoreconfig:
+- filename: openspec/changes/retire-template-requirements/design.md
+  checksum: 87b0ad463f2ea8405b392d284fc1713db68e0159905b54d67b1e3d7dad1892c7
+- filename: openspec/changes/retire-template-requirements/tasks.md
+  checksum: ec22d8ac3c732af38d313d5edf55d588b20c9c3e1e7301784ba0e02ceda6b573
+- filename: openspec/changes/retire-template-requirements/proposal.md
+  checksum: 8e0fc7ef253d68a9ca9a24ae9896ddc1e53c0d61cdd33744c07d4521d2099ebc
 - filename: .github/workflows/drift.yml
   checksum: 0dab1b8f5f1b5dbcd2e7d5e21123060d0d4482fbe0d802dcb669f1c705001bb4
 - filename: spec/support/drift_policy_check.rb
