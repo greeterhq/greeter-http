@@ -14,8 +14,8 @@
 # another branch is refused by AWS.
 #
 # Required repository variables: AWS_REGION, AWS_SLO_REPORT_ROLE_ARN,
-# PROD_STACK_NAME, PROD_API_ID (the prod HTTP API id; it keeps the role off
-# CloudFormation). The job uses no secret.
+# PROD_STACK_NAME, PROD_API_ID (the prod HTTP API id; the role cannot look the
+# API up). The job uses no secret.
 #
 # Every action is pinned by commit SHA, resolved from the GitHub API for the
 # version in the comment next to it.

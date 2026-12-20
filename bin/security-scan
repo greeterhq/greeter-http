@@ -3,8 +3,7 @@
 # security-scan — aggregate security scanners for greeter-http.
 #
 #   1. bundle-audit  — Ruby dependency CVE audit (Gemfile.lock)
-#   2. cfn-lint      — CloudFormation/SAM linter over infra/
-#   3. checkov       — IaC misconfiguration scanner over infra/
+#   2. checkov       — IaC misconfiguration scanner over infra/
 #
 # Each scanner is run only if present. A MISSING scanner is reported and, by
 # default, treated as a soft skip (exit stays 0 for that tool) so the script is
@@ -28,7 +27,6 @@ cd "$(dirname "$0")/.." || exit 2
 
 STRICT="${STRICT:-0}"
 INFRA_DIR="infra"
-TEMPLATE="${INFRA_DIR}/template.yaml"
 
 failures=0
 missing=0
@@ -84,9 +82,6 @@ else
   missing=$((missing + 1))
   [ "$STRICT" = "1" ] && failures=$((failures + 1))
 fi
-
-section "cfn-lint (${TEMPLATE})"
-run_or_skip "cfn-lint" cfn-lint "$TEMPLATE"
 
 section "checkov (${INFRA_DIR}/)"
 # Quiet, compact output; scan the infra directory for IaC misconfigurations.

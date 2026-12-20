@@ -10,9 +10,8 @@
 # - greeterhq/greeter-acceptance/... reusable workflows are accepted only at a
 #   vX.Y.Z suite tag.
 # - Every other reference must be owner/repo[/path]@<40 hex> followed on the
-#   same line by a comment containing an exact vX.Y.Z tag.
-# - Exception: an action listed in MAJOR_ONLY publishes only major tags, so its
-#   comment may be a major tag vN. Every action not in that list needs vX.Y.Z.
+#   same line by a comment containing an exact vX.Y.Z tag. No action is exempt:
+#   a major tag comment such as "# v2" is not enough (remove-sam, issue #71).
 #
 # Prints "FILE:LINE: ACTION: reason" per problem and exits 1, else exits 0.
 # It cannot check offline that the comment tag resolves to the SHA.
@@ -23,8 +22,6 @@ USES = /\A\s*(?:-\s+)?uses:\s*(?<ref>[^\s#]+)\s*(?<comment>#.*)?\z/
 SUITE_TAG = /\Av\d+\.\d+\.\d+\z/
 FULL_SHA = /\A\h{40}\z/
 TAG_COMMENT = /\A#\s*v\d+\.\d+\.\d+(?:\s|\z)/
-MAJOR_ONLY = ['aws-actions/setup-sam'].freeze
-MAJOR_COMMENT = /\A#\s*v\d+(?:\s|\z)/
 
 def problem_for(ref, comment)
   return nil if ref.start_with?('./', 'docker://')
@@ -39,7 +36,6 @@ def problem_for(ref, comment)
   end
 
   return 'referenced by tag or branch, expected a 40-character commit SHA' unless FULL_SHA.match?(version)
-  return nil if MAJOR_ONLY.include?(action) && MAJOR_COMMENT.match?(comment.to_s)
   return 'SHA has no exact vX.Y.Z tag comment' unless TAG_COMMENT.match?(comment.to_s)
 
   nil

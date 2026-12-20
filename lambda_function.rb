@@ -4,8 +4,8 @@
 # `lambda_function.handler` resolves inside /var/task. It adds lib/ to the load
 # path and delegates to the composed app; no business logic lives here.
 
-# Point RubyGems at the gems vendored under vendor/bundle by
-# `sam build --use-container`, then require normally. Done in code (not via a
+# Point RubyGems at the gems vendored under vendor/bundle by the release job's
+# bundle install (ci.yml), then require normally. Done in code (not via a
 # GEM_PATH env var) because the managed runtime sets its own GEM_PATH and does
 # not reliably honor a function-level override. '3.3.0' is the Ruby API (ABI)
 # directory, stable across all 3.3.x patch releases.

@@ -122,9 +122,10 @@ and `[Service, Stack, Synthetic, Outcome]`, with `Service` = `greeter-http`.
 | `Requests` | Count | One per request. |
 | `Duration` | Milliseconds | Server-side request duration. |
 
-`Stack` is the CloudFormation stack the function runs in (`GREETER_STACK_NAME`,
-set by the template from `AWS::StackName`), so stage and prod, which share an
-account and region, write separate series. It is `unknown` when the variable is
+`Stack` is the stack name of the environment the function runs in
+(`GREETER_STACK_NAME`, which the Terraform root sets to its `stack_name`,
+`greeter-http-<environment>`), so stage and prod, which share an account and
+region, write separate series. It is `unknown` when the variable is
 unset or empty; a stack whose alarms see no data may be running without it.
 Lines written before the `Stack` dimension existed have no such series, and the
 SLO alarms cannot see them.
@@ -218,7 +219,8 @@ and variables it needs are in `infra/terraform/shared/policies/README.md`.
 
 These senders mark every request with `X-Greeter-Synthetic: true`:
 
-- the Synthetics canary in `infra/template.yaml`;
+- the Synthetics canary of the observability module, which the Terraform root
+  composes;
 - the post-deploy smoke checks: `bin/smoke`, which CD runs after each deploy and
   restore, and the `@smoke` Cucumber steps;
 - the deployed load test, `perf/load.rb`, which `perf/http_bench.rb` runs when

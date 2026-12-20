@@ -1,4 +1,14 @@
 fileignoreconfig:
+- filename: spec/tooling/sam_tooling_mentions_spec.rb
+  checksum: d8563287299c5f6da2b327e4b2fc9cd452984079dcc575cf74fb1bc0cfd239ec
+- filename: spec/perf/cloudwatch_init_duration_spec.rb
+  checksum: db7936288e820528376e9188f5a3de0dc1bfa707d4ce33ebb80834f17b2716b1
+- filename: spec/docs/remove_sam_docs_spec.rb
+  checksum: b4953678f322735cb71b66318f364c134a6547812574773b302341f3b1aaa5f1
+- filename: openspec/changes/remove-sam/design.md
+  checksum: ff5d931c311499e16e01fb4c665766868676dbc1e82b7edc149e9972475ec093
+- filename: openspec/changes/remove-sam/tasks.md
+  checksum: b52070fb47d936000e3aa369534142ef1acb7dc0ebe3248b36f75ac25a9c4152
 - filename: infra/terraform/greeter-http/tests/the-function-role-keeps-its-two-managed-policies.tftest.hcl
   checksum: dbd929604e867a5690ebdc25e18caee8cf81f875d0b5726729b942e0524cdc93
 - filename: infra/terraform/greeter-http/tests/the-root-points-the-function-at-the-collector.tftest.hcl
@@ -287,8 +297,6 @@ fileignoreconfig:
   checksum: fd50f014980f7661080861fb865126247b6b1518092f2bdbe3414f23c9df8bdb
 - filename: README.md
   checksum: a399615b97ad13a0c4551c65347b5819e7e030a13c680aa2fef1a9e54b4f441c
-- filename: env.json.example
-  checksum: c47854a93d461be8ceeb4f99d185ec7523b61623326e4d0742eed1d65d4100a5
 - filename: bin/cold-start-gate
   checksum: 0b5d54770f77ff7cdbc21be6f555fc4a46bb07d9ce55e4e24d81deb113e17e9a
 - filename: bin/slo-export
@@ -307,8 +315,6 @@ fileignoreconfig:
   checksum: 8a53a245f11f6278c458910d947564839734d7236eb851e9e8299b76b0c92abb
 - filename: features/support/repo_trace.rb
   checksum: 6791e1c32a52f74d148b824aee5c29631bd7ad46bf54f437e32072686680f475
-- filename: infra/template.yaml
-  checksum: c3a4be4d91566e46a2627aced8798d04c3a82abe7332f73a4a8d22761bbd06d2
 - filename: lib/greeter_http/adapters/disabled_greeting_counter.rb
   checksum: d670ba36887c3e5062a0d09a7a16725051bd579190a980a7fdf2fc79c82ee70a
 - filename: lib/greeter_http/adapters/in_memory_greeting_counter.rb

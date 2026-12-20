@@ -19,9 +19,9 @@
 #   perf        – in-process benchmark (p99 budget + regression).
 #                                            needs: lint
 #   security    – Brakeman, bundler-audit, security-scan
-#                 (cfn-lint + checkov, STRICT).
+#                 (checkov, STRICT).
 #                                            needs: lint
-#   release     – on v* tags only: sam build + packaged Lambda artifact, then
+#   release     – on v* tags only: builds and publishes the Lambda zip, then
 #                 fires a "deploy-release" dispatch so CD deploys THIS artifact.
 #                 needs: perf, functional, spec-gate, security
 #
@@ -135,8 +135,8 @@ jobs:
 # ═════════════════════════════════════════════════════════════════════════════
 # SECURITY
 #
-# Static analysis + dependency CVEs + the IaC scanners. cfn-lint
-# and checkov are installed here (they are not in the Ruby bundle), and
+# Static analysis + dependency CVEs + the IaC scanner. checkov is installed
+# here at the version the Terraform job pins (it is not in the Ruby bundle), and
 # security-scan runs with STRICT=1 so a missing scanner fails the job rather
 # than silently skipping a gate.
 # ═════════════════════════════════════════════════════════════════════════════
@@ -154,13 +154,13 @@ jobs:
           bundler: ${{ env.BUNDLER_VERSION }}
           bundler-cache: true
 
-      - name: Install IaC scanners (cfn-lint, checkov)
-        run: pipx install cfn-lint checkov || pip install --user cfn-lint checkov
+      - name: Install IaC scanner (checkov)
+        run: pipx install checkov==3.4.14 || pip install --user checkov==3.4.14
 
       - name: Brakeman static analysis
         run: bundle exec brakeman --no-pager -q -w2 --force
 
-      - name: Aggregate security scanners (bundle-audit + cfn-lint + checkov)
+      - name: Aggregate security scanners (bundle-audit + checkov)
         env:
           STRICT: "1"
         run: ./bin/security-scan

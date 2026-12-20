@@ -141,7 +141,7 @@ module GreeterHttp
     end
 
     # Honor an optional endpoint override so the function can run against a
-    # local DynamoDB (e.g. DynamoDB Local via `sam local`). In AWS the variable
+    # local DynamoDB (e.g. DynamoDB Local in a container). In AWS the variable
     # is unset and the SDK resolves the real regional endpoint and the task's
     # IAM credentials. For a local endpoint we also pass static dummy
     # credentials so DynamoDB Local accepts the request regardless of any
@@ -151,7 +151,7 @@ module GreeterHttp
       return Aws::DynamoDB::Client.new if endpoint.nil? || endpoint.empty?
 
       # DynamoDB Local accepts any credentials but rejects a session token it
-      # cannot validate. Local runtimes (e.g. `sam local`) inject a placeholder
+      # cannot validate. Local Lambda runtimes can inject a placeholder
       # AWS_SESSION_TOKEN that the SDK would otherwise attach to the request, so
       # drop it on this local-only path before building the client.
       ENV.delete('AWS_SESSION_TOKEN')

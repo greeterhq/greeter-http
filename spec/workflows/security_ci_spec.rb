@@ -83,6 +83,22 @@ RSpec.describe 'CI security workflow' do
     expect(commands.join("\n")).not_to include('${{')
     expect(step_swallows_failure?(job)).to be(false)
     expect(job).not_to have_key('if')
+    # remove-sam: cfn-lint went with the template.
+    expect(YAML.dump(job.fetch('steps', []))).not_to include('cfn-lint'), 'the Security Test job still names cfn-lint'
+    expect(script).not_to include('cfn-lint'), 'bin/security-scan still names cfn-lint'
+  end
+
+  # remove-sam security finding S1: the security job must not install a moving
+  # checkov. It verifies no OpenSpec scenario, so it carries no requirement tag.
+  it 'installs checkov at the version the Terraform job pins', :aggregate_failures do
+    terraform = jobs.values.find { |job| job['name'] == 'Terraform' }
+    expect(terraform).not_to be_nil, 'ci.yml has no job named "Terraform"'
+    pinned = terraform.to_h.fetch('steps', []).filter_map { |step| step['run'].to_s[/checkov==(\S+)/, 1] }.first
+    expect(pinned).not_to be_nil, 'the Terraform job pins no checkov version'
+    install = runs(security_entry.last).find { |command| command.include?('pipx install') }
+
+    expect(install).not_to be_nil, 'the Security Test job has no pipx install step'
+    expect(install.to_s).to include("pipx install checkov==#{pinned}", "pip install --user checkov==#{pinned}")
   end
 
   it 'sends the deploy-release dispatch only from the release job, which needs Security Test',
@@ -106,7 +122,7 @@ RSpec.describe 'CI security workflow' do
 
   it 'pins every action in .github/workflows to a commit SHA with a tag comment',
      :aggregate_failures,
-     requirement: 'every-action-is-pinned-to-a-commit-sha',
+     requirement: 'every-action-is-pinned-to-a-commit-sha-with-no-exceptions',
      scenario: 'workflows-in-this-repo-pin-every-action' do
     files = Dir.glob('.github/workflows/*.yml', base: repo_root).sort
     output, status = Open3.capture2e(RbConfig.ruby, File.join(repo_root, 'bin', 'check-action-pins'), *files,
@@ -119,7 +135,7 @@ RSpec.describe 'CI security workflow' do
 
   it 'installs pinact after setup-go and runs it with the tag-only lint flags in the lint job',
      :aggregate_failures,
-     requirement: 'every-action-is-pinned-to-a-commit-sha',
+     requirement: 'every-action-is-pinned-to-a-commit-sha-with-no-exceptions',
      scenario: 'lint-job-installs-and-runs-pinact' do
     steps = jobs.fetch('lint').fetch('steps')
     setup_go = steps.index { |step| step['uses'].to_s.start_with?('actions/setup-go@') }
