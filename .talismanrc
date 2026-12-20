@@ -1,4 +1,12 @@
 fileignoreconfig:
+- filename: openspec/changes/plan-on-pull-request/design.md
+  checksum: e76d2acc0579574ae8d675fa5459d25ae4d3e4b42881c61a3b25992771923330
+- filename: openspec/changes/plan-on-pull-request/tasks.md
+  checksum: 5efae4ff076c096f770cadea4206ce2c9f2de51bcba1abf7df436c46cd9f5e80
+- filename: openspec/changes/plan-on-pull-request/specs/plan-on-pull-request/spec.md
+  checksum: e5d5cb25d38c35a59f1d68d68f0a452d4fd895c3cc7c375da7546d309b999b17
+- filename: openspec/changes/plan-on-pull-request/specs/shared-iam-roles/spec.md
+  checksum: 295c110af48f3ffaa894255cfc2824254e12ea5c597a881bf73e1bee2fbe6c57
 - filename: spec/tooling/sam_tooling_mentions_spec.rb
   checksum: d8563287299c5f6da2b327e4b2fc9cd452984079dcc575cf74fb1bc0cfd239ec
 - filename: spec/perf/cloudwatch_init_duration_spec.rb
