@@ -59,50 +59,6 @@ Requests sent with `X-Greeter-Synthetic: true` SHALL NOT be in the SLI.
 - **WHEN** the SLI queries are read from `docs/slos.yaml`
 - **THEN** every dimension set in them has a `Stack` dimension
 
-### Requirement: The template's alarm thresholds match docs/slos.yaml
-
-A spec SHALL read `docs/slos.yaml` and `infra/template.yaml` and fail when the template disagrees with the file on a burn-rate alarm, the latency alarm, a window or the `Stack` dimension of a metric query.
-
-#### Scenario: Matching template passes
-
-- **WHEN** the template's four burn-rate alarms have thresholds `0.0144`, `0.0144`, `0.006` and `0.006` with periods `3600`, `300`, `21600` and `1800` seconds, and `HttpLatencyP95Alarm` has the literal threshold `300`
-- **THEN** the spec passes
-- **AND** the expected error-ratio threshold of a burn-rate alarm is its burn rate times one minus the objective, and its expected period is its window in seconds
-
-#### Scenario: A disagreeing burn-rate threshold fails rspec
-
-- **WHEN** the template's fast-burn one-hour alarm has threshold `0.0288` while `docs/slos.yaml` implies `0.0144`
-- **THEN** the spec fails and names the alarm, the template value and the expected value
-- **AND** the expected threshold is the burn rate times one minus the objective
-
-#### Scenario: A disagreeing latency threshold fails rspec
-
-- **WHEN** `HttpLatencyP95Alarm` has the literal threshold `1000` while `docs/slos.yaml` states `300`
-- **THEN** the spec fails and names the alarm, `1000` and `300`
-
-#### Scenario: The latency threshold is compared with threshold_ms
-
-- **WHEN** `docs/slos.yaml` gives the latency SLO's alarm a `threshold_ms` and `HttpLatencyP95Alarm` has a `Threshold`
-- **THEN** the spec compares the alarm's literal `Threshold` with that `threshold_ms`
-- **AND** a `Threshold` that is a reference instead of a number, or any value other than that number, fails and names the alarm
-
-#### Scenario: A reappearing latency threshold parameter fails rspec
-
-- **WHEN** the template defines a parameter named `Latencyp95ThresholdMs`, even with default `300`
-- **THEN** the spec fails and names the parameter
-- **AND** the failure holds whatever the parameter's value
-
-#### Scenario: A disagreeing window fails rspec
-
-- **WHEN** an alarm's period does not equal its window in seconds in `docs/slos.yaml`, or the file defines an alarm the template does not
-- **THEN** the spec fails and names the alarm
-
-#### Scenario: A query without the stack dimension fails rspec
-
-- **WHEN** a burn-rate alarm query has no `Stack` dimension, or a `Stack` value other than the reference to `AWS::StackName`
-- **THEN** the spec fails and names the alarm
-- **AND** every metric query must carry `Stack` set to the reference to `AWS::StackName`
-
 ### Requirement: k6 reads an export of docs/slos.yaml, and greeter-docs reads the file
 
 `bin/slo-export` SHALL write `perf/k6/slos.json` from `docs/slos.yaml`.
@@ -136,3 +92,29 @@ field, so greeter-docs can read it unchanged.
 
 - **WHEN** `docs/slos.yaml` is parsed
 - **THEN** its `schema` is `greeterhq.slos.v1` and every SLO has a `name`
+
+### Requirement: The root's SLO alarm inputs match docs/slos.yaml
+
+`infra/terraform/greeter-http` SHALL read `docs/slos.yaml` and pass the
+observability module `error_budget` (one minus the availability objective,
+rounded to six decimal places), `fast_burn_rate` and `slow_burn_rate`, the four
+`*_period` inputs (window minutes times 60) and `latency_p95_threshold_ms`.
+Each value SHALL equal the module's default. Evaluation periods are module
+literals, owned by greeter-infra-modules v0.1.0 and its tests.
+
+#### Scenario: The root passes the SLO inputs to the observability module
+
+- **WHEN** the root's `.tf` files are read
+- **THEN** the `observability` module block sets `error_budget`, `fast_burn_rate`, `slow_burn_rate`, `fast_burn_long_period`, `fast_burn_short_period`, `slow_burn_long_period`, `slow_burn_short_period` and `latency_p95_threshold_ms`, each from a root local value read from `docs/slos.yaml` and none as a literal, and sets no `http_5xx_threshold`
+
+#### Scenario: Each SLO input is derived from docs/slos.yaml
+
+- **WHEN** `stage.tfvars` and `prod.tfvars` are each planned under the mock provider
+- **THEN** `error_budget` equals one minus the `availability` objective rounded to six decimal places, `fast_burn_rate` and `slow_burn_rate` equal the `burn_rate` of the `fast-burn` and `slow-burn` alarms, each `*_long_period` and `*_short_period` equals that alarm's `long_window_minutes` or `short_window_minutes` times 60, and `latency_p95_threshold_ms` equals the `latency_p95` alarm's `threshold_ms`
+- **AND** a value that differs fails the test with a message naming the input
+
+#### Scenario: Each SLO input equals the module default
+
+- **WHEN** `stage.tfvars` and `prod.tfvars` are each planned under the mock provider
+- **THEN** `error_budget` is `0.001`, `fast_burn_rate` `14.4`, `slow_burn_rate` `6`, `fast_burn_long_period` `3600`, `fast_burn_short_period` `300`, `slow_burn_long_period` `21600`, `slow_burn_short_period` `1800` and `latency_p95_threshold_ms` `300`
+- **AND** a value that differs fails the test with a message naming the input and its default

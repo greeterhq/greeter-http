@@ -250,55 +250,22 @@ or metric attributes, and SHALL NOT change `service.name` or `service.version`.
 - **WHEN** the `X-Amzn-Trace-Id` header is `Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;Sampled=1;service.name=evil;outcome=forged`
 - **THEN** the span's attributes contain neither `evil` nor `forged`, and the resource `service.name` is `greeter-http`
 
-### Requirement: The function role gains only the X-Ray write statement
-
-The function role SHALL gain exactly one new permission statement in the
-function's inline policy: Action `xray:PutTraceSegments`, `xray:PutSpans`,
-`xray:PutSpansForIndexing`; Resource `*`; no Condition. The AWS managed policy
-`CloudWatchLambdaApplicationSignalsExecutionRolePolicy` SHALL NOT be attached.
-`bin/iam-check` SHALL allow exactly one exception to its wildcard rule: a
-statement whose actions are exactly those three X-Ray actions with Resource `*`.
-
-#### Scenario: Inline statement as specified
-
-- **WHEN** the SAM template is parsed
-- **THEN** `GreeterFunction` has the layer `arn:aws:lambda:${AWS::Region}:901920570463:layer:aws-otel-collector-amd64-ver-0-156-0:4`, the environment variables `OPENTELEMETRY_COLLECTOR_CONFIG_URI=/var/task/collector.yaml`, `OTEL_SERVICE_NAME=greeter-http` and `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, and an inline statement with exactly the three actions, Resource `*` and no Condition
-
-#### Scenario: No managed policy attached
-
-- **WHEN** the SAM template is parsed
-- **THEN** no entry in `GreeterFunction` `Policies` is a managed policy ARN
-
-#### Scenario: Function role gains no other new permission
-
-- **WHEN** the function's `Policies` block is compared with the block before this change
-- **THEN** the only difference is the one X-Ray statement and the existing DynamoDB and KMS statements are unchanged
-
-#### Scenario: iam-check accepts the X-Ray statement
-
-- **WHEN** `bin/iam-check` runs on the updated template
-- **THEN** it exits 0
-
-#### Scenario: iam-check rejects any other wildcard Resource
-
-- **WHEN** `bin/iam-check` runs on a template where a statement other than the X-Ray statement has `Resource: '*'`
-- **THEN** it exits 1 and names the offending statement
-
-#### Scenario: iam-check rejects the X-Ray statement with an extra action
-
-- **WHEN** `bin/iam-check` runs on a template where the X-Ray statement has `Resource: '*'` and a fourth action
-- **THEN** it exits 1 and names the offending statement
-
 ### Requirement: The collector listens on localhost only
 
 The ADOT collector configuration SHALL bind its OTLP receiver to `localhost:4318`
 and SHALL export traces only to the regional X-Ray OTLP endpoint with SigV4
-authentication.
+authentication. `infra/terraform/greeter-http` SHALL give the function the ADOT
+collector layer and point it at that configuration and that receiver.
 
 #### Scenario: Collector configuration
 
 - **WHEN** `collector.yaml` is parsed
 - **THEN** the OTLP http receiver endpoint is `localhost:4318`, no receiver endpoint contains `0.0.0.0` or an empty host, `traces_endpoint` is `https://xray.${env:AWS_REGION}.amazonaws.com/v1/traces`, and the exporter authenticator is `sigv4auth`
+
+#### Scenario: The root points the function at the collector
+
+- **WHEN** `stage.tfvars` and `prod.tfvars` are each planned under the mock provider
+- **THEN** `function_layers` is exactly `arn:aws:lambda:eu-west-2:901920570463:layer:aws-otel-collector-amd64-ver-0-156-0:4`, and `function_environment` has `OPENTELEMETRY_COLLECTOR_CONFIG_URI` = `/var/task/collector.yaml`, `OTEL_SERVICE_NAME` = `greeter-http` and `OTEL_EXPORTER_OTLP_ENDPOINT` = `http://localhost:4318`
 
 ### Requirement: Cold start is gated on the mean Init Duration
 
@@ -325,13 +292,14 @@ change the design.
 - **WHEN** `bin/cold-start-gate` runs on a before report and an after report with 49 cold starts (mean 650.0 ms)
 - **THEN** it prints `INSUFFICIENT` and exits 2, whatever the means are
 
-### Requirement: The function is told its stack name
+### Requirement: The root tells the function its stack name
 
-`infra/template.yaml` SHALL set the environment variable `GREETER_STACK_NAME` on
-`GreeterFunction` to the reference to `AWS::StackName`, so each stack's metrics
-carry that stack's name.
+`infra/terraform/greeter-http` SHALL set the function environment variable
+`GREETER_STACK_NAME` to the root's `stack_name`, `greeter-http-<environment>`,
+so each environment's metrics carry that name. It is the value the deleted
+stack set, as recorded in the environment's inventory.
 
-#### Scenario: Template sets the stack name
+#### Scenario: The root sets the stack name
 
-- **WHEN** the SAM template is parsed
-- **THEN** `GreeterFunction` has the environment variable `GREETER_STACK_NAME` with the value `!Ref AWS::StackName`
+- **WHEN** `stage.tfvars` and `prod.tfvars` are each planned under the mock provider
+- **THEN** `function_environment["GREETER_STACK_NAME"]` equals `stack_name`, equals `greeter-http-<environment>`, and equals `GREETER_STACK_NAME` of the function in `infra/terraform/inventory/greeter-http-<environment>.json`
