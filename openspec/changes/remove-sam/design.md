@@ -108,6 +108,8 @@ Allowlisted spec files:
 | `spec/tooling/sam_tooling_mentions_spec.rb` | The check itself holds the patterns. |
 | `spec/workflows/cd_terraform_deploy_spec.rb` | Tests that no CD job uses setup-sam, `aws cloudformation` or SAM. |
 | `spec/workflows/ci_release_zip_spec.rb` | Tests that the release job uses no setup-sam. |
+| `spec/perf/cloudwatch_init_duration_spec.rb` | Tests that the perf script makes no CloudFormation call. |
+| `spec/docs/remove_sam_docs_spec.rb` | Tests that the docs no longer name SAM, CloudFormation or the template. |
 
 The three fixture scenarios run the module on a temporary git repository
 (`git init`, files written and `git add`ed, no commit), so no fixture file in

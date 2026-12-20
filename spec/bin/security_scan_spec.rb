@@ -6,10 +6,11 @@ require 'open3'
 require 'tmpdir'
 
 # Red tests for the harden-http-ci-before-wave-2 change (capability:
-# dependency-scanning). Runs bin/security-scan with stub `bundle`, `cfn-lint` and
-# `checkov` first on PATH, so nothing touches the network or the real advisory
-# database. The stub `bundle` fails only for `bundle-audit update` and records
-# every call, so an example cannot pass because the script stopped early.
+# dependency-scanning). Runs bin/security-scan with stub `bundle` and `checkov`
+# first on PATH, so nothing touches the network or the real advisory database.
+# The stub `bundle` fails only for `bundle-audit update` and records every call,
+# so an example cannot pass because the script stopped early. A `cfn-lint` stub
+# records any call too: since the remove-sam change the script must not run it.
 # SECURITY_SCAN points the spec at another script (to prove it can fail).
 RSpec.describe 'bin/security-scan advisory database update' do
   let(:repo_root) { File.expand_path('../..', __dir__) }
@@ -33,7 +34,7 @@ RSpec.describe 'bin/security-scan advisory database update' do
       esac
       exit 0
     BASH
-    write_stub('cfn-lint', 'exit 0')
+    write_stub('cfn-lint', %(echo "cfn-lint $*" >> "$STUB_LOG"\nexit 0))
     write_stub('checkov', 'exit 0')
   end
 
@@ -56,6 +57,7 @@ RSpec.describe 'bin/security-scan advisory database update' do
     output, status = run_scan(strict: '1')
 
     expect(stub_calls).to include('exec bundle-audit update')
+    expect(stub_calls.grep(/\Acfn-lint/)).to be_empty, 'bin/security-scan still runs cfn-lint'
     expect(output).to include('FAIL: advisory DB update failed')
     expect(output).not_to include('WARN: advisory DB update failed')
     expect(status.exitstatus).to eq(1)
@@ -68,6 +70,7 @@ RSpec.describe 'bin/security-scan advisory database update' do
     output, status = run_scan(strict: nil)
 
     expect(stub_calls).to include('exec bundle-audit update', 'exec bundle-audit check')
+    expect(stub_calls.grep(/\Acfn-lint/)).to be_empty, 'bin/security-scan still runs cfn-lint'
     expect(output).to include('WARN: advisory DB update failed; results may be stale')
     expect(output).not_to include('FAIL: advisory DB update failed')
     expect(status.exitstatus).to eq(0)

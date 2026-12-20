@@ -138,7 +138,7 @@ RSpec.describe 'Terraform import coverage' do
     end
   end
 
-  # Metric alarm resource name => CloudFormation logical id.
+  # Metric alarm resource name => its logical id in the deleted SAM template.
   METRIC_ALARMS = {
     'http_5xx' => 'Http5xxAlarm', 'http_latency_p95' => 'HttpLatencyP95Alarm',
     'fast_burn_long' => 'FastBurn1hAlarm', 'fast_burn_short' => 'FastBurn5mAlarm',

@@ -23,7 +23,7 @@ RSpec.describe 'bin/check-action-pins' do
 
   it 'reports the file, line and action of a tag-only reference',
      :aggregate_failures,
-     requirement: 'every-action-is-pinned-to-a-commit-sha',
+     requirement: 'every-action-is-pinned-to-a-commit-sha-with-no-exceptions',
      scenario: 'tag-only-action-fails-the-pin-check' do
     output, status = check('tag_only.yml')
 
@@ -32,21 +32,29 @@ RSpec.describe 'bin/check-action-pins' do
     expect(output).not_to include('ruby/setup-ruby')
   end
 
-  it 'reports a SHA with no exact tag comment and a SHA shorter than 40 characters',
+  # The major tag case is the remove-sam change's: no action is exempt, so a
+  # "# v5" comment fails like no comment (design.md D3).
+  it 'reports a SHA with no exact tag comment, only a major tag comment, or fewer than 40 characters',
      :aggregate_failures,
-     requirement: 'every-action-is-pinned-to-a-commit-sha',
+     requirement: 'every-action-is-pinned-to-a-commit-sha-with-no-exceptions',
      scenario: 'sha-without-an-exact-tag-comment-fails-the-pin-check' do
     output, status = check('sha_without_comment.yml', 'short_sha.yml')
+    major_output, major_status = check('major_tag_comment.yml')
 
     expect(status.success?).to be(false)
     expect(output).to include(location('sha_without_comment.yml', 'actions/checkout@'),
                               'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1')
     expect(output).to include(location('short_sha.yml', 'actions/checkout@'), 'actions/checkout@3d3c42e')
+    expect(major_status.success?).to be(false)
+    expect(major_output).to include(location('major_tag_comment.yml', 'actions/setup-go@'),
+                                    'SHA has no exact vX.Y.Z tag comment')
+    expect(major_output).not_to include('actions/checkout@')
+    expect(File.read(script)).not_to include('MAJOR_ONLY'), 'bin/check-action-pins still has a MAJOR_ONLY exception'
   end
 
   it 'accepts a greeter-acceptance reusable workflow only on a vX.Y.Z tag',
      :aggregate_failures,
-     requirement: 'every-action-is-pinned-to-a-commit-sha',
+     requirement: 'every-action-is-pinned-to-a-commit-sha-with-no-exceptions',
      scenario: 'acceptance-reusable-workflows-stay-on-a-suite-tag' do
     output, status = check('acceptance_refs.yml')
 
@@ -54,17 +62,5 @@ RSpec.describe 'bin/check-action-pins' do
     expect(output).to include(location('acceptance_refs.yml', 'suite.yml@main'),
                               location('acceptance_refs.yml', 'suite.yml@3d3c42e'))
     expect(output).not_to include(location('acceptance_refs.yml', 'suite.yml@v1.2.3'))
-  end
-
-  it 'accepts a major tag comment only for aws-actions/setup-sam',
-     :aggregate_failures,
-     requirement: 'every-action-is-pinned-to-a-commit-sha',
-     scenario: 'major-only-action-accepts-a-major-tag-comment' do
-    output, status = check('major_only.yml')
-
-    expect(status.success?).to be(false)
-    expect(output).to include(location('major_only.yml', 'actions/checkout@'), 'actions/checkout@',
-                              'SHA has no exact vX.Y.Z tag comment')
-    expect(output).not_to include('aws-actions/setup-sam')
   end
 end

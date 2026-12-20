@@ -1,8 +1,14 @@
 fileignoreconfig:
+- filename: spec/tooling/sam_tooling_mentions_spec.rb
+  checksum: d8563287299c5f6da2b327e4b2fc9cd452984079dcc575cf74fb1bc0cfd239ec
+- filename: spec/perf/cloudwatch_init_duration_spec.rb
+  checksum: db7936288e820528376e9188f5a3de0dc1bfa707d4ce33ebb80834f17b2716b1
+- filename: spec/docs/remove_sam_docs_spec.rb
+  checksum: b4953678f322735cb71b66318f364c134a6547812574773b302341f3b1aaa5f1
 - filename: openspec/changes/remove-sam/design.md
   checksum: ff5d931c311499e16e01fb4c665766868676dbc1e82b7edc149e9972475ec093
 - filename: openspec/changes/remove-sam/tasks.md
-  checksum: 6ab6ffef6b2f4f67a68dfa7f5257ade44d6c9b08e5211eb93083ca013a8f22a7
+  checksum: 03ba8921c30195d583db1b3c915766114329d91c650c338356ebede27d71a723
 - filename: infra/terraform/greeter-http/tests/the-function-role-keeps-its-two-managed-policies.tftest.hcl
   checksum: dbd929604e867a5690ebdc25e18caee8cf81f875d0b5726729b942e0524cdc93
 - filename: infra/terraform/greeter-http/tests/the-root-points-the-function-at-the-collector.tftest.hcl
