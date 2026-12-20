@@ -48,8 +48,12 @@
 # plan with no import whose only changes are the creates of
 # module.drift_role's role and inline policy, with nothing updated, deleted or
 # replaced. Its summary is "import 0, add 2, change 0, destroy 0". A plan with
-# any import is judged as the adoption plan, one without as the drift role
-# plan, so a failure names every resource outside the shape it was judged by.
+# any import is judged as the adoption plan; else one with a create of a
+# module.plan_role resource as the plan role plan (plan-on-pull-request
+# design.md D6): its only changes are the creates of module.plan_role's role
+# and inline policy, "import 0, add 2, change 0, destroy 0", and each missing
+# one is named "<address>: create missing"; else as the drift role plan. A
+# failure names every resource outside the shape it was judged by.
 #
 # Release mode, for every CD plan of infra/terraform/greeter-http
 # (deploy-with-terraform design.md D4):
@@ -69,12 +73,34 @@
 # No-ops and reads are ignored. It prints the same summary and
 # source_code_hash lines as adoption mode, and no plan value.
 #
-# Exit codes: 0 pass, 1 the gate fails, 2 the plan cannot be read.
-# Standard library only.
+# Pull request mode, for the plan of each environment on a pull request
+# (plan-on-pull-request design.md D4, D6, S7):
+#
+#   bin/tf-plan-check --pull-request [--allow-stateful-destroy] tmp/plan-<env>.json
+#
+# Prints on stdout, in this order: "plan-check: import N, add N, change N,
+# destroy N"; one line per resource change that is not a no-op or a read,
+# sorted by address, "<address>: <action>" (create, update, delete, replace or
+# import; a change that imports is import), followed for an update by its
+# changed attributes and "<attribute> (known after apply)" for each unknown
+# one, and for a replace by the attributes that force it; and
+# "plan-digest: <sha256>", the lowercase hex SHA-256 of the
+# "<address>\t<action>\n" pairs of those lines, sorted bytewise and joined.
+# A delete or replace of a stateful type (STATEFUL_TYPES, matched exactly), or
+# an update that turns off a table's deletion_protection_enabled or
+# point_in_time_recovery or a KMS key's is_enabled, exits 1 with one stderr
+# line per resource, unless --allow-stateful-destroy is given. No plan value
+# is printed. --allow-stateful-destroy is valid only with --pull-request.
+#
+# Exit codes: 0 pass, 1 the gate fails, 2 the plan cannot be read or a usage
+# error. Standard library only.
 
+require 'digest'
 require 'json'
 
-module TfPlanCheck
+# plan-on-pull-request design.md D6 moves the shared `action` helper here,
+# which puts this module five lines over the length limit.
+module TfPlanCheck # rubocop:disable Metrics/ModuleLength
   # The allow-list of design.md D6: per resource type, the attributes an update
   # may change and the exact before and after value each may have.
   module AllowList
@@ -142,10 +168,12 @@ module TfPlanCheck
 
   module_function
 
-  # mode: nil for adoption, or TfPlanCheckShared or TfPlanCheckRelease.
-  def call(path, out: $stdout, err: $stderr, mode: nil)
+  # mode: nil for adoption, or TfPlanCheckShared, TfPlanCheckRelease or
+  # TfPlanCheckPullRequest. options are passed on to the mode (allow: for
+  # --pull-request).
+  def call(path, out: $stdout, err: $stderr, mode: nil, options: {})
     changes = load(path)
-    return mode.call(changes, out: out, err: err) if mode
+    return mode.call(changes, out: out, err: err, **options) if mode
 
     counts = { import: 0, add: 0, change: 0, destroy: 0 }
     failures = []
@@ -252,6 +280,16 @@ module TfPlanCheck
     Array(change['replace_paths']).map { |path| printable(Array(path).first.to_s) }.uniq.sort
   end
 
+  # :replace, :create, :delete or :update for a resource change; nil for a
+  # no-op, a read or anything else. Shared by the --shared, --release and
+  # --pull-request modes.
+  def action(change)
+    actions = Array(change['actions'])
+    return :replace if actions.include?('create') && actions.include?('delete')
+
+    { ['create'] => :create, ['delete'] => :delete, ['update'] => :update }[actions]
+  end
+
   def planned_hash(resource)
     return unless resource['type'] == 'aws_lambda_function'
 
@@ -296,18 +334,29 @@ module TfPlanCheckShared # rubocop:disable Style/OneClassPerFile
     module.drift_role.aws_iam_role_policy.this
   ].freeze
 
-  # The two accepted shapes. A plan with any import is judged as the adoption
-  # plan; one without is judged as the drift role plan.
-  ADOPTION = { imports: IMPORTS, creates: CREATES, updates: UPDATES }.freeze
-  DRIFT = { imports: [], creates: DRIFT_CREATES, updates: {} }.freeze
+  # The plan role plan (plan-on-pull-request design.md D6): the same rule as
+  # the drift role plan, for module.plan_role. Each of its two creates must be
+  # there; a missing one is named "create missing".
+  PLAN_ROLE_CREATES = %w[
+    module.plan_role.aws_iam_role.this
+    module.plan_role.aws_iam_role_policy.this
+  ].freeze
+
+  # The three accepted shapes. A plan with any import is judged as the
+  # adoption plan; else one with a create of a module.plan_role resource as
+  # the plan role plan; else as the drift role plan.
+  ADOPTION = { imports: IMPORTS, creates: CREATES, updates: UPDATES, creates_required: false }.freeze
+  DRIFT = { imports: [], creates: DRIFT_CREATES, updates: {}, creates_required: false }.freeze
+  PLAN_ROLE = { imports: [], creates: PLAN_ROLE_CREATES, updates: {}, creates_required: true }.freeze
 
   module_function
 
   def call(changes, out:, err:)
     counts = { import: 0, add: 0, change: 0, destroy: 0 }
     managed = changes.reject { |resource| resource['mode'] == 'data' }
-    shape = managed.any? { |resource| resource.dig('change', 'importing') } ? ADOPTION : DRIFT
-    failures = managed.flat_map { |resource| classify(resource, counts, shape) } + missing_imports(managed, shape)
+    shape = shape_of(managed)
+    failures = managed.flat_map { |resource| classify(resource, counts, shape) } +
+               missing_imports(managed, shape) + missing_creates(managed, shape)
     out.puts "plan-check: import #{counts[:import]}, add #{counts[:add]}, change #{counts[:change]}, " \
              "destroy #{counts[:destroy]}"
     failures.each { |line| err.puts line }
@@ -331,20 +380,13 @@ module TfPlanCheckShared # rubocop:disable Style/OneClassPerFile
   end
 
   def action_failures(address, shown, change, counts, shape)
-    case action(change)
+    case TfPlanCheck.action(change)
     when :replace then replace_failure(shown, change, counts)
     when :create then create_failure(address, shown, change, counts, shape)
     when :delete then (counts[:destroy] += 1) && ["#{shown}: delete"]
     when :update then (counts[:change] += 1) && update_failures(address, shown, change, shape)
     else []
     end
-  end
-
-  def action(change)
-    actions = Array(change['actions'])
-    return :replace if actions.include?('create') && actions.include?('delete')
-
-    { ['create'] => :create, ['delete'] => :delete, ['update'] => :update }[actions]
   end
 
   def replace_failure(shown, change, counts)
@@ -368,6 +410,24 @@ module TfPlanCheckShared # rubocop:disable Style/OneClassPerFile
               "#{TfPlanCheck.printable(name)} (known after apply)"
             end
     names.empty? ? [] : ["#{shown}: update #{names.join(', ')}"]
+  end
+
+  def shape_of(managed)
+    return ADOPTION if managed.any? { |resource| resource.dig('change', 'importing') }
+
+    plan_role = managed.any? do |resource|
+      PLAN_ROLE_CREATES.include?(resource['address']) && TfPlanCheck.action(resource['change'] || {}) == :create
+    end
+    plan_role ? PLAN_ROLE : DRIFT
+  end
+
+  def missing_creates(changes, shape)
+    return [] unless shape[:creates_required]
+
+    created = changes.filter_map do |resource|
+      resource['address'] if TfPlanCheck.action(resource['change'] || {}) == :create
+    end
+    (shape[:creates] - created).map { |address| "#{TfPlanCheck.printable(address)}: create missing" }
   end
 
   def missing_imports(changes, shape)
@@ -416,19 +476,12 @@ module TfPlanCheckRelease # rubocop:disable Style/OneClassPerFile
       counts[:import] += 1
       tally[:failures] << "#{shown}: import"
     end
-    case action(change)
+    case TfPlanCheck.action(change)
     when :replace then tally[:failures] << replace_line(shown, change, counts)
     when :delete then (counts[:destroy] += 1) && (tally[:failures] << "#{shown}: delete")
     when :create then (counts[:add] += 1) && (tally[:failures] << "#{shown}: create: #{HINT}")
     when :update then (counts[:change] += 1) && update_line(resource['type'], change, shown, tally)
     end
-  end
-
-  def action(change)
-    actions = Array(change['actions'])
-    return :replace if actions.include?('create') && actions.include?('delete')
-
-    { ['create'] => :create, ['delete'] => :delete, ['update'] => :update }[actions]
   end
 
   def replace_line(shown, change, counts)
@@ -469,13 +522,145 @@ module TfPlanCheckRelease # rubocop:disable Style/OneClassPerFile
   end
 end
 
+# The report on every pull request plan (plan-on-pull-request design.md D4, D6,
+# S7). It prints, in order, the gate line, one line per resource change that is
+# not a no-op or a read, sorted by address, and the digest of the sorted
+# "<address>\t<action>\n" pairs of those changes. It prints no plan value. It
+# fails a stateful destroy unless the caller passes allow: true. A fourth
+# top-level module, for the same reason as TfPlanCheckShared.
+module TfPlanCheckPullRequest # rubocop:disable Style/OneClassPerFile
+  # Matched exactly against each change's type, not by prefix (design.md D4).
+  STATEFUL_TYPES = %w[
+    aws_dynamodb_table aws_kms_key aws_s3_bucket aws_cloudwatch_log_group aws_sns_topic aws_apigatewayv2_api
+  ].freeze
+  # Type => attributes whose change from on to off counts as a stateful
+  # destroy (design.md S7).
+  PROTECTIONS = {
+    'aws_dynamodb_table' => %w[deletion_protection_enabled point_in_time_recovery],
+    'aws_kms_key' => %w[is_enabled]
+  }.freeze
+  LABEL = 'allow-stateful-destroy'
+
+  module_function
+
+  def call(changes, out:, err:, allow: false)
+    counts = { import: 0, add: 0, change: 0, destroy: 0 }
+    listed = []
+    blocked = []
+    changes.reject { |resource| resource['mode'] == 'data' }.each do |resource|
+      entry = classify(resource, counts)
+      next unless entry
+
+      listed << entry
+      blocked.concat(blocked_lines(resource, entry))
+    end
+    report(counts, listed.sort_by { |item| item[:address] }, out)
+    return 0 if allow || blocked.empty?
+
+    blocked.sort.each { |line| err.puts line }
+    1
+  end
+
+  def report(counts, listed, out)
+    out.puts "plan-check: import #{counts[:import]}, add #{counts[:add]}, change #{counts[:change]}, " \
+             "destroy #{counts[:destroy]}"
+    listed.each { |item| out.puts "#{item[:address]}: #{item[:action]}#{item[:detail]}" }
+    out.puts "plan-digest: #{digest(listed)}"
+  end
+
+  def digest(listed)
+    Digest::SHA256.hexdigest(listed.map { |item| "#{item[:address]}\t#{item[:action]}\n" }.sort.join)
+  end
+
+  # Counts one resource change and returns its listed entry, or nil for a
+  # no-op or a read that imports nothing. A change that imports is listed as
+  # import, whatever else it does.
+  def classify(resource, counts)
+    change = resource['change'] || {}
+    action = TfPlanCheck.action(change)
+    count(action, counts)
+    counts[:import] += 1 if change['importing']
+    return nil unless action || change['importing']
+
+    word = change['importing'] ? 'import' : action.to_s
+    { address: TfPlanCheck.printable(resource['address']), action: word, detail: detail(action, change),
+      kind: action }
+  end
+
+  def count(action, counts)
+    case action
+    when :create then counts[:add] += 1
+    when :update then counts[:change] += 1
+    when :delete then counts[:destroy] += 1
+    when :replace
+      counts[:add] += 1
+      counts[:destroy] += 1
+    end
+  end
+
+  def detail(action, change)
+    names = case action
+            when :update
+              TfPlanCheck.changed_attributes(change).map { |name| TfPlanCheck.printable(name) } +
+              TfPlanCheck.unknown_attributes(change).map do |name|
+                "#{TfPlanCheck.printable(name)} (known after apply)"
+              end
+            when :replace then TfPlanCheck.replace_attributes(change)
+            else []
+            end
+    names.empty? ? '' : " #{names.join(', ')}"
+  end
+
+  def blocked_lines(resource, entry)
+    type = resource['type'].to_s
+    shown = TfPlanCheck.printable(type)
+    case entry[:kind]
+    when :delete, :replace
+      STATEFUL_TYPES.include?(type) ? ["#{entry[:address]}: #{entry[:kind]} of #{shown} needs the label #{LABEL}"] : []
+    when :update
+      off = turned_off(type, resource['change'] || {})
+      return [] if off.empty?
+
+      ["#{entry[:address]}: update of #{shown} turns off #{off.join(', ')} and needs the label #{LABEL}"]
+    else []
+    end
+  end
+
+  # The protection attributes of the type that go from on to off.
+  def turned_off(type, change)
+    before = change['before'].is_a?(Hash) ? change['before'] : {}
+    after = change['after'].is_a?(Hash) ? change['after'] : {}
+    PROTECTIONS.fetch(type, []).select do |name|
+      on?(name, before[name]) && !on?(name, after[name]) && known?(change, name)
+    end
+  end
+
+  # point_in_time_recovery is a block list whose first entry holds enabled;
+  # the other protections are booleans.
+  def on?(name, value)
+    return value == true unless name == 'point_in_time_recovery'
+
+    value.is_a?(Array) && value.first.is_a?(Hash) && value.first['enabled'] == true
+  end
+
+  # An attribute whose new value is only known after apply is not known to be off.
+  def known?(change, name)
+    unknown = change['after_unknown'].is_a?(Hash) ? change['after_unknown'] : {}
+    !TfPlanCheck.contains_unknown?(unknown[name])
+  end
+end
+
 if $PROGRAM_NAME == __FILE__
+  usage = 'usage: bin/tf-plan-check [--shared | --release | --pull-request [--allow-stateful-destroy]] PLAN_JSON'
   args = ARGV.dup
-  mode = { '--shared' => TfPlanCheckShared, '--release' => TfPlanCheckRelease }[args.first]
+  mode = { '--shared' => TfPlanCheckShared, '--release' => TfPlanCheckRelease,
+           '--pull-request' => TfPlanCheckPullRequest }[args.first]
   args.shift if mode
-  if args.size != 1 || args.first.start_with?('-')
-    warn 'usage: bin/tf-plan-check [--shared | --release] PLAN_JSON'
+  allow = args.first == '--allow-stateful-destroy'
+  args.shift if allow
+  if (allow && mode != TfPlanCheckPullRequest) || args.size != 1 || args.first.start_with?('-')
+    warn usage
     exit 2
   end
-  exit TfPlanCheck.call(args.first, mode: mode)
+  exit TfPlanCheck.call(args.first, mode: mode, options: allow ? { allow: true } : {})
 end

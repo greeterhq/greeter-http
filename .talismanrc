@@ -1,4 +1,24 @@
 fileignoreconfig:
+- filename: openspec/specs/plan-on-pull-request/spec.md
+  checksum: 41a7a0e69b4dfad0832d9d71b71f9a0cb5ee0e97f7657ac6f1e0a57df521cecb
+- filename: .github/workflows/plan.yml
+  checksum: ef131f8c1f2aafd4de46dc322a917fd631a718a71b79737496b3ec100f77abb8
+- filename: spec/workflows/plan_workflow_steps_spec.rb
+  checksum: b37ab5be578c7cb4eee1eba65b61a32bd9c1b468c2265669a73f83502978b96a
+- filename: spec/workflows/plan_workflow_spec.rb
+  checksum: c6b0c8121ada0e0946d3529d8d1195e49e51165723287c22c787353714651094
+- filename: spec/support/plan_step_runner.rb
+  checksum: 65e56175a70a80e33a713b100103e7136646712af01b3f16079778c9c7a9b4ea
+- filename: spec/bin/tf_plan_check_pull_request_spec.rb
+  checksum: 1ae1b1eb191b30b13534fcc93316166fb356fa772ddc74c500d366d334de1f63
+- filename: openspec/changes/plan-on-pull-request/design.md
+  checksum: e76d2acc0579574ae8d675fa5459d25ae4d3e4b42881c61a3b25992771923330
+- filename: openspec/changes/plan-on-pull-request/tasks.md
+  checksum: 180c2a914dd1d3d5d0ee147c508079ce7f5149dbe98ef71274581e5a6689ed9f
+- filename: openspec/changes/plan-on-pull-request/specs/plan-on-pull-request/spec.md
+  checksum: e5d5cb25d38c35a59f1d68d68f0a452d4fd895c3cc7c375da7546d309b999b17
+- filename: openspec/changes/plan-on-pull-request/specs/shared-iam-roles/spec.md
+  checksum: 295c110af48f3ffaa894255cfc2824254e12ea5c597a881bf73e1bee2fbe6c57
 - filename: spec/tooling/sam_tooling_mentions_spec.rb
   checksum: d8563287299c5f6da2b327e4b2fc9cd452984079dcc575cf74fb1bc0cfd239ec
 - filename: spec/perf/cloudwatch_init_duration_spec.rb
@@ -72,7 +92,7 @@ fileignoreconfig:
 - filename: openspec/changes/deploy-with-terraform/specs/acceptance-gated-release/spec.md
   checksum: c864867f386c1a65b38310ce51f4d18099cfcd4e640b161785a4c7d91f5e79da
 - filename: openspec/specs/shared-iam-roles/spec.md
-  checksum: d7c4b9f1b3ff8d69345f58f31c9d5e84a722863d230aba3055696f67aa50ffea
+  checksum: 61ff5d31449e2564f561fedb4b0fbbd87576fcc0e472a18f9a636374571dfc3d
 - filename: infra/terraform/shared/policies/README.md
   checksum: 519faee200e46ce1087ec27a4f0567ad462007047cfd99b3209b762f1e40d736
 - filename: infra/terraform/shared/variables.tf
@@ -88,7 +108,7 @@ fileignoreconfig:
 - filename: infra/terraform/shared/.terraform.lock.hcl
   checksum: 650056557c97af8856c80bfd0dd3e3cff10a501a8279bfd33e46aa228466a9fb
 - filename: infra/terraform/shared/main.tf
-  checksum: b834c22ede97a6196830e97bb9fcc2efd2d17e93db3c0c0f33767c5cb22cf092
+  checksum: 329018a98d2bbbab29e6ed2b39cbc28f25883dfa5d530a5616f8f285336b798e
 - filename: spec/support/cd_deploy_policy_check.rb
   checksum: a7a0f8726da906030c8c6378cdc997c22f64eca13b596b65fe8828efad83f08e
 - filename: spec/infra/cd_deploy_policy_spec.rb
@@ -130,7 +150,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: cd73fab18999d0a62d9924ec1c2ee5fc2fe8d0a7f95e3c45c6cb8eb9ee1d757d
+  checksum: 5d3c8de43d3d1fe067547dd0564247379010beff52c9a635449316d87e2c8d57
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars
@@ -142,7 +162,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/prod.tfvars
   checksum: d260271e2d91932257b24409331ce1520d94d2ee8491866e57e469fcfd965ab0
 - filename: bin/tf-plan-check
-  checksum: a291c314ca3c187e44dc6c5290b1841826d2cff3e0553dacd23f4ea04c8a7018
+  checksum: ebd6fb1a267a64679b69176ab88ec4c472351891a721774e90278d5b1194e3d3
 - filename: bin/data-snapshot
   checksum: a1fbf9078b4f3a8e7804834fed6b59fc574f8505524ae273984b7a78da9d7497
 - filename: bin/tf-check

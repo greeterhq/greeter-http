@@ -1,0 +1,5 @@
+#!/bin/sh
+# Fake bin/package-lambda, copied into the temporary workspace by
+# spec/support/plan_step_runner.rb. Logs its arguments to FAKE_TOOL_LOG.
+echo "package-lambda $*" >> "$FAKE_TOOL_LOG"
+exit 0

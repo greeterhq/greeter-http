@@ -635,3 +635,107 @@ uses it as the `Stack` dimension.
    If it fails: if a header shows the old version, look at that environment's
    CD job; send no other traffic to prod. Roll prod back as in "Roll back prod"
    if its smoke failed.
+
+## Plan on pull request
+
+Turns on `.github/workflows/plan.yml` (change `plan-on-pull-request`): every
+pull request from this repository gets a read-only Terraform plan of stage and
+prod, one comment with a section per environment, and two status checks,
+"Terraform plan (stage)" and "Terraform plan (prod)". Start only after the
+change has merged into `main`. `TFS` is as in "Adopt the shared roles", and
+every file is under `tmp/`.
+
+The plan role trusts this repository's `pull_request` subject, so anyone with
+write access to the repository can read both environments' service state
+through it, for example with a branch that edits `plan.yml` (design.md S2).
+Keep write access to the repository small, and keep secrets out of the
+Terraform state.
+
+A pull request that changes none of the relevant files (design.md D10: the
+service root, `bin/tf-plan-check`, `bin/package-lambda`,
+`.github/workflows/plan.yml` and `docs/slos.yaml`) still runs both plan
+checks. They pass with a notice in the job summary and create no comment (an
+existing plan comment is updated to say that no plan ran), so the required
+checks never block such a pull request.
+
+1. Plan the shared root from `main`, gate it and apply it: check out `main`,
+   then `TFS init -reconfigure -backend-config=backend/shared.hcl`,
+   `TFS plan -var-file=shared.tfvars -out="$PWD/tmp/shared.tfplan"`,
+   `TFS show -json "$PWD/tmp/shared.tfplan" > "$PWD/tmp/plan-shared.json"`,
+   `bin/tf-plan-check --shared "$PWD/tmp/plan-shared.json"`, and only when the
+   gate passes, `TFS apply "$PWD/tmp/shared.tfplan"`. Then
+   `rm -f "$PWD/tmp/shared.tfplan" "$PWD/tmp/plan-shared.json"`.
+   Check: the gate exits 0 and prints `plan-check: import 0, add 2, change 0, destroy 0`,
+   and the only creates are `module.plan_role.aws_iam_role.this` and
+   `module.plan_role.aws_iam_role_policy.this`; the apply reports 0 imported,
+   2 added, 0 changed, 0 destroyed; a second `TFS plan -var-file=shared.tfvars`
+   shows no changes; neither plan file exists. Also read the
+   `function_environment` values in `infra/terraform/greeter-http/stage.tfvars`
+   and `prod.tfvars`: none of them is a secret, because the plan role can read
+   the state that holds them.
+   If it fails: do not apply. Each stderr line of the gate names a resource and
+   its action or attributes; a change to another role means `main` and the
+   live roles differ, which must be fixed first. If a `function_environment`
+   value is a secret, stop and move it out of the configuration before going
+   on. Remove the plan files with the `rm -f` command above. To undo an apply,
+   revert the change on `main` and apply the shared root again, which deletes
+   the plan role.
+
+2. Set the plan role for the workflow:
+   `gh variable set AWS_PLAN_ROLE_ARN --repo greeterhq/greeter-http --body "$(TFS output -raw plan_role_arn)"`.
+   Check: `gh variable list --repo greeterhq/greeter-http` shows
+   `AWS_PLAN_ROLE_ARN` with the `greeter-http-plan` ARN.
+   If it fails: set it again. Until it is set, every plan job that plans fails
+   at its plan role check with a fixed message.
+
+3. Create the approval label:
+   `gh label create allow-stateful-destroy --repo greeterhq/greeter-http --description "Approve deleting or replacing a stateful resource in a Terraform plan" --color D93F0B`.
+   Check: `gh label list --repo greeterhq/greeter-http --search allow-stateful-destroy`
+   shows the label with that description.
+   If it fails: if the label already exists, check its name and description
+   with `gh label edit`; otherwise run the command again.
+
+4. Open a test pull request from a branch of this repository that changes only
+   a comment line in `infra/terraform/greeter-http/main.tf`.
+   Check: both plan checks, "Terraform plan (stage)" and "Terraform plan
+   (prod)", pass; the pull request has one comment with a section per
+   environment, each showing `plan-check: import 0, add 0, change 0, destroy 0`
+   and a `plan-digest:` line; the Lambda function
+   (`module.api.aws_lambda_function.this`) is not listed; each plan check's job
+   summary shows that the relevance check ran without its
+   "the change lookup failed" line. Push a second commit: the second push
+   updates the same comment, and no second comment appears. Then have an admin add the label
+   `allow-stateful-destroy`: the job summary of each re-run plan job reports
+   "approval found". Remove the label and close the pull request without
+   merging.
+   If it fails: "Not authorized to perform sts:AssumeRoleWithWebIdentity"
+   means the subject GitHub sends differs from `plan_subjects` in
+   `infra/terraform/shared/shared.tfvars`; fix it there and apply as in step 1.
+   A "lookup failed" line means the job token could not list the changed
+   files; the plan still runs, so check the plan jobs' `pull-requests: read`
+   permission. No "approval found" with the label added by an admin means the
+   permission lookup failed; the summary line says which lookup, and the gate
+   fails closed. An `AccessDenied` in the plan means the drift policy misses a
+   read: fix `drift.json` as `infra/terraform/shared/policies/README.md` says.
+
+5. Make the two plan checks required in the ruleset `main-protection`. Find
+   the ruleset id with
+   `gh api repos/greeterhq/greeter-http/rulesets --jq '.[] | select(.name == "main-protection") | .id'`,
+   then read the ruleset with
+   `gh api repos/greeterhq/greeter-http/rulesets/<id> > "$PWD/tmp/ruleset.json"`,
+   write the new rule list, keeping every rule that is not
+   `required_status_checks`, with
+   `jq '{name, target, enforcement, conditions, bypass_actors, rules: ([.rules[] | select(.type != "required_status_checks")] + [{type: "required_status_checks", parameters: {strict_required_status_checks_policy: true, required_status_checks: [{context: "Linting"}, {context: "Terraform"}, {context: "Functional Test"}, {context: "OpenSpec"}, {context: "Terraform plan (stage)"}, {context: "Terraform plan (prod)"}]}}])}' "$PWD/tmp/ruleset.json" > "$PWD/tmp/ruleset-new.json"`,
+   and write it back with
+   `gh api --method PUT repos/greeterhq/greeter-http/rulesets/<id> --input "$PWD/tmp/ruleset-new.json"`.
+   Then `rm -f "$PWD/tmp/ruleset.json" "$PWD/tmp/ruleset-new.json"`.
+   Check: read the ruleset back with
+   `gh api repos/greeterhq/greeter-http/rulesets/<id> --jq '.rules[] | select(.type == "required_status_checks") | .parameters | [.strict_required_status_checks_policy, ([.required_status_checks[].context] | sort)]'`:
+   it prints strict `true` and exactly the six contexts `Functional Test`,
+   `Linting`, `OpenSpec`, `Terraform`, `Terraform plan (prod)` and
+   `Terraform plan (stage)`; every other rule of `tmp/ruleset.json` is still
+   there; neither file exists any more.
+   If it fails: a `PUT` replaces the whole rule list, so compare the rules read
+   back with `tmp/ruleset.json` before removing it, and write the old file back
+   with the same `gh api --method PUT` command if a rule is missing. Then
+   remove both files with the `rm -f` command above.

@@ -1,6 +1,6 @@
 # Policies of the GitHub OIDC roles
 
-The inline policies of the four roles that the shared root
+The inline policies of the five roles that the shared root
 `infra/terraform/shared` manages. Terraform attaches each file with the
 `github-oidc-role` module (greeter-infra-modules v0.1.0); nobody attaches them
 by hand. The trust policies are not files: the module builds each one from the
@@ -12,6 +12,7 @@ role's subjects in `shared.tfvars`, with `StringEquals` on the subject and the
 | `cd-deploy-prod.json` | `greeter-http-cd-deploy` (prod CD) | `...:environment:prod` |
 | `cd-deploy-stage.json` | `greeter-http-cd-stage` (stage CD) | `...:environment:stage` |
 | `drift.json` | `greeter-http-drift` (read-only drift detection) | `...:ref:refs/heads/main` |
+| `drift.json` | `greeter-http-plan` (read-only plan on pull request) | `...:pull_request` |
 | `slo-report.json` | `greeter-http-slo-report` | `...:ref:refs/heads/main` |
 
 Every subject starts with the immutable prefix
@@ -142,6 +143,29 @@ inventories as the CD policy spec, so the two cannot disagree.
   drift policy holds anything but `Get`, `List` and `Describe` actions,
   `apigateway:GET` and `kms:Decrypt`, a wildcard action, `NotAction`,
   `NotResource`, or `Resource "*"` outside the T4 list.
+
+## The plan role
+
+`greeter-http-plan` is the read-only role that `.github/workflows/plan.yml`
+assumes to plan stage and prod for a pull request, with `-lock=false` (change
+`plan-on-pull-request`, design.md D1 and D2). Set the repository variable
+`AWS_PLAN_ROLE_ARN` to the shared root's `plan_role_arn` output.
+
+- **Policy.** It has no file of its own: `module.plan_role` reads `drift.json`
+  through `var.drift_policy_file`. A plan needs exactly the reads a drift plan
+  needs, and a copy would drift from the original. **A change to `drift.json`
+  is a change to both roles**, so the drift policy validations and
+  `spec/infra/drift_policy_spec.rb` guard both.
+- **Trust.** The only subject is this repository's `pull_request` subject,
+  `repo:greeterhq@343557488/greeter-http@1411751625:pull_request`. No other
+  role trusts it. The condition fixes the event and the repository, not the
+  workflow or the pull request: any workflow of a pull request from this
+  repository with `id-token: write` can assume the role, including one the pull
+  request changes. A fork's pull request gets no OIDC token. Anyone with write
+  access to the repository can therefore read both environments' service state
+  through this role, so keep write access small and keep secrets out of state.
+- **No lock file, no shared state.** As for the drift role: the plan runs with
+  `-lock=false`, and the role cannot read `greeter-http/shared.tfstate`.
 
 ## The SLO report role
 

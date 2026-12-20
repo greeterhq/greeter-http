@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stand-in for git in spec/workflows/plan_workflow_steps_spec.rb: no plan.yml
+# step under test may call it, so any call is logged and fails.
+echo "git $*" >> "$FAKE_TOOL_LOG"
+echo 'fake git: a plan step under test must not call git' >&2
+exit 1

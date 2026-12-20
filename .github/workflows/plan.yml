@@ -1,0 +1,767 @@
+# .github/workflows/plan.yml
+#
+# Plan on pull request for greeter-http (plan-on-pull-request design.md,
+# Workflow outline).
+#
+# Triggers: every pull_request (opened, synchronize, reopened, labeled,
+# unlabeled), with no path filter (design.md D9), so the two required plan
+# checks always report. A new push cancels the running plan of the same pull
+# request.
+#
+# Each plan job, "Terraform plan (stage)" and "Terraform plan (prod)", first
+# checks that the pull request comes from this repository (a fork gets a
+# notice and no plan), then lists the pull request's changed files and plans
+# only when a relevant file changed (design.md D10); otherwise it writes a
+# notice and passes. It reads release_tag and root_ref from the environment's
+# state, packages that release's Lambda zip as drift.yml does, and plans the
+# pull request head's root (checked out into pr/) read-only with -lock=false.
+# The tools (bin/tf-plan-check, bin/package-lambda) come from the base commit.
+# The gate, bin/tf-plan-check --pull-request, reports each change without
+# values and fails a stateful destroy unless the pull request carries the
+# label allow-stateful-destroy, last added by an admin or maintainer.
+#
+# What fails a plan job:
+#   - vars.AWS_PLAN_ROLE_ARN is not set;
+#   - the head's .terraform.lock.hcl differs from the base's (design.md S1);
+#   - a value read from state is malformed;
+#   - the plan fails, or the gate fails (an unapproved stateful destroy).
+#
+# Where the plan goes: the repository is public, so the plan's stdout,
+# stderr and JSON go only to files under tmp/ on the runner, never to the
+# log, the summary or an artifact. The summary and the comment get only the
+# gate report (addresses, actions and attribute names). A failed plan logs
+# only its Error: lines, cut and between ::stop-commands:: markers.
+#
+# The comment job holds pull-requests: write and nothing else: no id-token, no
+# checkout, no action. It keeps one comment per pull request, found by a
+# hidden marker among github-actions[bot] comments, with one section per
+# environment, and writes nothing for a commit that is no longer the head.
+#
+# AUTH: GitHub OIDC -> the read-only plan role, greeter-http-plan
+# (infra/terraform/shared/policies/README.md). It trusts only this
+# repository's pull_request subject, so the plan jobs use NO GitHub
+# environment (an environment changes the subject).
+#
+# Required repository variables: AWS_REGION and AWS_PLAN_ROLE_ARN (the shared
+# root's plan_role_arn output). No secret is used.
+#
+# Every action is pinned by the commit SHA drift.yml uses, with the version
+# in the comment next to it.
+name: Plan
+
+"on":
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+# No permissions by default; each job declares what it needs.
+permissions: {}
+
+concurrency:
+  group: plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Keep in sync with cd.yml.
+  RUBY_VERSION: "3.3"
+
+jobs:
+  plan-stage:
+    name: Terraform plan (stage)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read           # checkouts and the release download
+      id-token: write          # OIDC -> AWS, the read-only plan role
+      issues: read             # the label and its events
+      pull-requests: read      # the changed files
+    outputs:
+      planned: ${{ steps.relevance.outputs.relevant }}
+      report: ${{ steps.gate.outputs.report }}
+    steps:
+      # An empty head repository (a deleted fork) or one that differs, in
+      # letter case too, counts as a fork (design.md S8).
+      - name: Check the pull request comes from this repository
+        id: fork
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [ -n "${HEAD_REPO}" ] && [ "${HEAD_REPO}" = "${BASE_REPO}" ]; then
+            echo "fork=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "fork=true" >> "$GITHUB_OUTPUT"
+            printf 'Terraform plan (stage): no plan runs for a pull request from a fork.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # design.md D9 and D10. A failed lookup counts as relevant, so the plan
+      # runs.
+      - name: Check whether a relevant file changed
+        id: relevance
+        if: steps.fork.outputs.fork != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          # A path ending in / is a directory prefix; any other is exact.
+          RELEVANT_PATHS: >-
+            infra/terraform/greeter-http/
+            bin/tf-plan-check
+            bin/package-lambda
+            .github/workflows/plan.yml
+            docs/slos.yaml
+        run: |
+          failed=""
+          hit=""
+          files=""
+          if ! [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]]; then
+            failed=1
+          elif ! files="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100" \
+                 --jq '.[] | [.filename, (.previous_filename // "")] | @tsv')"; then
+            failed=1
+          elif [ "$(printf '%s\n' "${files}" | grep -c . || true)" -ge 3000 ]; then
+            failed=1
+          else
+            while IFS=$'\t' read -r name previous; do
+              for candidate in "${name}" "${previous}"; do
+                for path in ${RELEVANT_PATHS}; do
+                  if [ -z "${candidate}" ]; then
+                    continue
+                  fi
+                  if [[ "${path}" == */ ]]; then
+                    if [[ "${candidate}" == "${path}"* ]]; then hit=1; fi
+                  elif [ "${candidate}" = "${path}" ]; then
+                    hit=1
+                  fi
+                done
+              done
+            done <<< "${files}"
+          fi
+          if [ -n "${failed}" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            printf 'Terraform plan (stage): the change lookup failed, so the plan runs.\n' >> "$GITHUB_STEP_SUMMARY"
+          elif [ -z "${hit}" ]; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+            printf 'Terraform plan (stage): no relevant file changed, so no plan runs and the check passes.\n' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the plan role is configured
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        env:
+          ROLE_ARN: ${{ vars.AWS_PLAN_ROLE_ARN }}
+        run: |
+          if [ -z "${ROLE_ARN}" ]; then
+            echo "::error::the repository variable AWS_PLAN_ROLE_ARN is not set"
+            exit 1
+          fi
+
+      # The tools come from the base commit (design.md D5).
+      - name: Check out the base commit
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Check out the pull request head into pr/
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+
+      # design.md S1: the head supplies the lock file, so a provider it adds
+      # could run code with the role's credentials. The lock file must be the
+      # base's before any credential exists.
+      - name: Check the lock file is unchanged
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: |
+          base_lock="infra/terraform/greeter-http/.terraform.lock.hcl"
+          head_lock="pr/infra/terraform/greeter-http/.terraform.lock.hcl"
+          if [ ! -f "${base_lock}" ] || [ ! -f "${head_lock}" ] || ! cmp -s "${base_lock}" "${head_lock}"; then
+            echo "::error::the pull request changes .terraform.lock.hcl, or one copy is missing. No plan runs for a provider change; merge the lock file change on its own after review."
+            exit 1
+          fi
+
+      # bin/package-lambda and bin/tf-plan-check use only the Ruby standard library.
+      - if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+
+      - if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Terraform init (base, to read the state)
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: |
+          terraform -chdir=infra/terraform/greeter-http init -backend-config=backend/stage.hcl -lockfile=readonly -input=false
+
+      # The values come from state, so they are checked before use. A failure
+      # prints a fixed message that never holds the value.
+      - name: Read the release that was applied
+        id: outputs
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: |
+          tag="$(terraform -chdir=infra/terraform/greeter-http output -raw release_tag)"
+          ref="$(terraform -chdir=infra/terraform/greeter-http output -raw root_ref)"
+          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::the release_tag in state is not vX.Y.Z"
+            exit 1
+          fi
+          if ! [[ "${ref}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::the root_ref in state is not a full commit SHA"
+            exit 1
+          fi
+          printf 'release_tag=%s\nroot_ref=%s\n' "${tag}" "${ref}" >> "$GITHUB_OUTPUT"
+
+      - name: Package the applied release
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.outputs.outputs.release_tag }}
+        run: |
+          bin/package-lambda "${TAG}" "${GITHUB_WORKSPACE}/tmp/lambda-release.zip"
+
+      - name: Terraform init (the pull request head)
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: |
+          terraform -chdir=pr/infra/terraform/greeter-http init -backend-config=backend/stage.hcl -lockfile=readonly -input=false
+
+      # Both streams and the JSON go only to tmp/ (design.md D8). On failure the
+      # log gets only the Error: lines, cut to 300 characters, between
+      # ::stop-commands:: markers with a token made now (design.md S4).
+      - name: Plan the pull request head
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        env:
+          TAG: ${{ steps.outputs.outputs.release_tag }}
+          REF: ${{ steps.outputs.outputs.root_ref }}
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          file="${GITHUB_WORKSPACE}/tmp/plan-stage.txt"
+          code=0
+          terraform -chdir=pr/infra/terraform/greeter-http plan -lock=false -input=false -no-color \
+            -var-file=stage.tfvars \
+            -var "lambda_zip=${GITHUB_WORKSPACE}/tmp/lambda-release.zip" \
+            -var "release_tag=${TAG}" \
+            -var "root_ref=${REF}" \
+            -out="${GITHUB_WORKSPACE}/tmp/plan-stage.tfplan" > "${file}" 2>&1 || code=$?
+          if [ "${code}" -eq 0 ]; then
+            terraform -chdir=pr/infra/terraform/greeter-http show -json "${GITHUB_WORKSPACE}/tmp/plan-stage.tfplan" \
+              > "${GITHUB_WORKSPACE}/tmp/plan-stage.json" 2>> "${file}" || code=$?
+          fi
+          if [ "${code}" -ne 0 ]; then
+            token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+            echo "::stop-commands::${token}"
+            { grep -E '^(│ )?Error:' "${file}" || true; } | cut -c1-300
+            echo "::${token}::"
+            printf 'Terraform plan (stage): the plan failed.\n' >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::the plan of stage failed; only its Error: lines are shown above"
+            exit 1
+          fi
+
+      # design.md D7. Every failure leaves approved=false; one fixed summary
+      # line says why, with no actor name.
+      - name: Look up the approval of a stateful destroy
+        id: approval
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          approved=false
+          label="allow-stateful-destroy"
+          labels=""
+          actor=""
+          role=""
+          if ! [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]]; then
+            reason="the pull request number is not a number, so there is no approval"
+          elif ! labels="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/labels?per_page=100" --jq '.[].name')"; then
+            reason="the label lookup failed, so there is no approval"
+          elif ! grep -qxF "${label}" <<< "${labels}"; then
+            reason="the pull request does not carry the label ${label}"
+          elif ! actor="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/events?per_page=100" \
+                 --jq '.[] | select(.event == "labeled" and .label.name == "allow-stateful-destroy") | (.actor.login // "")' \
+                 | tail -n 1)"; then
+            reason="the event lookup failed, so there is no approval"
+          elif ! [[ "${actor}" =~ ^[A-Za-z0-9-]+(\[bot\])?$ ]]; then
+            reason="no valid actor added the label, so there is no approval"
+          elif ! role="$(gh api "repos/${REPO}/collaborators/${actor}/permission" --jq '.role_name')"; then
+            reason="the permission lookup failed, so there is no approval"
+          elif [ "${role}" = "admin" ] || [ "${role}" = "maintain" ]; then
+            approved=true
+            reason="approval found: an admin or maintainer last added the label ${label}"
+          else
+            reason="the label ${label} was last added by someone who is not an admin or maintainer"
+          fi
+          echo "approved=${approved}" >> "$GITHUB_OUTPUT"
+          printf 'Terraform plan (stage): %s.\n' "${reason}" >> "$GITHUB_STEP_SUMMARY"
+
+      # The report goes to the summary in a fence longer than any backtick run
+      # inside it (design.md S5), and to the job output as one base64 line, cut
+      # to 30000 characters first (design.md S3), so the two reports fit in one
+      # comment of at most 65536 characters. The log gets neither.
+      - name: Gate the plan
+        id: gate
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        env:
+          APPROVED: ${{ steps.approval.outputs.approved }}
+        run: |
+          fence_for() {
+            local longest
+            longest="$( { grep -oE '`+' "$1" || true; } | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')"
+            local count=$(( longest >= 3 ? longest + 1 : 3 ))
+            printf '%*s' "${count}" '' | tr ' ' '`'
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          report="${GITHUB_WORKSPACE}/tmp/report-stage.txt"
+          blocked="${GITHUB_WORKSPACE}/tmp/blocked-stage.txt"
+          gate=0
+          if [ "${APPROVED}" = "true" ]; then
+            bin/tf-plan-check --pull-request --allow-stateful-destroy "${GITHUB_WORKSPACE}/tmp/plan-stage.json" \
+              > "${report}" 2> "${blocked}" || gate=$?
+          else
+            bin/tf-plan-check --pull-request "${GITHUB_WORKSPACE}/tmp/plan-stage.json" \
+              > "${report}" 2> "${blocked}" || gate=$?
+          fi
+          {
+            printf '### Terraform plan (stage)\n\n'
+            fence="$(fence_for "${report}")"
+            printf '%s\n' "${fence}"
+            cat "${report}"
+            printf '%s\n\n' "${fence}"
+            if [ -s "${blocked}" ]; then
+              printf 'The gate failed:\n\n'
+              fence="$(fence_for "${blocked}")"
+              printf '%s\n' "${fence}"
+              cat "${blocked}"
+              printf '%s\n\n' "${fence}"
+              printf 'A stateful destroy needs the label allow-stateful-destroy, added by an admin or maintainer.\n'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          encoded="$(head -c 30000 "${report}" | base64 | tr -d '\n')"
+          printf 'report=%s\n' "${encoded}" >> "$GITHUB_OUTPUT"
+          if [ "${gate}" -ne 0 ]; then
+            echo "::error::the plan gate of stage failed; the job summary says why"
+          fi
+          exit "${gate}"
+
+  plan-prod:
+    name: Terraform plan (prod)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read           # checkouts and the release download
+      id-token: write          # OIDC -> AWS, the read-only plan role
+      issues: read             # the label and its events
+      pull-requests: read      # the changed files
+    outputs:
+      planned: ${{ steps.relevance.outputs.relevant }}
+      report: ${{ steps.gate.outputs.report }}
+    steps:
+      # An empty head repository (a deleted fork) or one that differs, in
+      # letter case too, counts as a fork (design.md S8).
+      - name: Check the pull request comes from this repository
+        id: fork
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [ -n "${HEAD_REPO}" ] && [ "${HEAD_REPO}" = "${BASE_REPO}" ]; then
+            echo "fork=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "fork=true" >> "$GITHUB_OUTPUT"
+            printf 'Terraform plan (prod): no plan runs for a pull request from a fork.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # design.md D9 and D10. A failed lookup counts as relevant, so the plan
+      # runs.
+      - name: Check whether a relevant file changed
+        id: relevance
+        if: steps.fork.outputs.fork != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          # A path ending in / is a directory prefix; any other is exact.
+          RELEVANT_PATHS: >-
+            infra/terraform/greeter-http/
+            bin/tf-plan-check
+            bin/package-lambda
+            .github/workflows/plan.yml
+            docs/slos.yaml
+        run: |
+          failed=""
+          hit=""
+          files=""
+          if ! [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]]; then
+            failed=1
+          elif ! files="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100" \
+                 --jq '.[] | [.filename, (.previous_filename // "")] | @tsv')"; then
+            failed=1
+          elif [ "$(printf '%s\n' "${files}" | grep -c . || true)" -ge 3000 ]; then
+            failed=1
+          else
+            while IFS=$'\t' read -r name previous; do
+              for candidate in "${name}" "${previous}"; do
+                for path in ${RELEVANT_PATHS}; do
+                  if [ -z "${candidate}" ]; then
+                    continue
+                  fi
+                  if [[ "${path}" == */ ]]; then
+                    if [[ "${candidate}" == "${path}"* ]]; then hit=1; fi
+                  elif [ "${candidate}" = "${path}" ]; then
+                    hit=1
+                  fi
+                done
+              done
+            done <<< "${files}"
+          fi
+          if [ -n "${failed}" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            printf 'Terraform plan (prod): the change lookup failed, so the plan runs.\n' >> "$GITHUB_STEP_SUMMARY"
+          elif [ -z "${hit}" ]; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+            printf 'Terraform plan (prod): no relevant file changed, so no plan runs and the check passes.\n' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the plan role is configured
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        env:
+          ROLE_ARN: ${{ vars.AWS_PLAN_ROLE_ARN }}
+        run: |
+          if [ -z "${ROLE_ARN}" ]; then
+            echo "::error::the repository variable AWS_PLAN_ROLE_ARN is not set"
+            exit 1
+          fi
+
+      # The tools come from the base commit (design.md D5).
+      - name: Check out the base commit
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Check out the pull request head into pr/
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+
+      # design.md S1: the head supplies the lock file, so a provider it adds
+      # could run code with the role's credentials. The lock file must be the
+      # base's before any credential exists.
+      - name: Check the lock file is unchanged
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: |
+          base_lock="infra/terraform/greeter-http/.terraform.lock.hcl"
+          head_lock="pr/infra/terraform/greeter-http/.terraform.lock.hcl"
+          if [ ! -f "${base_lock}" ] || [ ! -f "${head_lock}" ] || ! cmp -s "${base_lock}" "${head_lock}"; then
+            echo "::error::the pull request changes .terraform.lock.hcl, or one copy is missing. No plan runs for a provider change; merge the lock file change on its own after review."
+            exit 1
+          fi
+
+      # bin/package-lambda and bin/tf-plan-check use only the Ruby standard library.
+      - if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+
+      - if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Terraform init (base, to read the state)
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: |
+          terraform -chdir=infra/terraform/greeter-http init -backend-config=backend/prod.hcl -lockfile=readonly -input=false
+
+      # The values come from state, so they are checked before use. A failure
+      # prints a fixed message that never holds the value.
+      - name: Read the release that was applied
+        id: outputs
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: |
+          tag="$(terraform -chdir=infra/terraform/greeter-http output -raw release_tag)"
+          ref="$(terraform -chdir=infra/terraform/greeter-http output -raw root_ref)"
+          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::the release_tag in state is not vX.Y.Z"
+            exit 1
+          fi
+          if ! [[ "${ref}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::the root_ref in state is not a full commit SHA"
+            exit 1
+          fi
+          printf 'release_tag=%s\nroot_ref=%s\n' "${tag}" "${ref}" >> "$GITHUB_OUTPUT"
+
+      - name: Package the applied release
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.outputs.outputs.release_tag }}
+        run: |
+          bin/package-lambda "${TAG}" "${GITHUB_WORKSPACE}/tmp/lambda-release.zip"
+
+      - name: Terraform init (the pull request head)
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: |
+          terraform -chdir=pr/infra/terraform/greeter-http init -backend-config=backend/prod.hcl -lockfile=readonly -input=false
+
+      # Both streams and the JSON go only to tmp/ (design.md D8). On failure the
+      # log gets only the Error: lines, cut to 300 characters, between
+      # ::stop-commands:: markers with a token made now (design.md S4).
+      - name: Plan the pull request head
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        env:
+          TAG: ${{ steps.outputs.outputs.release_tag }}
+          REF: ${{ steps.outputs.outputs.root_ref }}
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          file="${GITHUB_WORKSPACE}/tmp/plan-prod.txt"
+          code=0
+          terraform -chdir=pr/infra/terraform/greeter-http plan -lock=false -input=false -no-color \
+            -var-file=prod.tfvars \
+            -var "lambda_zip=${GITHUB_WORKSPACE}/tmp/lambda-release.zip" \
+            -var "release_tag=${TAG}" \
+            -var "root_ref=${REF}" \
+            -out="${GITHUB_WORKSPACE}/tmp/plan-prod.tfplan" > "${file}" 2>&1 || code=$?
+          if [ "${code}" -eq 0 ]; then
+            terraform -chdir=pr/infra/terraform/greeter-http show -json "${GITHUB_WORKSPACE}/tmp/plan-prod.tfplan" \
+              > "${GITHUB_WORKSPACE}/tmp/plan-prod.json" 2>> "${file}" || code=$?
+          fi
+          if [ "${code}" -ne 0 ]; then
+            token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+            echo "::stop-commands::${token}"
+            { grep -E '^(│ )?Error:' "${file}" || true; } | cut -c1-300
+            echo "::${token}::"
+            printf 'Terraform plan (prod): the plan failed.\n' >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::the plan of prod failed; only its Error: lines are shown above"
+            exit 1
+          fi
+
+      # design.md D7. Every failure leaves approved=false; one fixed summary
+      # line says why, with no actor name.
+      - name: Look up the approval of a stateful destroy
+        id: approval
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          approved=false
+          label="allow-stateful-destroy"
+          labels=""
+          actor=""
+          role=""
+          if ! [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]]; then
+            reason="the pull request number is not a number, so there is no approval"
+          elif ! labels="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/labels?per_page=100" --jq '.[].name')"; then
+            reason="the label lookup failed, so there is no approval"
+          elif ! grep -qxF "${label}" <<< "${labels}"; then
+            reason="the pull request does not carry the label ${label}"
+          elif ! actor="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/events?per_page=100" \
+                 --jq '.[] | select(.event == "labeled" and .label.name == "allow-stateful-destroy") | (.actor.login // "")' \
+                 | tail -n 1)"; then
+            reason="the event lookup failed, so there is no approval"
+          elif ! [[ "${actor}" =~ ^[A-Za-z0-9-]+(\[bot\])?$ ]]; then
+            reason="no valid actor added the label, so there is no approval"
+          elif ! role="$(gh api "repos/${REPO}/collaborators/${actor}/permission" --jq '.role_name')"; then
+            reason="the permission lookup failed, so there is no approval"
+          elif [ "${role}" = "admin" ] || [ "${role}" = "maintain" ]; then
+            approved=true
+            reason="approval found: an admin or maintainer last added the label ${label}"
+          else
+            reason="the label ${label} was last added by someone who is not an admin or maintainer"
+          fi
+          echo "approved=${approved}" >> "$GITHUB_OUTPUT"
+          printf 'Terraform plan (prod): %s.\n' "${reason}" >> "$GITHUB_STEP_SUMMARY"
+
+      # The report goes to the summary in a fence longer than any backtick run
+      # inside it (design.md S5), and to the job output as one base64 line, cut
+      # to 30000 characters first (design.md S3), so the two reports fit in one
+      # comment of at most 65536 characters. The log gets neither.
+      - name: Gate the plan
+        id: gate
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        env:
+          APPROVED: ${{ steps.approval.outputs.approved }}
+        run: |
+          fence_for() {
+            local longest
+            longest="$( { grep -oE '`+' "$1" || true; } | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')"
+            local count=$(( longest >= 3 ? longest + 1 : 3 ))
+            printf '%*s' "${count}" '' | tr ' ' '`'
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          report="${GITHUB_WORKSPACE}/tmp/report-prod.txt"
+          blocked="${GITHUB_WORKSPACE}/tmp/blocked-prod.txt"
+          gate=0
+          if [ "${APPROVED}" = "true" ]; then
+            bin/tf-plan-check --pull-request --allow-stateful-destroy "${GITHUB_WORKSPACE}/tmp/plan-prod.json" \
+              > "${report}" 2> "${blocked}" || gate=$?
+          else
+            bin/tf-plan-check --pull-request "${GITHUB_WORKSPACE}/tmp/plan-prod.json" \
+              > "${report}" 2> "${blocked}" || gate=$?
+          fi
+          {
+            printf '### Terraform plan (prod)\n\n'
+            fence="$(fence_for "${report}")"
+            printf '%s\n' "${fence}"
+            cat "${report}"
+            printf '%s\n\n' "${fence}"
+            if [ -s "${blocked}" ]; then
+              printf 'The gate failed:\n\n'
+              fence="$(fence_for "${blocked}")"
+              printf '%s\n' "${fence}"
+              cat "${blocked}"
+              printf '%s\n\n' "${fence}"
+              printf 'A stateful destroy needs the label allow-stateful-destroy, added by an admin or maintainer.\n'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          encoded="$(head -c 30000 "${report}" | base64 | tr -d '\n')"
+          printf 'report=%s\n' "${encoded}" >> "$GITHUB_OUTPUT"
+          if [ "${gate}" -ne 0 ]; then
+            echo "::error::the plan gate of prod failed; the job summary says why"
+          fi
+          exit "${gate}"
+
+  # design.md D3: pull-requests: write and nothing else. The reports arrive
+  # only through env from the plan jobs' outputs, as base64.
+  comment:
+    name: Terraform plan comment
+    needs: [plan-stage, plan-prod]
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write     # the one plan comment
+    steps:
+      - name: Write the plan comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # The hidden marker the comment starts with.
+          MARKER: "<!-- greeter-http-terraform-plan -->"
+          STAGE_PLANNED: ${{ needs.plan-stage.outputs.planned }}
+          PROD_PLANNED: ${{ needs.plan-prod.outputs.planned }}
+          STAGE_REPORT: ${{ needs.plan-stage.outputs.report }}
+          PROD_REPORT: ${{ needs.plan-prod.outputs.report }}
+        run: |
+          if ! [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]] || ! [[ "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::the pull request number or head commit is malformed; no comment is written"
+            exit 1
+          fi
+
+          # design.md S6: a run whose commit is no longer the head writes nothing.
+          current="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.head.sha')"
+          if [ "${current}" != "${HEAD_SHA}" ]; then
+            printf 'No comment: the pull request head has moved on; the newer run writes the comment.\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Only a github-actions[bot] comment that starts with the marker is ours.
+          id="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and ((.body // "") | startswith(env.MARKER))) | .id' \
+            | sed -n 1p)"
+          if [ -n "${id}" ] && ! [[ "${id}" =~ ^[0-9]+$ ]]; then
+            echo "::error::the plan comment id is malformed; no comment is written"
+            exit 1
+          fi
+
+          fence_for() {
+            local longest
+            longest="$( { printf '%s\n' "$1" | grep -oE '`+' || true; } | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')"
+            local count=$(( longest >= 3 ? longest + 1 : 3 ))
+            printf '%*s' "${count}" '' | tr ' ' '`'
+          }
+
+          decode() {
+            printf '%s' "$1" | base64 -d 2> /dev/null || true
+          }
+
+          # heading, planned, report
+          section() {
+            printf '### %s\n\n' "$1"
+            if [ "$2" != "true" ]; then
+              printf 'No relevant file changed. No plan ran.\n\n'
+              return 0
+            fi
+            if [ -z "$3" ]; then
+              printf 'The plan failed. See the workflow run.\n\n'
+              return 0
+            fi
+            local report="$3"
+            local truncated=""
+            if [ "${#report}" -gt 30000 ]; then
+              report="${report:0:30000}"
+              truncated=1
+            fi
+            local fence
+            fence="$(fence_for "${report}")"
+            printf '%s\n%s\n%s\n' "${fence}" "${report}" "${fence}"
+            if [ -n "${truncated}" ]; then
+              printf 'Report truncated.\n'
+            fi
+            printf '\n'
+          }
+
+          if [ "${STAGE_PLANNED}" != "true" ] && [ "${PROD_PLANNED}" != "true" ]; then
+            if [ -z "${id}" ]; then
+              printf 'No plan ran: no relevant file changed, and there is no plan comment to update.\n' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            body="$(printf '%s\nNo relevant file changed at %s. No plan ran.' "${MARKER}" "${HEAD_SHA}")"
+          else
+            body="$(
+              printf '%s\n' "${MARKER}"
+              printf 'Planned commit: %s\n\n' "${HEAD_SHA}"
+              section 'Terraform plan (stage)' "${STAGE_PLANNED}" "$(decode "${STAGE_REPORT}")"
+              section 'Terraform plan (prod)' "${PROD_PLANNED}" "$(decode "${PROD_REPORT}")"
+            )"
+          fi
+
+          # A GitHub comment body holds at most 65536 characters. Two reports
+          # cut to 30000 fit; only very long fences could push the body over,
+          # and then the comment points to the job summaries instead.
+          if [ "${#body}" -gt 65536 ]; then
+            body="$(printf '%s\nPlanned commit: %s\n\nThe reports are too long for one comment. See the job summaries of the plan checks.' "${MARKER}" "${HEAD_SHA}")"
+          fi
+
+          if [ -n "${id}" ]; then
+            printf '%s' "${body}" | jq -Rs '{body: .}' \
+              | gh api --method PATCH "repos/${REPO}/issues/comments/${id}" --input - > /dev/null
+          else
+            printf '%s' "${body}" | jq -Rs '{body: .}' \
+              | gh api --method POST "repos/${REPO}/issues/${PR_NUMBER}/comments" --input - > /dev/null
+          fi
