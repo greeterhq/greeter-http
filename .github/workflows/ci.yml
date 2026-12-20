@@ -18,7 +18,7 @@
 #   spec-gate   – openspec validate.         needs: lint
 #   perf        – in-process benchmark (p99 budget + regression).
 #                                            needs: lint
-#   security    – Brakeman, bundler-audit, iam-check, security-scan
+#   security    – Brakeman, bundler-audit, security-scan
 #                 (cfn-lint + checkov, STRICT).
 #                                            needs: lint
 #   release     – on v* tags only: sam build + packaged Lambda artifact, then
@@ -135,7 +135,7 @@ jobs:
 # ═════════════════════════════════════════════════════════════════════════════
 # SECURITY
 #
-# Static analysis + dependency CVEs + the IaC/least-privilege gates. cfn-lint
+# Static analysis + dependency CVEs + the IaC scanners. cfn-lint
 # and checkov are installed here (they are not in the Ruby bundle), and
 # security-scan runs with STRICT=1 so a missing scanner fails the job rather
 # than silently skipping a gate.
@@ -159,9 +159,6 @@ jobs:
 
       - name: Brakeman static analysis
         run: bundle exec brakeman --no-pager -q -w2 --force
-
-      - name: IAM least-privilege gate
-        run: ruby bin/iam-check
 
       - name: Aggregate security scanners (bundle-audit + cfn-lint + checkov)
         env:

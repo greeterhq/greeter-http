@@ -86,4 +86,45 @@ RSpec.describe 'Terraform tests of infra/terraform/greeter-http', :terraform do
       expect(failures('no-alarm-email-is-subscribed')).to eq({})
     end
   end
+
+  # Red tests for the retire-template-requirements change: requirements once
+  # checked against the SAM template, now checked against this root.
+  describe 'requirements moved from the template' do
+    it 'sets GREETER_STACK_NAME to the root stack name',
+       requirement: 'the-root-tells-the-function-its-stack-name',
+       scenario: 'the-root-sets-the-stack-name' do
+      expect(failures('the-root-sets-the-stack-name')).to eq({})
+    end
+
+    it 'gives the function the ADOT layer and points it at collector.yaml and localhost:4318',
+       requirement: 'the-collector-listens-on-localhost-only',
+       scenario: 'the-root-points-the-function-at-the-collector' do
+      expect(failures('the-root-points-the-function-at-the-collector')).to eq({})
+    end
+
+    it 'derives every SLO input it passes from docs/slos.yaml',
+       requirement: 'the-root-s-slo-alarm-inputs-match-docs-slos-yaml',
+       scenario: 'each-slo-input-is-derived-from-docs-slos-yaml' do
+      expect(failures('each-slo-input-is-derived-from-docs-slos-yaml')).to eq({})
+    end
+
+    it 'passes only SLO inputs equal to the observability module defaults',
+       requirement: 'the-root-s-slo-alarm-inputs-match-docs-slos-yaml',
+       scenario: 'each-slo-input-equals-the-module-default' do
+      expect(failures('each-slo-input-equals-the-module-default')).to eq({})
+    end
+  end
+
+  # Hardening checks that verify no OpenSpec scenario, so they carry no
+  # requirement tag (retire-template-requirements design.md D6 and Security
+  # considerations S1).
+  describe 'hardening' do
+    it 'keeps the 5xx, p95 latency and canary backstop alarms (add-slos S1)' do
+      expect(failures('backstop-alarms-stay-in-place')).to eq({})
+    end
+
+    it 'keeps exactly the two managed policies on the function role' do
+      expect(failures('the-function-role-keeps-its-two-managed-policies')).to eq({})
+    end
+  end
 end

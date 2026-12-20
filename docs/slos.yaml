@@ -1,7 +1,11 @@
 # The service level objectives of greeter-http. This file is the single source of
-# truth: infra/template.yaml holds the numbers as literals and spec/slo fails when
-# they disagree; perf/k6/slos.json is generated from it by bin/slo-export.
-# $STACK stands for the CloudFormation stack an alarm lives in or a report is run for.
+# truth: the Terraform root infra/terraform/greeter-http reads it and passes the SLO
+# inputs to the observability module, and its tests
+# each-slo-input-is-derived-from-docs-slos-yaml.tftest.hcl and
+# each-slo-input-equals-the-module-default.tftest.hcl check them;
+# perf/k6/slos.json is generated from it by bin/slo-export.
+# $STACK stands for the stack name an alarm lives in or a report is run for (the
+# root's stack_name, greeter-http-<environment>).
 schema: greeterhq.slos.v1
 service: greeter-http
 slos:

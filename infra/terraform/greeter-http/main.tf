@@ -1,7 +1,31 @@
 # One greeter-http environment, adopted from its deleted SAM stack. Every value
 # comes from <environment>.tfvars, which records the live values in
-# ../inventory/greeter-http-<environment>.json. Module outputs wire one module's
-# ARNs and ids into the next (design.md D2).
+# ../inventory/greeter-http-<environment>.json, except the SLO inputs of the
+# observability module, which come from docs/slos.yaml (locals below). Module
+# outputs wire one module's ARNs and ids into the next (design.md D2).
+
+# The SLO alarm inputs, read from docs/slos.yaml at the same commit as this root
+# (retire-template-requirements design.md D2 and D3). SLOs and alarms are looked
+# up by name. The error budget is rounded to six decimal places, because
+# 1 - 0.999 is not exactly 0.001 in Terraform; six places cover objectives up
+# to 99.9999%. Each period is the window in minutes times 60. Every value equals
+# the module default, so the alarms do not change; the root's Terraform tests
+# check both.
+locals {
+  slos       = { for slo in yamldecode(file("${path.module}/../../../docs/slos.yaml")).slos : slo.name => slo }
+  slo_alarms = { for alarm in local.slos.availability.alarms : alarm.name => alarm }
+
+  slo_alarm_inputs = {
+    error_budget             = tonumber(format("%.6f", 1 - local.slos.availability.objective))
+    fast_burn_rate           = local.slo_alarms["fast-burn"].burn_rate
+    slow_burn_rate           = local.slo_alarms["slow-burn"].burn_rate
+    fast_burn_long_period    = local.slo_alarms["fast-burn"].long_window_minutes * 60
+    fast_burn_short_period   = local.slo_alarms["fast-burn"].short_window_minutes * 60
+    slow_burn_long_period    = local.slo_alarms["slow-burn"].long_window_minutes * 60
+    slow_burn_short_period   = local.slo_alarms["slow-burn"].short_window_minutes * 60
+    latency_p95_threshold_ms = local.slos.latency_p95.alarm.threshold_ms
+  }
+}
 
 module "kms_key" {
   source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/kms-key?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8"
@@ -82,6 +106,15 @@ module "observability" {
   fast_burn_page_alarm_name   = var.fast_burn_page_alarm_name
   slow_burn_ticket_alarm_name = var.slow_burn_ticket_alarm_name
   canary_success_alarm_name   = var.canary_success_alarm_name
+
+  error_budget             = local.slo_alarm_inputs.error_budget
+  fast_burn_rate           = local.slo_alarm_inputs.fast_burn_rate
+  slow_burn_rate           = local.slo_alarm_inputs.slow_burn_rate
+  fast_burn_long_period    = local.slo_alarm_inputs.fast_burn_long_period
+  fast_burn_short_period   = local.slo_alarm_inputs.fast_burn_short_period
+  slow_burn_long_period    = local.slo_alarm_inputs.slow_burn_long_period
+  slow_burn_short_period   = local.slo_alarm_inputs.slow_burn_short_period
+  latency_p95_threshold_ms = local.slo_alarm_inputs.latency_p95_threshold_ms
 
   dashboard_name   = var.dashboard_name
   bucket_name      = var.canary_bucket_name

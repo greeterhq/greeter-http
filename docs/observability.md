@@ -162,8 +162,10 @@ Two service level objectives, both defined in **`docs/slos.yaml`** (schema
 | `availability` | 99.9% over 28 days | `Requests` that are not `Outcome=server_error`, for non-synthetic traffic of one stack. A 4xx counts as available. |
 | `latency_p95` | p95 under 300 ms over 28 days | API Gateway `Latency` p95. It covers all requests, synthetic and failed ones included, because API Gateway cannot tell them apart. |
 
-The template holds the numbers as literals (a template cannot read the file), and
-`spec/slo` fails when the two disagree. k6 reads `perf/k6/slos.json`, generated
+The Terraform root `infra/terraform/greeter-http` reads `docs/slos.yaml` and
+passes the error budget, burn rates, window periods and latency threshold to the
+observability module, and a Terraform test of the root fails when a passed value
+differs from the file or from the module default. k6 reads `perf/k6/slos.json`, generated
 from the file by `bin/slo-export`; run it after editing `docs/slos.yaml`, or
 a spec fails and names the command.
 
