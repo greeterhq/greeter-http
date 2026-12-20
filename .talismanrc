@@ -14,7 +14,7 @@ fileignoreconfig:
 - filename: openspec/changes/retire-template-requirements/design.md
   checksum: 87b0ad463f2ea8405b392d284fc1713db68e0159905b54d67b1e3d7dad1892c7
 - filename: openspec/changes/retire-template-requirements/tasks.md
-  checksum: bf7a5901121a05cdbc0516254d59b2b43a2417a2de9a6f2eb213ff0367991fc4
+  checksum: 2c44fcd14c8e11a633e9a9f5fb5cfe015ff4a80dfd706efb33b6f361819a269e
 - filename: openspec/changes/retire-template-requirements/proposal.md
   checksum: 8e0fc7ef253d68a9ca9a24ae9896ddc1e53c0d61cdd33744c07d4521d2099ebc
 - filename: .github/workflows/drift.yml
@@ -291,8 +291,6 @@ fileignoreconfig:
   checksum: c47854a93d461be8ceeb4f99d185ec7523b61623326e4d0742eed1d65d4100a5
 - filename: bin/cold-start-gate
   checksum: 0b5d54770f77ff7cdbc21be6f555fc4a46bb07d9ce55e4e24d81deb113e17e9a
-- filename: bin/iam-check
-  checksum: 70c512b3f9e7a95e95c20ab0b0bf5c3d1b3eb61809e290fcbe1c809ad1a2f941
 - filename: bin/slo-export
   checksum: 3aa2c5406f930ee3d3ba33496ebe8dc5bf7ace9c824eff2236637c84eae88bd8
 - filename: bin/merge-repo-trace
@@ -302,7 +300,7 @@ fileignoreconfig:
 - filename: docs/adr/0003-telemetry-port-and-backends.md
   checksum: 91c4161dd69640dd288cf8af6eafc2d7997a12f9e50aa60736bc16aadafaa713
 - filename: docs/observability.md
-  checksum: 56faa2813482a5e3ebfdd5dea68e98483076dbce4539da2ebea3a5cc1c0fc9cb  
+  checksum: 1342e34a6215ca6725ff4b27bd3dcc5daabe358c7e383585d27621058c1fca83  
 - filename: features/step_definitions/smoke_steps.rb
   checksum: ecada729a20d37c3c9d457b0bd8a62e96153f03f296138d9d07b9d03a0a691ca
 - filename: features/support/env.rb
