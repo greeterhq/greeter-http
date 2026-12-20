@@ -1,3 +1,4 @@
+# plan-on-pull-request smoke test 1, do not merge
 # One greeter-http environment, adopted from its deleted SAM stack. Every value
 # comes from <environment>.tfvars, which records the live values in
 # ../inventory/greeter-http-<environment>.json, except the SLO inputs of the
