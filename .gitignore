@@ -15,7 +15,8 @@
 .env
 .env.*
 !.env.example
-# Local sam-local env file (per-developer); copy from env.json.example.
+# A per-developer local env file from the retired local runtime may still
+# exist with personal settings; keep it out of git.
 /env.json
 
 # Test & coverage artifacts
@@ -37,16 +38,15 @@ rspec_examples.txt
 # Security tooling output
 /brakeman-output.*
 
-# Serverless / SAM / build artifacts
+# Build artifacts
 /.serverless/
-/.aws-sam/
 /.lambda/
 /pkg/
 /tmp/
 *.zip
-# `sam deploy --guided` writes this locally (pins a stack name, personal AWS
-# profile, and s3 prefix). CD passes --stack-name/--region explicitly and must
-# never inherit a committed config, so keep it out of the repo and the artifact.
+# A local deploy config from the retired deploy tool may still exist (it held a
+# stack name, a personal AWS profile and an s3 prefix); keep it out of the repo
+# and the artifact.
 /samconfig.toml
 
 # Logs

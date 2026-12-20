@@ -54,7 +54,7 @@
 #   Environments "stage" and "prod", each with the deployment branch policy
 #   main only and the environment variable AWS_DEPLOY_ROLE_ARN; put required
 #   reviewers on "prod" for the manual approval gate.
-#   No stack-name variable: CD reads no CloudFormation stack.
+#   No stack-name variable: CD looks up no stack.
 #   vars.PACT_BROKER_BASE_URL    https:// URL of the Pact Broker
 #   Environment "pact-broker"    main-only deployment branch policy and NO
 #                                required reviewers (it gates can-i-deploy and
@@ -180,7 +180,8 @@ jobs:
   # deploy STAGE + smoke (deploy-with-terraform design.md D1, D3). Packages and
   # verifies the release's zip before any credentials exist, then plans the
   # release commit's root, gates the plan in release mode and applies exactly
-  # that saved plan. No SAM and no CloudFormation: the CD role has neither.
+  # that saved plan. Terraform is the only deploy path: the CD role can deploy
+  # no other way.
   # ═══════════════════════════════════════════════════════════════════════════
   deploy-stage:
     name: Deploy stage

@@ -111,7 +111,8 @@ lib/greeter_http/
   adapters/      all I/O: Lambda handler, Rack app, DynamoDB, clock, presenter
   app.rb         the ONLY composition root (wires everything)
 lib/lambda_function.rb   AWS Lambda entry point (handler)
-infra/template.yaml      AWS SAM: Lambda, HTTP API, DynamoDB, IAM, alarms
+infra/terraform/greeter-http   Terraform root: one environment (stage or prod)
+infra/terraform/shared         Terraform root: the GitHub OIDC roles
 ```
 
 The Lambda handler is a thin translator (API Gateway event <-> Rack); all HTTP
@@ -136,9 +137,10 @@ exact, even under concurrent requests and retries.
   deliberately carries no `ruby` directive so the Lambda `ruby3.3` managed
   runtime (currently a 3.3.x patch) is accepted at deploy time.
 - Bundler
-- For deploy / local build + invoke: the [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-sam-cli-install.html)
-  (a recent version — `ruby3.3` support requires newer than 1.1xx) and Docker
-- For the integration suite: Docker + DynamoDB Local (optional)
+- For the integration suite and local runs against DynamoDB: Docker + DynamoDB
+  Local (optional)
+- For the Terraform checks: Terraform, tflint and checkov (see `bin/tf-check`).
+  Deploys are done by CD, never from a laptop.
 
 ## Setup
 
@@ -378,41 +380,37 @@ push CI (it needs a live endpoint) — run it manually or in a post-deploy step.
 `Init Duration` from CloudWatch Logs and reports min/mean/max/p95 — a different
 figure from the client-observed cold start above (it is just the runtime init
 phase). It is a **reporter, not a gate**: it prints and never fails. Needs AWS
-credentials and a deployed stack; defaults to the `greeter-dev` profile and
-`eu-west-2`:
+credentials and a deployed environment; defaults to the `greeter-dev` profile
+and `eu-west-2`. Run it from the repo root with the function's name, or without
+one to take it from the Terraform root's `function_name` output (which reads the
+state of the backend the root was initialised with):
 
 ```bash
-STACK=sam-app AWS_PROFILE=greeter-dev AWS_REGION=eu-west-2 \
-  bundle exec ruby perf/cloudwatch_init_duration.rb
+AWS_PROFILE=greeter-dev AWS_REGION=eu-west-2 \
+  bundle exec ruby perf/cloudwatch_init_duration.rb [FUNCTION_NAME]
 ```
+
+A missing or invalid name prints a usage line and exits 2 before any AWS call.
 
 If no cold starts occurred in the window (the function stayed warm), it says so
 and exits cleanly — trigger one by deploying, then re-run.
 
 ## Building
 
-> **Always build with `--use-container`.** The Ruby bundle (including
-> `greeter-core` and native extensions) must be compiled for the Lambda
-> `ruby3.3` runtime. `--use-container` runs `bundle install` inside the AWS
-> `build-ruby3.3` image so gems land under `vendor/bundle/ruby/3.3.0`. A plain
-> `sam build` uses the host Ruby instead; if the host is on a different Ruby
-> (this machine's default is a newer line), gems get vendored under the wrong
-> ABI directory and the function fails at init with `cannot load such file`.
-
-```bash
-sam build --use-container -t infra/template.yaml
-```
-
-The build writes `.aws-sam/build/` (artifact + `template.yaml`). Run `sam local`
-and `sam deploy` against that **built** template.
+The Lambda zip is built by the CI `release` job for each `v*` tag (see
+[Cutting a release](#cutting-a-release-maintainers)): it installs the bundle for
+the `ruby3.3` runtime under `vendor/bundle/ruby/3.3.0` and zips it with
+`lambda_function.rb` and `lib/`. CD and the runbook take that published zip with
+`bin/package-lambda <tag> <out.zip>`, which downloads it and checks its
+`.sha256`. There is no local build step for development: run the Rack app.
 
 ## Interacting with the service
 
 ### Locally with Rack (recommended for development)
 
 The service is a Rack app with a thin Lambda adapter on top, so for day-to-day
-development you can run the Rack app directly — no Lambda, no SAM, no container,
-no AWS credentials. This exercises the exact same routing, status codes,
+development you run the Rack app directly — no Lambda, no container, no AWS
+credentials. This exercises the exact same routing, status codes,
 idempotency and JSON the deployed function uses.
 
 ```bash
@@ -462,107 +460,11 @@ Backend is chosen by `GREETER_BACKEND`:
   isn't reachable, was started without `-sharedDb`, or the table is missing.
 
 What `rackup` does NOT cover: the Lambda handler, the packaged artifact, and API
-Gateway event translation. Use `sam local` (below) or a deploy to validate those.
-
-### Locally with the SAM CLI
-
-This validates the packaged Lambda artifact and the event→Rack translation —
-the closest local mirror of production. Unlike the Rack path, the function runs
-inside a Lambda container, so reaching DynamoDB Local takes extra plumbing (all
-learned the hard way). Run the steps in order.
-
-**Step 1 — build the artifact** (always `--use-container`, see Building above):
-
-```bash
-sam build --use-container -t infra/template.yaml
-```
-
-**Step 2 — start DynamoDB Local on a user-defined network, and create the
-table.** Two things matter here:
-
-- `-sharedDb` so DynamoDB Local ignores credential/region namespacing (otherwise
-  the function and your `aws` CLI see different tables). The image's entrypoint
-  is `java`, so the jar and its flags come after the image name.
-- A **user-defined** Docker network (`greeter-local`). The default `bridge`
-  network has no DNS, so the Lambda container could not resolve the DynamoDB
-  Local container by name.
-
-```bash
-docker network create greeter-local
-
-docker run --rm -d --name ddb-shared --network greeter-local -p 8000:8000 \
-  amazon/dynamodb-local -jar DynamoDBLocal.jar -inMemory -sharedDb
-
-AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_REGION=us-east-1 \
-  aws dynamodb create-table --endpoint-url http://localhost:8000 \
-    --table-name greeter-http-local --billing-mode PAY_PER_REQUEST \
-    --attribute-definitions AttributeName=PK,AttributeType=S AttributeName=SK,AttributeType=S \
-    --key-schema AttributeName=PK,KeyType=HASH AttributeName=SK,KeyType=RANGE
-```
-
-**Step 3 — create an `env.json`** so the function points at the DynamoDB Local
-container (by its name on the shared network). Copy the tracked template:
-
-```bash
-cp env.json.example env.json
-```
-
-`env.json` is gitignored (it is per-developer local config); `env.json.example`
-is the tracked starting point:
-
-```json
-{ "GreeterFunction": {
-    "GREETER_TABLE_NAME": "greeter-http-local",
-    "GREETER_DYNAMODB_ENDPOINT": "http://ddb-shared:8000"
-} }
-```
-
-`GREETER_DYNAMODB_ENDPOINT` is declared in the template, so SAM's `--env-vars`
-passes it through — SAM silently drops env-file keys that are not declared under
-the function's `Environment.Variables`.
-
-**Step 4 — run the service.** Pass the BUILT template, the `env.json`, and the
-same `--docker-network`. Either serve the HTTP API, or invoke the handler once
-with a fixture event:
-
-```bash
-# Option A: run the HTTP API on :3000
-sam local start-api -t .aws-sam/build/template.yaml \
-  --env-vars env.json --docker-network greeter-local
-
-# then, in another terminal:
-curl -i http://127.0.0.1:3000/greetings \
-  -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: demo-key-1' \
-  -d '{"name":"alice bonsu"}'
-```
-
-```bash
-# Option B: invoke the handler once with a canned event
-sam local invoke GreeterFunction -t .aws-sam/build/template.yaml \
-  -e spec/fixtures/events/happy_path.json \
-  --env-vars env.json --docker-network greeter-local
-```
-
-Either way: `201` the first time, `200` (same count) on replay with the same
-`Idempotency-Key`; a new key increments the count; the same key with a different
-body returns `409`.
-
-If you omit the `--env-vars`/`--docker-network` flags (or skip step 2), the
-function can't reach DynamoDB and every request returns `503` — the rest of the
-pipeline still runs. The composition root honors `GREETER_DYNAMODB_ENDPOINT`
-only for this local path (unset in real AWS, where the SDK resolves the regional
-endpoint and task credentials). For a quicker inner loop, the Rack path and the
-`:integration` suite both avoid this container plumbing entirely.
-
-### Invoking the handler directly
-
-```bash
-sam local invoke GreeterFunction -t .aws-sam/build/template.yaml \
-  -e spec/fixtures/events/happy_path.json
-```
-
-(Event fixtures used by the tests live in `spec/fixtures/events/`.)
+Gateway event translation. The spec suite covers those without AWS
+(`spec/adapters/lambda_handler_spec.rb` drives the handler with the event
+fixtures in `spec/fixtures/events/`, and `spec/workflows/ci_release_zip_spec.rb`
+checks how the release job builds the zip); a stage deploy by CD, with its smoke
+test, validates them for real.
 
 ## Deploying
 
@@ -592,8 +494,7 @@ route throttling), the DynamoDB table (on-demand, PITR, SSE, TTL on
 `dynamodb:PutItem` + `dynamodb:UpdateItem` on that one table — the counter write
 is a `TransactWriteItems`, which DynamoDB authorizes by its underlying Put/Update
 actions, not by `TransactWriteItems` itself), X-Ray tracing, log retention, and
-CloudWatch alarms on 5xx rate and p95 latency. `infra/template.yaml` stays only
-for `sam local` until SAM is removed.
+CloudWatch alarms on 5xx rate and p95 latency.
 
 `terraform -chdir=infra/terraform/greeter-http output -raw api_endpoint` gives
 the API base URL.
@@ -605,7 +506,7 @@ so the endpoint is `<api_endpoint>/greetings` (no stage segment in the path). Se
 a shell variable to the `api_endpoint` output and exercise the contract:
 
 ```bash
-BASE="https://xxxxxxxxxx.execute-api.<region>.amazonaws.com"   # the ApiBaseUrl output
+BASE="https://xxxxxxxxxx.execute-api.<region>.amazonaws.com"   # the api_endpoint output
 
 # 1. First greeting -> 201, count 1
 curl -i "$BASE/greetings" \
@@ -635,35 +536,35 @@ Or run the `@smoke` Cucumber feature against the deployed endpoint (see
 [Smoke test against a deployed endpoint](#smoke-test-against-a-deployed-endpoint)).
 
 To confirm it is really persisting to DynamoDB, scan the table (its name is the
-`TableName` stack output), where you should see `GUEST#…` counter items and
+root's `table_name` output), where you should see `GUEST#…` counter items and
 TTL'd `IKEY#…` dedupe items:
 
 ```bash
-aws dynamodb scan --table-name <TableName-output> --region <region> --max-items 10
+aws dynamodb scan --table-name <table_name-output> --region <region> --max-items 10
 ```
 
-Tail the function logs if a call returns an unexpected `5xx`:
+Tail the function logs if a call returns an unexpected `5xx` (the function's
+name is the root's `function_name` output):
 
 ```bash
-sam logs --stack-name <stack-name> --name GreeterFunction --region <region> --tail
+aws logs tail /aws/lambda/<function_name-output> --region <region> --follow
 ```
 
 ### Tearing down
 
-Delete the stack to remove all provisioned resources (Lambda, HTTP API, DynamoDB
-table, IAM role, alarms, log group) and avoid ongoing charges:
-
-```bash
-sam delete --stack-name <stack-name> --region <region>
-```
+Environments are not torn down from a laptop. Every resource is managed by the
+Terraform root, and the table has deletion protection on (checked nightly by
+`drift.yml`); a change to that goes through a reviewed pull request and the
+runbook `docs/runbooks/adopt-terraform.md`.
 
 ### Configuration
 
-The function reads two environment variables (set by the SAM template):
+The function reads two environment variables (set by the root's
+`function_environment` in `infra/terraform/greeter-http/<env>.tfvars`):
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `GREETER_TABLE_NAME` | DynamoDB table name | (from the stack) |
+| `GREETER_TABLE_NAME` | DynamoDB table name | (from the tfvars) |
 | `GREETER_IDEMPOTENCY_TTL_SECONDS` | idempotency retention window | `86400` (24h) |
 
 ### Smoke test against a deployed endpoint
@@ -697,7 +598,8 @@ Medium or higher finding. How to read a result, accept a risk and renew it:
 ### Dependency scanning and pinned actions
 
 - **Security Test** (`ci.yml`) runs `bin/security-scan` with `STRICT=1`:
-  bundle-audit on the committed `Gemfile.lock`, cfn-lint and checkov. It has no
+  bundle-audit on the committed `Gemfile.lock`, and checkov (installed at the
+  version the Terraform job pins). It has no
   `--ignore`, no `continue-on-error` and no `if:`. Run it locally with
   `bin/security-scan` (missing scanners are skipped unless you set `STRICT=1`).
 - **Release gate.** Only the `release` job in `ci.yml` sends the `deploy-release`
@@ -708,9 +610,9 @@ Medium or higher finding. How to read a result, accept a risk and renew it:
   `gate.yml@vX.Y.Z` and `acceptance_ref` in `cd.yml` together
   (`bin/check-acceptance-ref` checks they agree).
 - **Pinning.** Every `uses:` in `.github/workflows/` is a 40-character commit SHA
-  with the exact tag in a comment, except `greeterhq/greeter-acceptance`
-  reusable workflows (a `vX.Y.Z` suite tag) and `aws-actions/setup-sam`, which
-  publishes only major tags (comment `# vN`). To pin a new action, write it by
+  with the exact `vX.Y.Z` tag in a comment, except `greeterhq/greeter-acceptance`
+  reusable workflows (a `vX.Y.Z` suite tag). No action is exempt: a major tag
+  comment such as `# v2` fails the check. To pin a new action, write it by
   tag and run `pinact run -e '^greeterhq/greeter-acceptance/'`. Check with:
 
   ```bash
@@ -784,7 +686,7 @@ What the release job does on a `v*` tag:
 - Resolves the bundled `greeter-core` version from the lock and records it in the
   release notes, so the `greeter-http`↔`greeter-core` pairing is discoverable
   from the Release without decoding the tag.
-- Builds the Lambda zip without SAM: copies `lambda_function.rb`, `lib/`,
+- Builds the Lambda zip with Bundler alone: copies `lambda_function.rb`, `lib/`,
   `collector.yaml`, `Gemfile` and `Gemfile.lock` into `dist/function`, installs
   the production gems there with Bundler (`deployment`, `without
   development:test`, `path vendor/bundle`) on the Ubuntu x86_64 runner, whose
@@ -800,8 +702,8 @@ What the release job does on a `v*` tag:
 The release is the exact zip CD deploys with Terraform (see
 [Deploying](#deploying)); nothing rebuilds it. Releases are immutable once
 release immutability is on, so a tag cannot be reused: fix a bad release
-forward with a new patch tag. Releases before this change carry a SAM tarball
-instead of the zip; `bin/package-lambda` still accepts it.
+forward with a new patch tag. Releases before v0.5.33 carry a tarball of the
+old build instead of the zip; `bin/package-lambda` still accepts it.
 
 > **Note:** the `release` job needs `contents: write` (declared in the workflow)
 > to create the Release. Confirm the repository's Settings → Actions → Workflow

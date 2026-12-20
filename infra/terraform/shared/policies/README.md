@@ -159,8 +159,8 @@ Set the repository variables `AWS_SLO_REPORT_ROLE_ARN`
   `slo_report_subjects` in `shared.tfvars`.
 - **Permissions.** One action, `cloudwatch:GetMetricData`, on `*`. The action
   supports no resource-level permission and no condition key that narrows the
-  namespace, so `*` is the narrowest scope. It cannot call CloudFormation, which
-  is why the workflow takes the API id from `PROD_API_ID`.
+  namespace, so `*` is the narrowest scope. It cannot read stack resources,
+  which is why the workflow takes the API id from `PROD_API_ID`.
 - **Session.** One hour at most.
 
 `slo-report.json` equals the live policy, so its import changes nothing.

@@ -593,3 +593,45 @@ Leave `cd.yml` disabled. Enable it again only with "Deploy and roll back with
 Terraform" step 4, after `deploy-with-terraform` has merged and the shared roles
 are applied. Keep the snapshot and watch files under `tmp/` as evidence until
 then.
+
+## Remove SAM
+
+Finishes change `remove-sam`: the SAM template, the roll-back script, the local
+env file, cfn-lint and the setup-sam pin exception are gone from the repo, and
+nothing deploys with SAM. Start only when "Deploy and roll back with Terraform"
+is done and CD deploys with Terraform. `PROD_STACK_NAME` stays: the SLO report
+uses it as the `Stack` dimension.
+
+1. Merge the `remove-sam` pull request into `main`, with its archive commit.
+   Check: the CI run on the merge commit of `main` is green, including the
+   Security Test and Terraform jobs.
+   If it fails: do not go on. Fix forward on a branch; nothing in AWS or in the
+   repository settings has changed.
+
+2. Delete the repository variable that no workflow reads any more:
+   `gh variable delete STAGE_STACK_NAME --repo greeterhq/greeter-http`.
+   Check: `gh variable list --repo greeterhq/greeter-http` no longer lists
+   `STAGE_STACK_NAME` and still lists `PROD_STACK_NAME`.
+   If it fails: run the command again. A leftover variable is harmless, because
+   no workflow reads it; never delete `PROD_STACK_NAME`.
+
+3. Release v0.5.35 as "Deploy and roll back with Terraform" step 5: bump
+   `lib/greeter_http/version.rb` and `openapi.yaml` to `0.5.35` on `main`
+   through a pull request, then tag the merge commit `v0.5.35` and push the tag.
+   Check: the CD run's "Plan gate (stage)" summary of `deploy-stage`, and after
+   approval the "Plan gate (prod)" summary of `deploy-prod`, each show
+   `import 0, add 0, change 1, destroy 0` with only the Lambda function listed.
+   If it fails: if a gate shows any other change, nothing was applied; stop and
+   compare the plan with `main` before releasing again. If stage fails the
+   acceptance gate, k6 or ZAP, `restore-stage` puts the last good release back;
+   if the prod smoke fails, roll prod back as in "Roll back prod".
+
+4. Check the version header of both APIs with one malformed request each, which
+   writes nothing and is marked synthetic:
+   `curl -s -o /dev/null -D - -X POST -H 'Content-Type: application/json' -H 'X-Greeter-Synthetic: true' --data '{' https://lt3r6l2x4k.execute-api.eu-west-2.amazonaws.com/greetings`
+   for stage, and the same with `https://dhsuw1brrc.execute-api.eu-west-2.amazonaws.com/greetings`
+   for prod.
+   Check: each prints `x-greeter-version: 0.5.35` (and status `400`).
+   If it fails: if a header shows the old version, look at that environment's
+   CD job; send no other traffic to prod. Roll prod back as in "Roll back prod"
+   if its smoke failed.

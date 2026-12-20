@@ -6,17 +6,23 @@
 # different things: client cold start includes network + API Gateway + init +
 # first handler run; Init Duration is only the runtime/init phase).
 #
-# Usage (needs AWS creds; defaults to the greeter-dev profile and eu-west-2):
-#   bundle exec ruby perf/cloudwatch_init_duration.rb --stack sam-app
-#   STACK=sam-app AWS_PROFILE=greeter-dev AWS_REGION=eu-west-2 \
-#     bundle exec ruby perf/cloudwatch_init_duration.rb
+# Usage, from the repo root (needs AWS creds; defaults to the greeter-dev
+# profile and eu-west-2):
+#   bundle exec ruby perf/cloudwatch_init_duration.rb FUNCTION_NAME
+#   bundle exec ruby perf/cloudwatch_init_duration.rb
+#
+# Without FUNCTION_NAME it runs
+# `terraform -chdir=infra/terraform/greeter-http output -raw function_name`,
+# which reads the state of the backend the root was initialised with (stage or
+# prod), so it needs that init and credentials that can read the state. With
+# neither, or with a name Lambda would not accept, it prints a usage line and
+# exits 2 before any AWS call (remove-sam design.md D4).
 #
 # It shells out to the AWS CLI so it needs no extra gems. Read-only.
 
 require 'json'
 require 'open3'
 
-STACK   = ENV.fetch('STACK', 'sam-app')
 REGION  = ENV.fetch('AWS_REGION', 'eu-west-2')
 PROFILE = ENV.fetch('AWS_PROFILE', 'greeter-dev')
 WINDOW_MINUTES = Integer(ENV.fetch('WINDOW_MINUTES', 60))
@@ -29,11 +35,24 @@ def aws(*args)
   out.empty? ? nil : JSON.parse(out)
 end
 
-# Resolve the function's log group from the stack.
-fn = aws('cloudformation', 'describe-stack-resources',
-         '--stack-name', STACK,
-         '--logical-resource-id', 'GreeterFunction')
-function_name = fn.fetch('StackResources').first.fetch('PhysicalResourceId')
+# Lambda function names: 1 to 64 letters, digits, hyphens or underscores.
+FUNCTION_NAME = /\A[A-Za-z0-9_-]{1,64}\z/
+USAGE = 'usage: perf/cloudwatch_init_duration.rb [FUNCTION_NAME] ' \
+        '(without it, the name comes from terraform -chdir=infra/terraform/greeter-http output -raw function_name)'
+
+# The root's function_name output, or nil when terraform fails or prints nothing.
+def terraform_function_name
+  out, status = Open3.capture2('terraform', '-chdir=infra/terraform/greeter-http', 'output', '-raw', 'function_name')
+  status.success? ? out.strip : nil
+rescue SystemCallError
+  nil
+end
+
+function_name = ARGV.first || terraform_function_name
+unless function_name && FUNCTION_NAME.match?(function_name)
+  warn USAGE
+  exit 2
+end
 log_group = "/aws/lambda/#{function_name}"
 
 start_ms = ((Time.now.to_i - (WINDOW_MINUTES * 60)) * 1000)
