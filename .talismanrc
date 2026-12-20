@@ -1,8 +1,20 @@
 fileignoreconfig:
+- filename: infra/terraform/greeter-http/tests/the-function-role-keeps-its-two-managed-policies.tftest.hcl
+  checksum: dbd929604e867a5690ebdc25e18caee8cf81f875d0b5726729b942e0524cdc93
+- filename: infra/terraform/greeter-http/tests/the-root-points-the-function-at-the-collector.tftest.hcl
+  checksum: b67fa8a3dcbc9779970c42076185eccd4ce0b59e2bc8f975ad4a597d440578ba
+- filename: infra/terraform/greeter-http/tests/the-root-sets-the-stack-name.tftest.hcl
+  checksum: eb1e37f51ea0f68d9b3545309d82c512e8f8c15c9390b6cfb186282199c63881
+- filename: infra/terraform/greeter-http/tests/backstop-alarms-stay-in-place.tftest.hcl
+  checksum: bb0c8ebd10fe0c9df9310aecfadfa39cfd9f582b6d93516c1699f7d75ecd5922
+- filename: infra/terraform/greeter-http/tests/each-slo-input-equals-the-module-default.tftest.hcl
+  checksum: 90cdcf700e1c096a4f6fbaf6f6d4091863ad7627d6b81df16192b078c28a8f09
+- filename: infra/terraform/greeter-http/tests/each-slo-input-is-derived-from-docs-slos-yaml.tftest.hcl
+  checksum: 76b130c9da070ff81a1dd3d0ed3a5744d9d42ac5abd358090f753bcf926617c9
 - filename: openspec/changes/retire-template-requirements/design.md
   checksum: 87b0ad463f2ea8405b392d284fc1713db68e0159905b54d67b1e3d7dad1892c7
 - filename: openspec/changes/retire-template-requirements/tasks.md
-  checksum: ec22d8ac3c732af38d313d5edf55d588b20c9c3e1e7301784ba0e02ceda6b573
+  checksum: bf7a5901121a05cdbc0516254d59b2b43a2417a2de9a6f2eb213ff0367991fc4
 - filename: openspec/changes/retire-template-requirements/proposal.md
   checksum: 8e0fc7ef253d68a9ca9a24ae9896ddc1e53c0d61cdd33744c07d4521d2099ebc
 - filename: .github/workflows/drift.yml

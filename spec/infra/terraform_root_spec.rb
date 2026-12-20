@@ -158,6 +158,26 @@ RSpec.describe 'Terraform root infra/terraform/greeter-http' do
     expect(attribute(api.last, 'source_code_hash')).to eq('filebase64sha256(var.lambda_zip)')
   end
 
+  # Red test for the retire-template-requirements change (capability:
+  # slo-definitions). No Terraform test can see a module's inputs, so the
+  # module block is read as text (design.md D4).
+  it 'passes the eight SLO inputs to the observability module from local.slo_alarm_inputs',
+     requirement: 'the-root-s-slo-alarm-inputs-match-docs-slos-yaml',
+     scenario: 'the-root-passes-the-slo-inputs-to-the-observability-module' do
+    expect_root_files
+    observability = blocks(tf_text, 'module').find { |header, _body| header.include?('"observability"') }
+    expect(observability).not_to be_nil, 'the root has no module "observability"'
+
+    %w[error_budget fast_burn_rate slow_burn_rate fast_burn_long_period fast_burn_short_period
+       slow_burn_long_period slow_burn_short_period latency_p95_threshold_ms].each do |input|
+      expected = "local.slo_alarm_inputs.#{input}"
+      expect(attribute(observability.last, input))
+        .to eq(expected), "module.observability must set #{input} = #{expected}"
+    end
+    expect(attribute(observability.last, 'http_5xx_threshold')).to be_nil,
+'module.observability sets http_5xx_threshold'
+  end
+
   describe 'local checks' do
     # Both roots bin/tf-check covers (adopt-shared-roles design.md D7).
     let(:check_roots) { [tf_root, File.join(repo_root, 'infra', 'terraform', 'shared')] }

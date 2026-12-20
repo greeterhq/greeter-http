@@ -4,11 +4,13 @@ require 'spec_helper'
 require 'yaml'
 
 # Red tests for the add-slos change: the hardening decided in design.md, "Security
-# considerations" (findings S1, S3, S4 and S5). They verify no OpenSpec scenario,
+# considerations" (findings S3, S4 and S5). They verify no OpenSpec scenario,
 # so they carry no requirement tag. All are static checks of repository files.
+# S1 (the backstop alarms) moved to the Terraform test
+# infra/terraform/greeter-http/tests/backstop-alarms-stay-in-place.tftest.hcl
+# (retire-template-requirements design.md D6).
 RSpec.describe 'add-slos security hardening' do
   let(:root) { File.expand_path('../..', __dir__) }
-  let(:template) { YAML.safe_load_file(File.join(root, 'infra', 'template.yaml'), aliases: true) }
   let(:cd) { YAML.safe_load_file(File.join(root, '.github', 'workflows', 'cd.yml'), aliases: true) }
 
   def source(relative)
@@ -40,17 +42,6 @@ RSpec.describe 'add-slos security hardening' do
 
     it 'sets K6_NO_USAGE_REPORT to true on the job' do
       expect(k6.fetch('env', {})['K6_NO_USAGE_REPORT']).to eq('true')
-    end
-  end
-
-  describe 'S1: the backstop alarms stay in place' do
-    %w[Http5xxAlarm HttpLatencyP95Alarm CanarySuccessAlarm].each do |name|
-      it "keeps #{name} with PagingTopic as its alarm action" do
-        resource = template.dig('Resources', name)
-
-        expect(resource).not_to be_nil, "the template has no resource #{name}"
-        expect(resource.dig('Properties', 'AlarmActions')).to eq(['PagingTopic'])
-      end
     end
   end
 end
