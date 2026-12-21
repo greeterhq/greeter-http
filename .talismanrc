@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: openspec/specs/cost-on-pull-request/spec.md
+  checksum: 7faaa67af07533fb69f5cf5efcd67d25155cf77f881963e2477b4f5f081226c8
 - filename: .github/workflows/cost.yml
   checksum: 87e8e9368c870813fdd0d03a1f2aaa077d72c2619c8badf1f87d977ebd457312
 - filename: spec/workflows/cost_token_spec.rb
