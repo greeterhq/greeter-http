@@ -1,4 +1,12 @@
 fileignoreconfig:
+- filename: openspec/changes/cost-on-pull-request/tasks.md
+  checksum: fde41b800f57f53e64a31de8cc56f6a1bacafffe9f6f9767cb160107c72ec8f3
+- filename: openspec/changes/cost-on-pull-request/proposal.md
+  checksum: 860f6230013dfd373c73da4b1cbb8eaa1a58c2f7dfd14ef4cf0e4861e1d2336b
+- filename: openspec/changes/cost-on-pull-request/design.md
+  checksum: f862978ac2fc71fd9670536d1db93067001140a7f47cef36e633f24f10def145
+- filename: openspec/changes/cost-on-pull-request/specs/cost-on-pull-request/spec.md
+  checksum: a67886539a2b2430918d9f4f9948b70e0ee108763e84d04b5dcb91535e81cb98
 - filename: openspec/specs/plan-on-pull-request/spec.md
   checksum: 41a7a0e69b4dfad0832d9d71b71f9a0cb5ee0e97f7657ac6f1e0a57df521cecb
 - filename: .github/workflows/plan.yml
