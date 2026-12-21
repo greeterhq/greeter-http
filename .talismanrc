@@ -1,4 +1,14 @@
 fileignoreconfig:
+- filename: openspec/changes/plan-policies/tasks.md
+  checksum: a97f60a371424ebd97e1a58e404f4e53768dc15ed28e1b00daeab5d1c7532df0
+- filename: openspec/changes/plan-policies/specs/terraform-stack/spec.md
+  checksum: 7f5b70559c6f8c15d71421a2d140f52affa7f0fb67a9c74fd2a6520a2a8f0fd3
+- filename: openspec/changes/plan-policies/proposal.md
+  checksum: c773e3b223ec54f847e794201c6f04bf398de58cff4852af3eb8a94f768a9eaa
+- filename: openspec/changes/plan-policies/design.md
+  checksum: 3783f8522f249b56c5e312ad4e56435cd71644e65cb064add89daaecc2cfa608
+- filename: openspec/changes/plan-policies/specs/plan-policies/spec.md
+  checksum: b91746d0bb48553e21e108acbcccde38f8c05d7c5a8584bf221b14c3a1f2410d
 - filename: openspec/specs/cost-on-pull-request/spec.md
   checksum: 7faaa67af07533fb69f5cf5efcd67d25155cf77f881963e2477b4f5f081226c8
 - filename: .github/workflows/cost.yml
