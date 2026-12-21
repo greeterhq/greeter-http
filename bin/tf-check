@@ -6,7 +6,15 @@
 #
 #   bin/tf-check
 #
-# Runs, in infra/terraform/greeter-http and then in infra/terraform/shared, and
+# First, before any Terraform check, the plan policies (plan-policies design D6):
+#   scan      fails when a file under policy/ uses http.send, opa.runtime,
+#             net.lookup_ip_addr, trace or print (found as text, comments
+#             included): "tf-check: policy/<path> uses <builtin>"
+#   verify    conftest verify --policy policy/plan, with the conftest on PATH;
+#             "tf-check: conftest is not installed; run: brew install conftest"
+#             when it is missing, "tf-check: policy verify failed" when it fails
+#
+# Then, in infra/terraform/greeter-http and then in infra/terraform/shared, and
 # stops at the first failure:
 #   fmt       terraform fmt -check -recursive
 #   init      terraform init -backend=false -lockfile=readonly
@@ -46,6 +54,43 @@ def checks(root, var_files)
     ['test', var_files.map { |file| [*terraform, 'test', "-var-file=#{file}", '-no-color'] }]
   ]
 end
+
+POLICY_DIR = File.expand_path('../policy', __dir__)
+REPO_DIR = File.expand_path('..', __dir__)
+
+# Rego builtins no policy may use. They can reach the network or the
+# environment, or write values to the log. The scan reads text, not Rego, so a
+# comment that holds one of them fails too, and whitespace does not hide one.
+FORBIDDEN_BUILTINS = {
+  'http.send' => /\bhttp\s*\.\s*send\b/,
+  'opa.runtime' => /\bopa\s*\.\s*runtime\b/,
+  'net.lookup_ip_addr' => /\bnet\s*\.\s*lookup_ip_addr\b/,
+  'trace' => /(?<![\w.])trace\s*\(/,
+  'print' => /(?<![\w.])print\s*\(/
+}.freeze
+
+# [path relative to the repository, builtin] for each use found under policy/.
+def forbidden_uses
+  Dir.glob(File.join(POLICY_DIR, '**', '*')).select { |path| File.file?(path) }.flat_map do |path|
+    text = File.binread(path)
+    FORBIDDEN_BUILTINS.select { |_name, pattern| text.match?(pattern) }.keys.map do |name|
+      [path.delete_prefix("#{REPO_DIR}/"), name]
+    end
+  end
+end
+
+def policy_checks
+  uses = forbidden_uses
+  uses.each { |path, name| warn "tf-check: #{path} uses #{name}" }
+  exit 1 unless uses.empty?
+
+  puts 'tf-check: policy verify'
+  verified = system(NO_AWS, 'conftest', 'verify', '--policy', File.join(POLICY_DIR, 'plan'))
+  abort 'tf-check: conftest is not installed; run: brew install conftest' if verified.nil?
+  abort 'tf-check: policy verify failed' unless verified
+end
+
+policy_checks
 
 ROOTS.each do |name, var_files|
   checks(File.join(TERRAFORM_DIR, name), var_files).each do |check, commands|

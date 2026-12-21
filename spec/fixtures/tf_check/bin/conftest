@@ -1,0 +1,20 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Stand-in for conftest in spec/bin/tf_check_spec.rb, next to the fake terraform,
+# tflint and checkov (plan-policies, tasks.md 1.6). bin/tf-check runs
+# `conftest verify --policy policy/plan` first.
+#
+# It does NOT write to FAKE_TOOL_LOG: the examples of that spec compare the whole
+# log with the six checks of the two roots, and a conftest line would change
+# those expectations. It appends one JSON line with its arguments to
+# FAKE_CONFTEST_LOG when that is set, and exits 1 when FAKE_TOOL_FAIL is
+# `conftest`.
+
+require 'json'
+
+if (log = ENV.fetch('FAKE_CONFTEST_LOG', nil))
+  File.open(log, 'a') { |file| file.puts(JSON.generate('tool' => 'conftest', 'args' => ARGV)) }
+end
+
+exit(ENV.fetch('FAKE_TOOL_FAIL', '') == 'conftest' ? 1 : 0)

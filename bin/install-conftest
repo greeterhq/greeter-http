@@ -1,0 +1,101 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Installs conftest for the plan policies (plan-policies design D5).
+#
+#   bin/install-conftest
+#
+# On Linux x86_64 (a GitHub runner) it downloads conftest 0.71.1 from its GitHub
+# release, checks the archive's SHA-256 against the value below before it
+# unpacks anything, unpacks only the member `conftest` into
+# $RUNNER_TEMP/conftest, and appends that directory to $GITHUB_PATH. Any
+# failure prints one fixed ::error:: line and exits 1; no value is printed.
+#
+# On macOS it only checks that `conftest` is on PATH (install it with
+# `brew install conftest`). Any other system or machine is an error.
+#
+# Nothing but RUNNER_TEMP, GITHUB_PATH and PATH is read from the environment, so
+# the version and the hash cannot be changed from outside. It uses the system
+# curl, tar and uname, and Ruby's standard library.
+
+require 'digest'
+require 'fileutils'
+
+VERSION = '0.71.1'
+SHA256 = 'c3f6b2a753bd56e377a1e51a95ae3e057f926f2e9139f7d5b5dfbbaf810f7985'
+ARCHIVE = "conftest_#{VERSION}_Linux_x86_64.tar.gz".freeze
+URL = "https://github.com/open-policy-agent/conftest/releases/download/v#{VERSION}/#{ARCHIVE}".freeze
+
+# curl: https only, also after a redirect; bounded in time and size.
+CURL = [
+  'curl', '--fail', '--silent', '--show-error', '--location', '--proto', '=https', '--proto-redir', '=https',
+  '--tlsv1.2', '--max-time', '120', '--max-filesize', '104857600'
+].freeze
+
+def stop(message)
+  warn message
+  exit 1
+end
+
+def stop_with_annotation(message)
+  puts "::error::#{message}"
+  exit 1
+end
+
+def on_path?(tool)
+  ENV.fetch('PATH', '').split(File::PATH_SEPARATOR).any? { |dir| File.executable?(File.join(dir, tool)) }
+end
+
+# Returns the directory to install into, after a clean start. A symlink that
+# stands where the directory should be is removed, not followed.
+def clean_directory(runner_temp)
+  dir = File.join(runner_temp, 'conftest')
+  FileUtils.rm_rf(dir)
+  FileUtils.mkdir_p(dir)
+  dir
+end
+
+def download(archive)
+  return if system(*CURL, '--output', archive, URL)
+
+  stop_with_annotation 'the conftest archive could not be downloaded'
+end
+
+def check_hash(archive)
+  return if Digest::SHA256.file(archive).hexdigest == SHA256
+
+  FileUtils.rm_f(archive)
+  stop_with_annotation 'the conftest archive does not match its pinned SHA-256'
+end
+
+def unpack(archive, dir)
+  unpacked = system('tar', '-xzf', archive, '-C', dir, 'conftest')
+  stop_with_annotation 'the conftest archive could not be unpacked' unless unpacked
+  FileUtils.rm_f(archive)
+end
+
+def install(runner_temp, github_path)
+  dir = clean_directory(runner_temp)
+  archive = File.join(dir, ARCHIVE)
+  download(archive)
+  check_hash(archive)
+  unpack(archive, dir)
+  File.open(github_path, 'a') { |file| file.puts(dir) }
+end
+
+system_name = `uname -s`.strip
+machine = `uname -m`.strip
+
+if system_name == 'Darwin'
+  stop 'bin/install-conftest: conftest is not on PATH; run: brew install conftest' unless on_path?('conftest')
+  exit 0
+end
+
+supported = system_name == 'Linux' && machine == 'x86_64'
+stop 'bin/install-conftest: only Linux x86_64 and macOS are supported' unless supported
+
+runner_temp = ENV.fetch('RUNNER_TEMP', '')
+github_path = ENV.fetch('GITHUB_PATH', '')
+stop 'bin/install-conftest: RUNNER_TEMP and GITHUB_PATH must be set' if runner_temp.empty? || github_path.empty?
+
+install(runner_temp, github_path)

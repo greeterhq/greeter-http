@@ -1,4 +1,42 @@
 fileignoreconfig:
+- filename: openspec/specs/plan-policies/spec.md
+  checksum: d5b1ba525aade6cd518f54cf39875bb152597ccf715c17e065e4481d3e1d6b06
+- filename: policy/plan/log_group.rego
+  checksum: 563c7b85d3475153f69d344ac73bece9f9a60c68dbe45287fa8e9d7bc66731e7
+- filename: policy/plan/kms.rego
+  checksum: b9baa47eddd2e6e3ac93a40aef4ef3488363e260e52db33ea0b6461128aae860
+- filename: bin/install-conftest
+  checksum: c6e0d7402defe07ffd4931c14e51969a8fae07d1c840933ff888e06435eaae52
+- filename: spec/policy/plan_policy_spec.rb
+  checksum: 501276dc2dd716f00f2e07fceb5c37dc4de8575214d060357dbe71583222f34a
+- filename: policy/plan/iam_test.rego
+  checksum: 49ce1300eddd147084455257c1500a67547ba0921ee624948cd70b4e9745e734
+- filename: spec/support/policy_plan.rb
+  checksum: 0a31cf1198a2ca9819ec01e56cb523ae53d51952cb0fd52b619dd6972bffc3ff
+- filename: spec/bin/tf_check_policy_spec.rb
+  checksum: 7d470dd5b0e60c936c1e9f705362f257b17950de3e83d02e4e0138e24dbd50c8
+- filename: policy/plan/lib/plan_test.rego
+  checksum: f1896bc1d5efed4997ceeeef7d49e1f524ebf6c4dd8fc30caba5df95dea48592
+- filename: policy/plan/log_group_test.rego
+  checksum: 17062a00664bfc63432d54e3f1a52667302d8bb8ef3e83926d2bdf38ea307744
+- filename: policy/plan/dynamodb_test.rego
+  checksum: 25d1e77b9c2f8f0684d562ffa3e653f0b22ff4c5ab0f8ae7b5db1966af6605eb
+- filename: policy/plan/kms_test.rego
+  checksum: 2d45acd52bf48e6257b6f4eb6bc3339226efa6a9198dbb2a2200215622bafd22
+- filename: spec/workflows/terraform_job_policy_spec.rb
+  checksum: 4dd03b4719c482299b74e01e31795347b8ef1f8dac16527e3da89a4fe544ea9d
+- filename: spec/bin/install_conftest_spec.rb
+  checksum: 5d9eaf643a60b2ac88f5dda9f8239bf14684381046605c32e636902cede68e01
+- filename: openspec/changes/plan-policies/tasks.md
+  checksum: a1718d908b5fea0488f4ea84fab5aabe2e99cea0367e073cd8154a8cc145e1c4
+- filename: openspec/changes/plan-policies/specs/terraform-stack/spec.md
+  checksum: f5d7e9884a46b013c4ddd47620a8b1c254adc3d5620d85711628bfbfba2592ce
+- filename: openspec/changes/plan-policies/proposal.md
+  checksum: d24f6317b623c6d822350464bcf8f57070c1d4d4d32a8df656bde636f1128b03
+- filename: openspec/changes/plan-policies/design.md
+  checksum: bf83c3bffa10eb1eac90c3671139f61a3efc8294ec00779df07e5b38190bbb7a
+- filename: openspec/changes/plan-policies/specs/plan-policies/spec.md
+  checksum: ceb2a4cc179a1eb733d22fa2307012e1b8f037b989ac1c96774036c6ee24ab51
 - filename: openspec/specs/cost-on-pull-request/spec.md
   checksum: 7faaa67af07533fb69f5cf5efcd67d25155cf77f881963e2477b4f5f081226c8
 - filename: .github/workflows/cost.yml
@@ -172,7 +210,7 @@ fileignoreconfig:
 - filename: openspec/specs/terraform-cutover/spec.md
   checksum: 4d65d3674dbb9f54f00e860089fe6713240b6abd49db67c7eec71e9b2fcb1bcf
 - filename: openspec/specs/terraform-stack/spec.md
-  checksum: 968a6e13da5230969a47a16e319fe2950e780e1b98ec63260dbe812add109dbe
+  checksum: bfe881593265bcb20b499973ff348918ccdc2bc3894d9eeddbaf52041a191a5f
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md

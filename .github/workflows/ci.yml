@@ -314,7 +314,9 @@ jobs:
 # ═════════════════════════════════════════════════════════════════════════════
 # TERRAFORM  (adopt-terraform, design.md D10)
 #
-# bin/tf-check on infra/terraform/greeter-http: fmt, init -backend=false -lockfile=readonly, validate, tflint, checkov, test
+# bin/install-conftest installs conftest. bin/tf-check then runs `conftest verify` on policy/plan and
+# scans policy/ for forbidden Rego builtins (plan-policies), and on infra/terraform/greeter-http: fmt,
+# init -backend=false -lockfile=readonly, validate, tflint, checkov, test
 # (the tests run under the mock provider). Then the RSpec examples that trace each Terraform test file
 # (`terraform: true`, on only with GREETER_TERRAFORM_TESTS=1); their trace is
 # uploaded for the Functional job to merge into the published repo trace.
@@ -366,6 +368,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         working-directory: infra/terraform/shared
         run: tflint --init
+
+      # conftest 0.71.1 from its GitHub release, after a SHA-256 check (plan-policies
+      # design D5). It comes before bin/tf-check, which runs `conftest verify`, and
+      # before the Terraform-tagged specs below, whose examples call conftest.
+      - name: Install conftest
+        run: bin/install-conftest
 
       - name: Terraform checks
         run: bin/tf-check

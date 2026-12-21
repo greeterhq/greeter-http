@@ -1,0 +1,20 @@
+#!/bin/sh
+# Stand-in for curl in spec/bin/install_conftest_spec.rb. It appends its
+# arguments to FAKE_CURL_LOG, then exits with FAKE_CURL_EXIT when that is set to
+# anything but 0 (writing nothing), or copies FAKE_CURL_ARCHIVE to the file named
+# by --output or -o.
+printf '%s\n' "$*" >> "${FAKE_CURL_LOG:-/dev/null}"
+output=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --output | -o)
+      output="$2"
+      shift
+      ;;
+  esac
+  shift
+done
+if [ -n "${FAKE_CURL_EXIT:-}" ] && [ "${FAKE_CURL_EXIT}" != "0" ]; then
+  exit "${FAKE_CURL_EXIT}"
+fi
+cp "${FAKE_CURL_ARCHIVE}" "${output}"
