@@ -142,7 +142,7 @@ downloads nothing; conftest is the Homebrew one.
 Do not change any `*_test.rego` file in this group. They are written in group 1;
 if one looks wrong, stop and say so.
 
-- [ ] 2.1 Write `policy/plan/lib/plan.rego` and the policy files
+- [x] 2.1 Write `policy/plan/lib/plan.rego` and the policy files
   `dynamodb.rego`, `kms.rego`, `log_group.rego` and `iam.rego` as in design.md D1
   to D4, with the allowlist and the three denied managed policy ARNs of
   design.md in `iam.rego`. Rego v1 syntax, and none of `http.send`,
@@ -151,46 +151,43 @@ if one looks wrong, stop and say so.
   Every message is built with `printable(address)`. The wildcard and `Not*` rules
   read the five carriers; `iam-admin-managed-policy` reads the four attachment
   types. Make 1.1 and 1.2 pass.
-- [ ] 2.2 Write `bin/install-conftest` as in design.md D5, executable, RuboCop
+- [x] 2.2 Write `bin/install-conftest` as in design.md D5, executable, RuboCop
   clean. The pinned hash and version appear once each. It removes and recreates
   `$RUNNER_TEMP/conftest`, passes `--proto-redir '=https'`, `--max-time 120` and
   `--max-filesize 104857600` to `curl`, and unpacks only the member `conftest`.
   Make 1.3 pass.
-- [ ] 2.3 Change `bin/tf-check` as in design.md D6: the scan (five patterns,
+- [x] 2.3 Change `bin/tf-check` as in design.md D6: the scan (five patterns,
   including `print`), then `conftest verify`, both before the Terraform checks,
   with the fixed messages of the scenarios. Keep it one standalone file and
   RuboCop clean (split helpers rather than disabling a cop). Make 1.4 pass, and
   the examples of 1.6 stay green.
-- [ ] 2.4 Add the step `Install conftest` (`run: bin/install-conftest`, no
+- [x] 2.4 Add the step `Install conftest` (`run: bin/install-conftest`, no
   `uses`, no `env`) to the `terraform` job of `.github/workflows/ci.yml`, before
   both "Terraform checks" (`bin/tf-check`) and "RSpec (Terraform test traces)"
   (`rspec --tag terraform`). Update the comment above the job. Make 1.5 pass.
-- [ ] 2.5 Run the files of 1.1 to 1.6 and show each green. Run `conftest verify
+- [x] 2.5 Run the files of 1.1 to 1.6 and show each green. Run `conftest verify
   --policy policy/plan` and show it green.
 
 ## 3. Verify and docs
 
-- [ ] 3.1 `bundle exec rspec` (the whole suite) and `bundle exec cucumber` pass.
+- [x] 3.1 `bundle exec rspec` (the whole suite) and `bundle exec cucumber` pass.
   Do not read the full-suite hook output; read the exit code and the summary
   line. `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` passes with
   the Homebrew conftest on `PATH`.
-- [ ] 3.2 `bundle exec rubocop` is clean.
-- [ ] 3.3 `bin/check-action-pins .github/workflows/*.yml` exits 0.
-- [ ] 3.4 `git diff --stat main` shows only `policy/plan/`, `bin/install-conftest`,
+- [x] 3.2 `bundle exec rubocop` is clean.
+- [x] 3.3 `bin/check-action-pins .github/workflows/*.yml` exits 0.
+- [x] 3.4 `git diff --stat main` shows only `policy/plan/`, `bin/install-conftest`,
   `bin/tf-check`, `.github/workflows/ci.yml`, `spec/bin/tf_check_spec.rb`, the
   files of group 1 and this change's directory; after 3.7 it also shows
   `openspec/specs/` and `openspec/changes/archive/`.
-- [ ] 3.5 `openspec validate plan-policies --strict` passes. There is no `sam
+- [x] 3.5 `openspec validate plan-policies --strict` passes. There is no `sam
   validate`: SAM was removed in `remove-sam`, and the agent does not run `sam`.
   The agent does not run the whole `bin/tf-check` either, because its `terraform
   init` downloads providers; the user runs it (3.6).
-- [ ] 3.6 User, on this pull request: run `bin/tf-check` locally; if talisman
-  flags the hash, decide what to allow; plan each environment with the commands
-  of the runbook "Plan on pull request" (the agent does not run them), save each
-  plan's JSON under `tmp/`, run `conftest test --policy policy/plan --output
-  json` on each, and remove the files. The result is the check of the plan JSON
-  shapes of design.md D2 and of the table of design.md. Report it before
-  `policy-on-pull-request` starts.
+- [ ] 3.6 User, on this pull request: bin/tf-check passes locally, and the Install
+  conftest step of the Terraform job passes, which checks the SHA-256 in CI. The
+  check of real plan JSON shapes moves to policy-on-pull-request, whose own pull
+  request runs these policies on the stage and prod plans.
 - [ ] 3.7 Owner: after 3.1 to 3.6 pass, on the branch and before the pull request,
   run `openspec archive plan-policies --yes`, which moves the change to
   `openspec/changes/archive/` and merges its deltas into `openspec/specs/`. The
