@@ -1,4 +1,30 @@
 fileignoreconfig:
+- filename: openspec/specs/cost-on-pull-request/spec.md
+  checksum: 7faaa67af07533fb69f5cf5efcd67d25155cf77f881963e2477b4f5f081226c8
+- filename: .github/workflows/cost.yml
+  checksum: 87e8e9368c870813fdd0d03a1f2aaa077d72c2619c8badf1f87d977ebd457312
+- filename: spec/workflows/cost_token_spec.rb
+  checksum: 1eaa34ecd3b8d86a5330834d05582d1575ae36c43a7b35e115beb11d0fff99ca
+- filename: spec/support/cost_workflow.rb
+  checksum: ee7db844cfaf061e9a0239bc4d5fe73204b119163b1749cf7bd45c8d7c942062
+- filename: spec/infra/infracost_config_spec.rb
+  checksum: 64a8c6df099f41359c311882d3185844d4fc146287a944230774ba04298a6184
+- filename: spec/workflows/cost_workflow_spec.rb
+  checksum: d9614659bd5b6396c8456bcf628fa16d6da1b589e1db1ccdc2022042beeae9ff
+- filename: spec/workflows/workflow_secret_use_spec.rb
+  checksum: 99433843fc560bbb310a8a075100cf3456df1fd232cd2028c19b01cb4f13cae1
+- filename: spec/support/cost_checks.rb
+  checksum: 9cc712cdde8be4c457d417a8f6b8f16ca862ca080269773e25b75d8da0cbd56d
+- filename: spec/workflows/cost_pins_spec.rb
+  checksum: 0d0da79d84676d9d5b0b7da8c768de32048593e779e9dc3a989166d555b59cdc
+- filename: openspec/changes/cost-on-pull-request/tasks.md
+  checksum: fde41b800f57f53e64a31de8cc56f6a1bacafffe9f6f9767cb160107c72ec8f3
+- filename: openspec/changes/cost-on-pull-request/proposal.md
+  checksum: 860f6230013dfd373c73da4b1cbb8eaa1a58c2f7dfd14ef4cf0e4861e1d2336b
+- filename: openspec/changes/cost-on-pull-request/design.md
+  checksum: f862978ac2fc71fd9670536d1db93067001140a7f47cef36e633f24f10def145
+- filename: openspec/changes/cost-on-pull-request/specs/cost-on-pull-request/spec.md
+  checksum: a67886539a2b2430918d9f4f9948b70e0ee108763e84d04b5dcb91535e81cb98
 - filename: openspec/specs/plan-on-pull-request/spec.md
   checksum: 41a7a0e69b4dfad0832d9d71b71f9a0cb5ee0e97f7657ac6f1e0a57df521cecb
 - filename: .github/workflows/plan.yml
@@ -150,7 +176,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: 5d3c8de43d3d1fe067547dd0564247379010beff52c9a635449316d87e2c8d57
+  checksum: d6a64520291bdba51e459f8f673e1afd1357ae3d927adea6c90d9db5233952ce
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars
