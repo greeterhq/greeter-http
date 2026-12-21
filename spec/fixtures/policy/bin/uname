@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stand-in for uname in spec/bin/install_conftest_spec.rb. -s prints the system
+# FAKE_UNAME_S names (Linux when unset), -m prints the machine FAKE_UNAME_M names
+# (x86_64 when unset), and -sm prints both.
+system="${FAKE_UNAME_S:-Linux}"
+machine="${FAKE_UNAME_M:-x86_64}"
+case "$1" in
+  -m) printf '%s\n' "${machine}" ;;
+  -sm | -ms) printf '%s %s\n' "${system}" "${machine}" ;;
+  *) printf '%s\n' "${system}" ;;
+esac

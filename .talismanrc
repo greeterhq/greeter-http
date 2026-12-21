@@ -1,6 +1,26 @@
 fileignoreconfig:
+- filename: spec/policy/plan_policy_spec.rb
+  checksum: 501276dc2dd716f00f2e07fceb5c37dc4de8575214d060357dbe71583222f34a
+- filename: policy/plan/iam_test.rego
+  checksum: 49ce1300eddd147084455257c1500a67547ba0921ee624948cd70b4e9745e734
+- filename: spec/support/policy_plan.rb
+  checksum: 0a31cf1198a2ca9819ec01e56cb523ae53d51952cb0fd52b619dd6972bffc3ff
+- filename: spec/bin/tf_check_policy_spec.rb
+  checksum: 7d470dd5b0e60c936c1e9f705362f257b17950de3e83d02e4e0138e24dbd50c8
+- filename: policy/plan/lib/plan_test.rego
+  checksum: f1896bc1d5efed4997ceeeef7d49e1f524ebf6c4dd8fc30caba5df95dea48592
+- filename: policy/plan/log_group_test.rego
+  checksum: 17062a00664bfc63432d54e3f1a52667302d8bb8ef3e83926d2bdf38ea307744
+- filename: policy/plan/dynamodb_test.rego
+  checksum: 25d1e77b9c2f8f0684d562ffa3e653f0b22ff4c5ab0f8ae7b5db1966af6605eb
+- filename: policy/plan/kms_test.rego
+  checksum: 2d45acd52bf48e6257b6f4eb6bc3339226efa6a9198dbb2a2200215622bafd22
+- filename: spec/workflows/terraform_job_policy_spec.rb
+  checksum: 4dd03b4719c482299b74e01e31795347b8ef1f8dac16527e3da89a4fe544ea9d
+- filename: spec/bin/install_conftest_spec.rb
+  checksum: 5d9eaf643a60b2ac88f5dda9f8239bf14684381046605c32e636902cede68e01
 - filename: openspec/changes/plan-policies/tasks.md
-  checksum: a97f60a371424ebd97e1a58e404f4e53768dc15ed28e1b00daeab5d1c7532df0
+  checksum: caa6b18304c88a29b503e9231aee190beca0aefeef91619076b29634534e9d01
 - filename: openspec/changes/plan-policies/specs/terraform-stack/spec.md
   checksum: f5d7e9884a46b013c4ddd47620a8b1c254adc3d5620d85711628bfbfba2592ce
 - filename: openspec/changes/plan-policies/proposal.md
