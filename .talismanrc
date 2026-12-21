@@ -1,4 +1,18 @@
 fileignoreconfig:
+- filename: spec/workflows/cost_token_spec.rb
+  checksum: 1eaa34ecd3b8d86a5330834d05582d1575ae36c43a7b35e115beb11d0fff99ca
+- filename: spec/support/cost_workflow.rb
+  checksum: ee7db844cfaf061e9a0239bc4d5fe73204b119163b1749cf7bd45c8d7c942062
+- filename: spec/infra/infracost_config_spec.rb
+  checksum: 64a8c6df099f41359c311882d3185844d4fc146287a944230774ba04298a6184
+- filename: spec/workflows/cost_workflow_spec.rb
+  checksum: d9614659bd5b6396c8456bcf628fa16d6da1b589e1db1ccdc2022042beeae9ff
+- filename: spec/workflows/workflow_secret_use_spec.rb
+  checksum: 99433843fc560bbb310a8a075100cf3456df1fd232cd2028c19b01cb4f13cae1
+- filename: spec/support/cost_checks.rb
+  checksum: 9cc712cdde8be4c457d417a8f6b8f16ca862ca080269773e25b75d8da0cbd56d
+- filename: spec/workflows/cost_pins_spec.rb
+  checksum: 0d0da79d84676d9d5b0b7da8c768de32048593e779e9dc3a989166d555b59cdc
 - filename: openspec/changes/cost-on-pull-request/tasks.md
   checksum: fde41b800f57f53e64a31de8cc56f6a1bacafffe9f6f9767cb160107c72ec8f3
 - filename: openspec/changes/cost-on-pull-request/proposal.md

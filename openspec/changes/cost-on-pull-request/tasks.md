@@ -23,16 +23,18 @@ run a script body run sealed as `spec/support/plan_step_runner.rb` does:
 workspace, a temporary `GITHUB_OUTPUT` file, and only the step's own `env`.
 Steps are found by name, never by position alone.
 
-- [ ] 1.1 `spec/workflows/cost_workflow_spec.rb`, with the new support file
+- [x] 1.1 `spec/workflows/cost_workflow_spec.rb`, with the new support files
   `spec/support/cost_workflow.rb` (loads `cost.yml`, finds the job and steps,
-  runs a step body sealed; it does not edit `plan_workflow.rb` or
-  `plan_step_runner.rb`).
+  runs the check step sealed) and `spec/support/cost_checks.rb` (the checks that
+  run on text and fixtures: forbidden forms, token mentions, pins, the
+  `infracost.yml` shape). Neither edits `plan_workflow.rb` or
+  `plan_step_runner.rb`.
   - `r1` / `trigger-permissions-and-job`
   - `r1` / `the-job-has-no-aws-access` (S2: the `AWS_`, `TF_VAR_`, `GIT_`
     pattern list is one constant; checks `permissions`, `uses`, `environment`
     and `env` at all three levels, and the text of the file)
   - `r1` / `base-and-head-are-checked-out-without-credentials-and-the-root-is-scanned`
-- [ ] 1.2 `spec/workflows/cost_token_spec.rb` (uses the support file of 1.1).
+- [x] 1.2 `spec/workflows/cost_token_spec.rb` (uses the support file of 1.1).
   - `r2` / `the-check-step-has-only-the-comparison-in-its-env`
   - `r2` / `an-empty-token-writes-a-fixed-notice-and-the-job-passes` (S4: exact
     stdout line, exact `GITHUB_OUTPUT`, empty stderr)
@@ -45,17 +47,17 @@ Steps are found by name, never by position alone.
     file under `.github/workflows`; the match is case-insensitive and covers
     the `secrets['…']` form; two inline fixtures, one lower-case dot form and
     one bracket form, must be counted)
-- [ ] 1.3 `spec/workflows/workflow_secret_use_spec.rb`.
+- [x] 1.3 `spec/workflows/workflow_secret_use_spec.rb`.
   - `r3` / `no-workflow-uses-a-forbidden-form`
   - `r3` / `the-check-catches-each-form` (four inline fixture workflows, one
     each for `pull_request_target`, `secrets: inherit`, `toJson( secrets )` and
     `SECRETS [ 'Any_Key' ]`, and one clean one; D12)
-- [ ] 1.4 `spec/infra/infracost_config_spec.rb`.
+- [x] 1.4 `spec/infra/infracost_config_spec.rb`.
   - `r4` / `the-file-lists-the-two-projects`
   - `r4` / `nested-keys-are-spelled-as-infracost-reads-them` (the `terrafrom`,
     `var_file` and `terraform_var_files` fixtures are inline strings)
   - `r4` / `nothing-else-is-costed`
-- [ ] 1.5 `spec/docs/cost_on_pull_request_runbook_spec.rb`. It reads
+- [x] 1.5 `spec/docs/cost_on_pull_request_runbook_spec.rb`. It reads
   `docs/runbooks/adopt-terraform.md` as text, as
   `spec/docs/plan_on_pull_request_runbook_spec.rb` does, with its own copies of
   the small helpers.
@@ -67,12 +69,12 @@ Steps are found by name, never by position alone.
     three paths, the container holding the token, and the
     `gh api repos/greeterhq/greeter-http/actions/permissions/workflow` check
     with `can_approve_pull_request_reviews` false)
-- [ ] 1.6 `spec/workflows/cost_pins_spec.rb`. It runs `bin/check-action-pins`
+- [x] 1.6 `spec/workflows/cost_pins_spec.rb`. It runs `bin/check-action-pins`
   as a subprocess on `.github/workflows/cost.yml`.
   - `r5` / `check-action-pins-passes-on-cost-yml`
   - `r5` / `the-action-sha-and-the-image-digest-are-exact` (S3)
   - `r5` / `a-moved-pin-fails-the-check` (S3: four inline fixture steps)
-- [ ] 1.7 Run the six new spec files and show each example red for the right
+- [x] 1.7 Run the six new spec files and show each example red for the right
   reason (a missing `cost.yml`, `infracost.yml` or section). Run
   `bundle exec rubocop` on them.
 
