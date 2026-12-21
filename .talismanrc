@@ -76,7 +76,7 @@ fileignoreconfig:
 - filename: openspec/changes/cost-on-pull-request/specs/cost-on-pull-request/spec.md
   checksum: a67886539a2b2430918d9f4f9948b70e0ee108763e84d04b5dcb91535e81cb98
 - filename: openspec/specs/plan-on-pull-request/spec.md
-  checksum: 41a7a0e69b4dfad0832d9d71b71f9a0cb5ee0e97f7657ac6f1e0a57df521cecb
+  checksum: ae6facf51b36a7a140a9c8347e49d1bbafe2d5155e8133fb73cc86326425fd14
 - filename: .github/workflows/plan.yml
   checksum: d4cdabfc6248a0ec79f21340315833615e12e09e36c2203139ff1c38f736a206
 - filename: spec/workflows/plan_workflow_steps_spec.rb

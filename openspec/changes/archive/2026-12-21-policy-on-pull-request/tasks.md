@@ -151,7 +151,7 @@ commit.
 - [x] 3.5 `openspec validate policy-on-pull-request --strict` passes. There is no
   `sam validate`: SAM was removed in `remove-sam`, and the agent does not run
   `sam`.
-- [ ] 3.6 **User task, on this change's own pull request, before the merge.** The
+- [x] 3.6 **User task, on this change's own pull request, before the merge.** The
   pull request changes `.github/workflows/plan.yml`, a relevant path, so both
   plan jobs plan the real stage and prod configuration, with the policies of
   `main`. Check that both checks, "Terraform plan (stage)" and "Terraform plan
