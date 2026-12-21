@@ -39,7 +39,7 @@ Where each requirement's tests live:
 | `o4` | `spec/workflows/plan_relevance_policy_spec.rb` (1.2) |
 | `o5` | `spec/docs/policy_on_pull_request_runbook_spec.rb` (1.3) |
 
-- [ ] 1.1 `spec/workflows/plan_policy_step_spec.rb`, with the new support file
+- [x] 1.1 `spec/workflows/plan_policy_step_spec.rb`, with the new support file
   `spec/support/policy_step_runner.rb` (runs the install, policy or gate step of
   a named plan job sealed, once for stage and once for prod, and puts the stub
   at `$RUNNER_TEMP/conftest/conftest`) and the stub
@@ -60,11 +60,11 @@ Where each requirement's tests live:
   - `o1` / `the-gate-fails-when-the-policy-did-not-pass`
   - `o1` / `a-missing-or-unreadable-policy-result-fails-the-gate`
   - `o1` / `the-plan-gate-still-runs-and-still-decides`
-- [ ] 1.2 `spec/workflows/plan_relevance_policy_spec.rb` (runs the relevance
+- [x] 1.2 `spec/workflows/plan_relevance_policy_spec.rb` (runs the relevance
   step of each plan job sealed with a stub `gh`).
   - `o4` / `the-relevant-list-does-not-hold-policy`
   - `o4` / `a-pull-request-that-changes-only-policy-plans-nothing`
-- [ ] 1.3 `spec/docs/policy_on_pull_request_runbook_spec.rb`. It reads
+- [x] 1.3 `spec/docs/policy_on_pull_request_runbook_spec.rb`. It reads
   `docs/runbooks/adopt-terraform.md` as text, as
   `spec/docs/plan_on_pull_request_runbook_spec.rb` does, with its own copies of
   the small helpers.
@@ -72,7 +72,7 @@ Where each requirement's tests live:
   - `o5` / `every-rule-has-a-fix` (all nine rule ids)
   - `o5` / `the-section-says-the-policies-come-from-main`
   - `o5` / `the-section-holds-no-email-address-secret-or-token`
-- [ ] 1.4 The existing examples that the modified scenarios make stale (design.md
+- [x] 1.4 The existing examples that the modified scenarios make stale (design.md
   D8). The user opens the guard and says go; the agent then edits only these
   examples and only as the modified scenario says.
   - `spec/workflows/plan_workflow_spec.rb`: `o3` /
@@ -81,9 +81,15 @@ Where each requirement's tests live:
   - `spec/workflows/plan_workflow_steps_spec.rb`: `o2` /
     `the-summary-shows-only-the-gate-report` runs with `tmp/policy-<env>.txt`
     holding `policy: pass`, and expects the `policy: pass` line after the report
-    and no `policy:` line in the log. Any other example of that file that runs
-    the gate step and goes red in 1.5 gets the same one input and nothing else.
-- [ ] 1.5 Run the new and the changed spec files and show each example red for
+    and no `policy:` line in the log. Two more examples of that file run the
+    gate step and get the same one input, `tmp/policy-stage.txt` holding
+    `policy: pass` and a newline, and nothing else:
+    `the-report-reaches-the-comment-job-as-one-base64-line`, whose expected
+    decoded report becomes the old report, a newline and `policy: pass` (the
+    scenario "The gate fails when the policy did not pass"), and
+    `the-gate-gets-the-flag-only-from-the-approval-step`. Both pass today and
+    would go red once the gate reads the file.
+- [x] 1.5 Run the new and the changed spec files and show each example red for
   the right reason. Run `bundle exec rubocop` on the new Ruby files.
 
 ## 2. Implementation

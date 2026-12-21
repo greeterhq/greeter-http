@@ -161,8 +161,13 @@ guard for them; the agent does not touch it.
 - `spec/workflows/plan_workflow_steps_spec.rb`, the gate examples (the
   `the-summary-shows-only-the-gate-report` example at line 423, and the examples
   that call `run_step(steps[gate_index(steps)], ...)`, line 88): the gate now
-  reads `tmp/policy-<env>.txt`, and fails when it is missing. The red run in
-  `tasks.md` 1.5 shows which examples fail.
+  reads `tmp/policy-<env>.txt`, and fails when it is missing. Three examples
+  run the gate step and get a policy file holding `policy: pass`:
+  `the-summary-shows-only-the-gate-report` (red now),
+  `the-report-reaches-the-comment-job-as-one-base64-line` (its expected decoded
+  report gains a newline and `policy: pass`) and
+  `the-gate-gets-the-flag-only-from-the-approval-step`. The last two pass today
+  and would go red once the gate reads the file.
 
 ## Risks
 

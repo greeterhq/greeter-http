@@ -1,10 +1,16 @@
 fileignoreconfig:
+- filename: spec/workflows/plan_policy_step_spec.rb
+  checksum: cf99a529633ec2fc63e80f32f183a62c5528ce0d99a45572ca3f4b537637a7f5
+- filename: spec/support/policy_step_runner.rb
+  checksum: 7f8752e463bd6eb322593db431c47234b5f66b52d11847e5ca764ddccf521c36
+- filename: spec/docs/policy_on_pull_request_runbook_spec.rb
+  checksum: b6d267afe4b9d457accdc5007b21cab951d7c9654b4df72c2d700dce21a5ea33
 - filename: openspec/changes/policy-on-pull-request/specs/plan-on-pull-request/spec.md
   checksum: b70ce0ae79e7ef0fe1c3ad2c787c80ca2cf7ee93f691c90a173526cf1ff90eb8
 - filename: openspec/changes/policy-on-pull-request/design.md
   checksum: 6dab6a7830bb34d9c13421df0ca0cbd2389c085922d8192f1d602a1f4b681402
 - filename: openspec/changes/policy-on-pull-request/tasks.md
-  checksum: b6812e0ef99d9a4c4b782c127ff3814096b85ead38939e998052802292868a98
+  checksum: 4e840b00086c7d49aefcc43dc65c279aeab9bc6dd3523466e14bd89cd79782d9
 - filename: openspec/specs/plan-policies/spec.md
   checksum: d5b1ba525aade6cd518f54cf39875bb152597ccf715c17e065e4481d3e1d6b06
 - filename: policy/plan/log_group.rego

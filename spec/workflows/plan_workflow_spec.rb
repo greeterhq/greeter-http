@@ -131,22 +131,26 @@ RSpec.describe 'Plan workflow' do
        requirement: 'each-environment-is-planned-at-the-pull-request-head-with-the-deployed-release',
        scenario: 'steps-run-in-the-decided-order' do
       steps = plan_steps
+      named = ->(what, name) { index_in(steps, what) { |step| step['name'] == name } }
       order = [fork_index(steps), relevance_index(steps), role_check_index(steps), base_checkout_index(steps),
                head_checkout_index(steps), lock_check_index(steps),
                uses_index(steps, 'sets up Ruby', 'ruby/setup-ruby'),
-               uses_index(steps, 'sets up Terraform', 'hashicorp/setup-terraform'), credentials_index(steps),
+               uses_index(steps, 'sets up Terraform', 'hashicorp/setup-terraform'),
+               named.call('installs conftest', 'Install conftest'), credentials_index(steps),
                base_init_index(steps), outputs_index(steps), package_index(steps), pr_init_index(steps),
-               plan_index(steps), approval_index(steps), gate_index(steps)]
+               plan_index(steps),
+               named.call('checks the plan against the policies', 'Check the plan against the policies'),
+               approval_index(steps), gate_index(steps)]
 
       expect(order).to eq(order.sort.uniq), "the plan job steps are out of order: #{order}"
       expect(steps.size).to eq(order.size), 'the plan job has steps the decided order does not name'
       [order[3], order[4]].each { |i| expect(steps[i].dig('with', 'persist-credentials')).to be(false) }
-      [order[9], order[12]].each do |i|
+      [order[10], order[13]].each do |i|
         expect(steps[i]['run']).to include('-backend-config=backend/stage.hcl', '-lockfile=readonly')
       end
-      expect("#{steps[order[9]]['run']} #{steps[order[9]]['working-directory']}").to include(PlanWorkflow::SERVICE_ROOT)
-      expect(steps[order[10]]['run']).to include('output -raw release_tag', 'output -raw root_ref')
-      expect(steps[order[11]]['run']).to match(%r{\$\{?GITHUB_WORKSPACE\}?/tmp/lambda-release\.zip})
+      expect("#{steps[order[10]]['run']} #{steps[order[10]]['working-directory']}").to include(PlanWorkflow::SERVICE_ROOT)
+      expect(steps[order[11]]['run']).to include('output -raw release_tag', 'output -raw root_ref')
+      expect(steps[order[12]]['run']).to match(%r{\$\{?GITHUB_WORKSPACE\}?/tmp/lambda-release\.zip})
     end
 
     it 'runs the gate and the packager from the base checkout and nothing under pr/',
