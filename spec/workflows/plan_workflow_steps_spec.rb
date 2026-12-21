@@ -375,8 +375,9 @@ RSpec.describe 'Plan workflow steps' do
       expected_env = /\A\$\{\{\s*steps\.#{Regexp.escape(approval_id)}\.outputs\.approved\s*\}\}\z/
       expect(steps[gate_index(steps)].dig('env', 'APPROVED').to_s).to match(expected_env)
 
+      policy = ->(dir) { File.write(File.join(dir, 'tmp', 'policy-stage.txt'), "policy: pass\n") }
       { 'true' => true, 'false' => false, '' => false }.each do |value, flag|
-        call = gate_run(STAGE_REPORT, values: { approved: value })[:log].lines.find do |line|
+        call = gate_run(STAGE_REPORT, values: { approved: value }, setup: policy)[:log].lines.find do |line|
           line.start_with?('tf-plan-check ')
         end
         expect(call).not_to be_nil, "APPROVED=#{value.inspect}: the gate did not run"
@@ -424,17 +425,21 @@ RSpec.describe 'Plan workflow steps' do
       report = "plan-check: import 0, add 0, change 1, destroy 0\n````\nplan-digest: #{'a' * 64}"
       blocked = 'module.counter.aws_dynamodb_table.this: delete of aws_dynamodb_table needs the label ' \
                 'allow-stateful-destroy'
-      setup = ->(dir) { File.write(File.join(dir, 'tmp', 'plan-stage.txt'), marker) }
+      setup = lambda do |dir|
+        File.write(File.join(dir, 'tmp', 'plan-stage.txt'), marker)
+        File.write(File.join(dir, 'tmp', 'policy-stage.txt'), "policy: pass\n")
+      end
       result = gate_run(report, blocked: blocked, exit_code: '1', setup: setup)
 
       expect(result[:exit]).to eq(1)
       expect(result[:summary]).to match(/^#+ .*stage/i)
       blocks = fenced_blocks(result[:summary])
-      expect(blocks.find { |fence, body| body.include?(report) && safe_fence?(fence, body) }).not_to be_nil,
-                                                                                                 result[:summary]
+      with_policy = "#{report}\npolicy: pass"
+      shown = blocks.find { |fence, body| body.chomp.end_with?(with_policy) && safe_fence?(fence, body) }
+      expect(shown).not_to be_nil, result[:summary]
       expect(blocks.find { |fence, body| body.include?(blocked) && safe_fence?(fence, body) }).not_to be_nil
       expect(result[:summary]).not_to include(marker)
-      expect(result[:output]).not_to include('plan-check:', 'plan-digest:', blocked)
+      expect(result[:output]).not_to include('plan-check:', 'plan-digest:', blocked, 'policy:')
     end
   end
 
@@ -444,15 +449,16 @@ RSpec.describe 'Plan workflow steps' do
        scenario: 'the-report-reaches-the-comment-job-as-one-base64-line' do
       report = ['plan-check: import 0, add 0, change 0, destroy 0', 'EOF', 'ghadelimiter_0123',
                 '::set-output name=planned::false', '::add-mask::abc', "plan-digest: #{'0' * 64}"].join("\n")
-      lines = gate_run(report)[:github_output].lines.map(&:chomp).reject(&:empty?)
+      policy = ->(dir) { File.write(File.join(dir, 'tmp', 'policy-stage.txt'), "policy: pass\n") }
+      lines = gate_run(report, setup: policy)[:github_output].lines.map(&:chomp).reject(&:empty?)
       encoded = lines.grep(/\Areport=/)
 
       expect(encoded.size).to eq(1), lines.join("\n")
       value = encoded.first.delete_prefix('report=')
       expect(value).to match(%r{\A[A-Za-z0-9+/]+=*\z})
-      expect(Base64.strict_decode64(value).force_encoding('UTF-8').chomp).to eq(report)
+      expect(Base64.strict_decode64(value).force_encoding('UTF-8').chomp).to eq("#{report}\npolicy: pass")
       expect(lines - encoded).to all(match(/\A[a-z_]+=\S*\z/))
-      long = gate_run('x' * 70_000)[:github_output][/^report=(\S+)$/, 1]
+      long = gate_run('x' * 70_000, setup: policy)[:github_output][/^report=(\S+)$/, 1]
       expect(Base64.strict_decode64(long.to_s).length).to be_between(1, 30_000)
       expect(steps_of(comment_job).filter_map { |step| step['run'] }.join).to match(/base64\s+(?:-d|-D|--decode)\b/)
     end

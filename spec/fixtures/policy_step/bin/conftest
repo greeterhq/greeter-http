@@ -1,0 +1,22 @@
+#!/bin/sh
+# Fake conftest for spec/workflows/plan_policy_step_spec.rb, copied by
+# spec/support/policy_step_runner.rb to $RUNNER_TEMP/conftest/conftest.
+#
+# The policy step runs conftest under `env -i`, so the stub cannot read
+# variables of the test. It reads its answer from files next to itself and
+# writes what it saw to files next to itself:
+#   stub.stdout, stub.stderr, stub.exit   what to print and the exit code
+#   stub.args           one argument per line
+#   stub.env            its whole environment
+#   stub.home           the value of HOME
+#   stub.home_listing   the entries of the directory HOME names
+here="$(dirname "$0")"
+printf '%s\n' "$@" > "$here/stub.args"
+/usr/bin/env > "$here/stub.env"
+printf '%s' "$HOME" > "$here/stub.home"
+ls -A "$HOME" > "$here/stub.home_listing"
+if [ -f "$here/stub.stdout" ]; then cat "$here/stub.stdout"; fi
+if [ -f "$here/stub.stderr" ]; then cat "$here/stub.stderr" >&2; fi
+code=0
+if [ -f "$here/stub.exit" ]; then code="$(cat "$here/stub.exit")"; fi
+exit "$code"
