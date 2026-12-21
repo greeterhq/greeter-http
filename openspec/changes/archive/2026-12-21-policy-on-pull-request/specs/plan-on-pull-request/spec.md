@@ -112,14 +112,7 @@ a pull request's own change to `policy/` applies only after it merges.
 
 ### Requirement: Plan output goes only to a file
 
-Because the repository is public, a plan job SHALL write the plan's stdout and
-stderr, its JSON, and the stdout, stderr and JSON of the policy check only to
-files under `$GITHUB_WORKSPACE/tmp/` on the
-runner. On failure the job log SHALL hold only lines that start with `Error:`
-from the plan and fixed `::error::` messages. The job summary and the comment
-SHALL hold only the output of `bin/tf-plan-check --pull-request`, its stderr
-lines, the `policy:` lines of the policy check and fixed text. No plan file, plan JSON or full plan text SHALL be
-uploaded as an artifact.
+Because the repository is public, a plan job SHALL write the output and JSON of the plan and of the policy check only to files under `$GITHUB_WORKSPACE/tmp/` on the runner. On failure the job log SHALL hold only the plan's `Error:` lines and fixed `::error::` messages. The job summary and the comment SHALL hold only the output and stderr lines of `bin/tf-plan-check --pull-request`, the `policy:` lines and fixed text. No plan file, plan JSON or full plan text SHALL be uploaded as an artifact.
 
 #### Scenario: Plan output is written to files on the runner
 
