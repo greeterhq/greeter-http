@@ -60,7 +60,7 @@ RSpec.describe 'Plan policies in policy/plan', :terraform do
       expect(File.read(test_file)).to match(/^test_\w+\s+(?:if|\{)/), "#{shown} holds no test_ rule"
     end
 
-    ids = run(pplan.every_rule_broken).messages.map { |text| text.split(': ', 2).first }.uniq
+    ids = pplan.evaluate(pplan.every_rule_broken).messages.map { |text| text.split(': ', 2).first }.uniq
     expect(ids).to match_array(pplan::RULE_IDS)
     verified = pplan.verify
     expect(verified.exit).to eq(0), verified.output
