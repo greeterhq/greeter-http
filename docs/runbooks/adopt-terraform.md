@@ -739,3 +739,83 @@ checks never block such a pull request.
    back with `tmp/ruleset.json` before removing it, and write the old file back
    with the same `gh api --method PUT` command if a rule is missing. Then
    remove both files with the `rm -f` command above.
+
+## Cost on pull request
+
+Turns on `.github/workflows/cost.yml` (change `cost-on-pull-request`): every
+pull request gets one Infracost comment with a project for
+`greeter-http-stage` and one for `greeter-http-prod`, listed in `infracost.yml`.
+Infracost reads the Terraform code of the base and of the head, not a plan, so
+the job has no AWS access.
+
+`Infracost` is not a required status check, so a failed or skipped run never blocks a merge.
+
+The job holds one secret, the Infracost CLI v2 token. A pull request from a fork
+or from Dependabot gets an empty secret, so the job writes a notice and passes
+without a comment.
+
+Read this before step 1:
+
+- A branch of this repository can change `.github/workflows/cost.yml` and read the token.
+  The token is a revocable CLI v2 token, valid for the whole Infracost
+  organization, and it is not an AWS credential. Step 3 revokes and replaces it.
+- Infracost evaluates the head's Terraform in a container that holds the token
+  and the job's `GITHUB_TOKEN` (`pull-requests: write`). A reviewer therefore
+  reads any change under `.github/workflows/`, to `infracost.yml` and under
+  `infra/terraform/` before approving it, not only the workflow files. The
+  ruleset `main-protection` requires a pull request with 0 approvals and there is
+  no CODEOWNERS, so this is a rule the owner applies, not a control.
+- Read the Actions permissions of the repository with
+  `gh api repos/greeterhq/greeter-http/actions/permissions/workflow`. Expect
+  `can_approve_pull_request_reviews` false and `default_workflow_permissions`
+  read, because the job's `GITHUB_TOKEN` can write to pull requests. If either
+  differs, change it in the repository settings before step 1.
+
+The pull request that adds `cost.yml` runs its own head's workflow, so it is the
+first test of step 2. Set the secret (step 1) first, then re-run the check.
+
+1. Create a CLI v2 token in Infracost Cloud: Organization settings, CLI tokens,
+   Create CLI v2 tokens. Name it `greeter-http-ci` and copy the value once. Set
+   it as a repository Actions secret, not a Dependabot secret:
+   `gh secret set INFRACOST_CLI_AUTHENTICATION_TOKEN --repo greeterhq/greeter-http`
+   `gh` asks for the value at a prompt. Paste it there. Do not pass the value
+   on the command line, where the shell history would keep it.
+   Check: `gh secret list --repo greeterhq/greeter-http` shows
+   `INFRACOST_CLI_AUTHENTICATION_TOKEN` with an updated time (it never shows
+   the value).
+   If it fails: the token must be a CLI v2 token, not a v0.1 API key. Create
+   it again under "Create CLI v2 tokens" and run the command again. A `gh`
+   error about permissions means your login cannot write secrets of this
+   repository.
+
+2. Open a test pull request from a branch of this repository that changes only
+   a comment line in `infra/terraform/greeter-http/main.tf`, and read the
+   Infracost comment.
+   Check: the `Infracost` check passes; one Infracost comment appears with a
+   project `greeter-http-stage` and a project `greeter-http-prod`, each with a
+   monthly cost; a second push updates the same comment. The plan checks run on
+   this pull request too, and they are required; `Infracost` is not. Close the
+   pull request without merging.
+   If it fails: a job summary with the notice "The Infracost token is empty"
+   means the secret is empty. That is expected for a fork or Dependabot pull
+   request. On a pull request from a branch of this repository, set the secret
+   as in step 1 and re-run the check. An error that names `release_tag`,
+   `root_ref` or `lambda_zip` means Infracost needs values for the three
+   variables that have no default: the fix is a `terraform: vars` entry per
+   project in `infracost.yml`, in a follow-up change. An error about a module
+   source means the module repository `greeter-infra-modules` is not public, or
+   the container could not reach it; do not add credentials to the job, and
+   raise it as a separate decision.
+
+3. Revoke and rotate the token, after a suspected leak or on a schedule you
+   choose. In Infracost Cloud, revoke `greeter-http-ci` on the CLI tokens page,
+   create a new CLI v2 token with the same name, and set the secret again:
+   `gh secret set INFRACOST_CLI_AUTHENTICATION_TOKEN --repo greeterhq/greeter-http`
+   Paste the new value at the prompt. Then re-run the `Infracost` check on an
+   open pull request.
+   Check: the re-run passes and the Infracost comment updates; the old token no
+   longer works, because it is revoked.
+   If it fails: run the `gh secret set` command again and re-run the check. If
+   the check still fails, confirm in Infracost Cloud that the new token is a
+   CLI v2 token and that the old one is revoked, and look at the job summary:
+   a notice that the token is empty means the secret did not reach the job.

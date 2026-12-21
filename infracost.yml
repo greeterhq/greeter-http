@@ -1,0 +1,22 @@
+# Infracost config for greeter-http (cost-on-pull-request design.md).
+#
+# Exactly two projects, the infra/terraform/greeter-http root once per
+# environment, each with its own tfvars file (paths in var_files are relative to
+# the project path). Nothing else in the repository is costed, so the shared
+# root is not listed. Version 0.3 ignores a misspelled nested key without an
+# error, so spec/infra/infracost_config_spec.rb pins the spelling.
+version: "0.3"
+
+projects:
+  - name: greeter-http-stage
+    path: infra/terraform/greeter-http
+    type: terraform
+    terraform:
+      var_files:
+        - stage.tfvars
+  - name: greeter-http-prod
+    path: infra/terraform/greeter-http
+    type: terraform
+    terraform:
+      var_files:
+        - prod.tfvars

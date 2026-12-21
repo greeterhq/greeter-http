@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: .github/workflows/cost.yml
+  checksum: 87e8e9368c870813fdd0d03a1f2aaa077d72c2619c8badf1f87d977ebd457312
 - filename: spec/workflows/cost_token_spec.rb
   checksum: 1eaa34ecd3b8d86a5330834d05582d1575ae36c43a7b35e115beb11d0fff99ca
 - filename: spec/support/cost_workflow.rb
@@ -172,7 +174,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: 5d3c8de43d3d1fe067547dd0564247379010beff52c9a635449316d87e2c8d57
+  checksum: d6a64520291bdba51e459f8f673e1afd1357ae3d927adea6c90d9db5233952ce
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars

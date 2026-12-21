@@ -1,0 +1,81 @@
+# .github/workflows/cost.yml
+#
+# Cost on pull request for greeter-http (cost-on-pull-request design.md).
+#
+# Posts or updates one Infracost comment on each pull request, with a project
+# for stage and a project for prod (infracost.yml at the repository root).
+# Infracost reads the Terraform code of the base and of the head, not a plan, so
+# this job has no AWS access of any kind: no id-token permission, no credentials
+# action, no AWS variable (design.md D1, S2). It is not a required check.
+#
+# The secret is checked in one step and passed in one other (design.md D2).
+# "Check the Infracost token" receives only the result of comparing the secret
+# with the empty string. Only the diff step receives the value, as its api-key
+# input. A fork or Dependabot pull request gets an empty secret, so the job
+# writes one fixed notice, skips the diff step and passes.
+#
+# A branch of this repository can change this file and read the secret, and the
+# container that runs the diff evaluates the head's Terraform with the token in
+# its environment (design.md S1, S5, S6). The token is a revocable CLI v2 token,
+# and a reviewer reads any change under .github/workflows/, to infracost.yml and
+# under infra/terraform/ (docs/runbooks/adopt-terraform.md, "Cost on pull
+# request").
+#
+# The diff action and the image digest are the ones the greeter-infra-modules
+# cost workflow uses (design.md D3). bin/check-action-pins reads only uses:
+# lines, so spec/workflows/cost_pins_spec.rb pins the exact digest.
+name: Cost
+
+"on":
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# No permissions by default; the job declares what it needs.
+permissions: {}
+
+jobs:
+  infracost:
+    name: Infracost
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read           # the two checkouts
+      pull-requests: write     # the Infracost comment
+    steps:
+      - name: Check out the base commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Check out the pull request head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+
+      # A step if: cannot read the secrets context, so the comparison is made
+      # here. HAS_TOKEN is the string true or false, never the value. Only the
+      # exact string true counts; anything else skips the diff.
+      - name: Check the Infracost token
+        id: token
+        env:
+          HAS_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN != '' }}
+        run: |
+          if [ "${HAS_TOKEN}" = "true" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::The Infracost token is empty (a fork or Dependabot pull request, or the secret is not set), so the cost estimate is skipped."
+          fi
+
+      - name: Infracost diff
+        if: steps.token.outputs.present == 'true'
+        uses: infracost/actions/diff@57439dfedd082925ec2ea437469312b772518f17 # v5.0.2
+        with:
+          api-key: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+          version: sha256:ee7fa104b8e611ee7950bff2b933b41f9a142f75e1cb72d5f521cc96be3de967
+          base-path: base
+          head-path: head

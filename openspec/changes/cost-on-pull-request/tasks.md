@@ -85,15 +85,15 @@ The agent writes only the files named here. It does not edit `plan.yml`,
 root or the greeter-http root, and it does not run `gh`, `aws`, `terraform`,
 `sam` or `pinact`.
 
-- [ ] 2.1 Write `.github/workflows/cost.yml` as in design.md, "Workflow
+- [x] 2.1 Write `.github/workflows/cost.yml` as in design.md, "Workflow
   outline", with the pins of design.md D3. Covers S2 (no AWS access), S3 (exact
   pins), S4 (fixed notice) and S5 (the diff step's `with` has only `api-key`,
   `version`, `base-path` and `head-path`). The `run` body holds no `${{`. Make
   1.1, 1.2 and 1.6 pass.
-- [ ] 2.2 Write `infracost.yml` at the repository root as in design.md. Make
+- [x] 2.2 Write `infracost.yml` at the repository root as in design.md. Make
   1.4 pass. Run `bin/check-action-pins .github/workflows/cost.yml` and expect
   exit 0 with no output.
-- [ ] 2.3 Add the section "Cost on pull request" to
+- [x] 2.3 Add the section "Cost on pull request" to
   `docs/runbooks/adopt-terraform.md`, after "Plan on pull request", with three
   numbered steps, each with `Check:` and `If it fails:`. Covers S1.
   1. Create a CLI v2 token named `greeter-http-ci` in Infracost Cloud
@@ -123,19 +123,19 @@ root or the greeter-http root, and it does not run `gh`, `aws`, `terraform`,
   and expect `can_approve_pull_request_reviews` false and
   `default_workflow_permissions` read. The agent does not run that command.
   Make 1.5 pass.
-- [ ] 2.4 Run the six new spec files and show each green.
+- [x] 2.4 Run the six new spec files and show each green.
 
 ## 3. Verify and docs
 
-- [ ] 3.1 `bundle exec rspec` (the whole suite) and `bundle exec cucumber`
+- [x] 3.1 `bundle exec rspec` (the whole suite) and `bundle exec cucumber`
   pass. Do not read the full-suite hook output; read the exit code and the
   summary line.
-- [ ] 3.2 `bundle exec rubocop` is clean.
-- [ ] 3.3 `bin/check-action-pins .github/workflows/*.yml` exits 0.
-- [ ] 3.4 `git diff --stat main` shows only `.github/workflows/cost.yml`,
+- [x] 3.2 `bundle exec rubocop` is clean.
+- [x] 3.3 `bin/check-action-pins .github/workflows/*.yml` exits 0.
+- [x] 3.4 `git diff --stat main` shows only `.github/workflows/cost.yml`,
   `infracost.yml`, `docs/runbooks/adopt-terraform.md`, the files of group 1 and
   this change's directory.
-- [ ] 3.5 `openspec validate cost-on-pull-request --strict` passes.
+- [x] 3.5 `openspec validate cost-on-pull-request --strict` passes.
 - [ ] 3.6 User, after the merge: follow the runbook section "Cost on pull
   request" (create the token, set the secret, open the test pull request). The
   agent does not run these steps. The first test pull request is also the
