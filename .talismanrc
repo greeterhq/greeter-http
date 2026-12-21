@@ -1,4 +1,8 @@
 fileignoreconfig:
+- filename: openspec/changes/apply-on-merge/tasks.md
+  checksum: 3c31665770701130f0122ac65d013b464b9939159dca20c100eb473276db185e
+- filename: openspec/changes/apply-on-merge/design.md
+  checksum: 9b841912cb36ab9be3e793f79493567833ff45209109ce448431dd395d061b98
 - filename: spec/workflows/plan_policy_step_spec.rb
   checksum: cf99a529633ec2fc63e80f32f183a62c5528ce0d99a45572ca3f4b537637a7f5
 - filename: spec/support/policy_step_runner.rb
