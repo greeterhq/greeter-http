@@ -1,4 +1,10 @@
 fileignoreconfig:
+- filename: openspec/changes/policy-on-pull-request/specs/plan-on-pull-request/spec.md
+  checksum: b70ce0ae79e7ef0fe1c3ad2c787c80ca2cf7ee93f691c90a173526cf1ff90eb8
+- filename: openspec/changes/policy-on-pull-request/design.md
+  checksum: 6dab6a7830bb34d9c13421df0ca0cbd2389c085922d8192f1d602a1f4b681402
+- filename: openspec/changes/policy-on-pull-request/tasks.md
+  checksum: b6812e0ef99d9a4c4b782c127ff3814096b85ead38939e998052802292868a98
 - filename: openspec/specs/plan-policies/spec.md
   checksum: d5b1ba525aade6cd518f54cf39875bb152597ccf715c17e065e4481d3e1d6b06
 - filename: policy/plan/log_group.rego
