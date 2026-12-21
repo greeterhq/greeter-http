@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: openspec/specs/plan-policies/spec.md
+  checksum: d5b1ba525aade6cd518f54cf39875bb152597ccf715c17e065e4481d3e1d6b06
 - filename: policy/plan/log_group.rego
   checksum: 563c7b85d3475153f69d344ac73bece9f9a60c68dbe45287fa8e9d7bc66731e7
 - filename: policy/plan/kms.rego
@@ -208,7 +210,7 @@ fileignoreconfig:
 - filename: openspec/specs/terraform-cutover/spec.md
   checksum: 4d65d3674dbb9f54f00e860089fe6713240b6abd49db67c7eec71e9b2fcb1bcf
 - filename: openspec/specs/terraform-stack/spec.md
-  checksum: 968a6e13da5230969a47a16e319fe2950e780e1b98ec63260dbe812add109dbe
+  checksum: bfe881593265bcb20b499973ff348918ccdc2bc3894d9eeddbaf52041a191a5f
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
