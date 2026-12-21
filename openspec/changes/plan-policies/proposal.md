@@ -15,19 +15,20 @@ against a base that has no `policy/` yet, so its own required checks would fail
 ## What Changes
 
 - **`policy/plan/`.** Rego policies for conftest, each with a `_test.rego` unit
-  test file: DynamoDB table, KMS key, CloudWatch log group and IAM identity
-  policy rules. A rule denies only a value that is known at plan time. Each
-  denial message is exactly `<rule-id>: <resource address>`.
+  test file: nine rules for the DynamoDB table, KMS key, CloudWatch log group,
+  IAM identity policies (five carriers) and admin managed policy attachments. A
+  rule denies only a value that is known at plan time. Each denial message is
+  exactly `<rule-id>: <resource address>`.
 - **`bin/install-conftest`.** A new script. On Linux x86_64 it installs conftest
   0.71.1 from `conftest_0.71.1_Linux_x86_64.tar.gz` after checking its SHA-256,
   and fails with a fixed `::error::` message on a mismatch. On macOS it only
   checks that `conftest` is on `PATH`.
 - **`bin/tf-check`.** Runs `conftest verify --policy policy/plan` first, and
   fails when a file under `policy/` uses `http.send`, `opa.runtime`,
-  `net.lookup_ip_addr` or `trace`.
+  `net.lookup_ip_addr`, `trace` or `print`.
 - **`ci.yml`.** The `Terraform` job runs `bin/install-conftest` before
-  `bin/tf-check`, so it runs `conftest verify` too. There is no separate verify
-  step.
+  `bin/tf-check` and before `rspec --tag terraform`, so it runs `conftest verify`
+  too. There is no separate verify step.
 - **Tests** for every requirement, listed in `tasks.md` group 1.
 
 ## Capabilities

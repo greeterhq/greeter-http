@@ -13,7 +13,7 @@ SHALL NOT be checked.
 #### Scenario: Every policy has a unit test file
 
 - **WHEN** the files under `policy/plan/` are listed, and `conftest verify --policy policy/plan` runs
-- **THEN** every `.rego` file whose name does not end in `_test.rego` has a file `<name>_test.rego` in the same directory that holds at least one rule named `test_<something>`, the rule ids in the policies are exactly `dynamodb-deletion-protection`, `dynamodb-point-in-time-recovery`, `dynamodb-sse-enabled`, `kms-key-rotation`, `log-group-retention`, `log-group-kms-key`, `iam-wildcard-resource` and `iam-not-action-or-resource`, and the verify run exits 0
+- **THEN** every `.rego` file whose name does not end in `_test.rego` has a file `<name>_test.rego` in the same directory that holds at least one rule named `test_<something>`, the rule ids in the policies are exactly the nine `dynamodb-deletion-protection`, `dynamodb-point-in-time-recovery`, `dynamodb-sse-enabled`, `kms-key-rotation`, `log-group-retention`, `log-group-kms-key`, `iam-wildcard-resource`, `iam-not-action-or-resource` and `iam-admin-managed-policy`, and the verify run exits 0
 
 #### Scenario: A table with all three protections passes
 
@@ -37,7 +37,7 @@ SHALL NOT be checked.
 
 #### Scenario: Resource star is allowed only for allowlisted actions
 
-- **WHEN** a plan holds an Allow statement with Resource `"*"` and, in separate runs, a one-element or list `Action` of `s3:GetObject`, of `*`, of `["xray:PutSpans", "s3:GetObject"]`, and of `["xray:PutTraceSegments", "xray:PutSpans", "xray:PutSpansForIndexing"]`, with the policy held by `aws_iam_role_policy`, by `aws_iam_policy` and as `inline_policy` of `aws_iam_role`, with Resource also as the list `["arn:aws:s3:::example", "*"]`, and with `Effect` `allow` in lower case, `Effect` `Alow` and no `Effect` for `s3:GetObject` on Resource `"*"`
+- **WHEN** a plan holds an Allow statement with Resource `"*"` and, in separate runs, a one-element or list `Action` of `s3:GetObject`, of `*`, of `["xray:PutSpans", "s3:GetObject"]`, and of `["xray:PutTraceSegments", "xray:PutSpans", "xray:PutSpansForIndexing"]`, with the policy held by `aws_iam_role_policy`, by `aws_iam_policy`, by `aws_iam_user_policy`, by `aws_iam_group_policy` and as `inline_policy` of `aws_iam_role`, with Resource also as the list `["arn:aws:s3:::example", "*"]`, and with `Effect` `allow` in lower case, `Effect` `Alow` and no `Effect` for `s3:GetObject` on Resource `"*"`
 - **THEN** every run whose actions are not all on the allowlist exits 1 with exactly `iam-wildcard-resource: <address of the resource that holds the policy>`, the last run exits 0, an action is matched without regard to letter case (`XRAY:putspans` passes), a `Statement` that is one object and not a list is read the same way, a statement counts as an Allow unless its `Effect` is exactly `Deny`, so the three odd-`Effect` runs fail, a Deny statement with Resource `"*"` passes, and an Allow with a specific ARN passes for any action
 
 #### Scenario: The allowlist holds exactly five actions
@@ -47,18 +47,42 @@ SHALL NOT be checked.
 
 #### Scenario: NotAction and NotResource in an Allow are denied
 
-- **WHEN** a plan holds an identity policy with an Allow statement that has `NotAction`, in another run one that has `NotResource`, and in a third a Deny statement that has `NotAction`
+- **WHEN** a plan holds an identity policy with an Allow statement that has `NotAction`, in another run one that has `NotResource`, and in a third a Deny statement that has `NotAction`, each held by `aws_iam_role_policy`, `aws_iam_policy`, `aws_iam_user_policy`, `aws_iam_group_policy` and as `inline_policy` of `aws_iam_role`
 - **THEN** the first two runs exit 1 with exactly one failure, `iam-not-action-or-resource: <address>`, however many statements break the rule, and the third exits 0
 
 #### Scenario: Trust policies and other policies are not checked
 
-- **WHEN** a plan holds an `aws_iam_role` whose `assume_role_policy` has `Principal` `*`, a statement with `NotAction` and Resource `"*"`, an `aws_kms_key` whose `policy` allows `kms:*` on Resource `"*"`, and an `aws_iam_role_policy_attachment`
+- **WHEN** a plan holds an `aws_iam_role` whose `assume_role_policy` has `Principal` `*`, a statement with `NotAction` and Resource `"*"`, an `aws_kms_key` whose `policy` allows `kms:*` on Resource `"*"`, and an `aws_iam_role_policy_attachment` of `arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole`
 - **THEN** the run exits 0 with no failure
 
 #### Scenario: A deleted resource is not checked and every other action is
 
 - **WHEN** a plan holds a log group that breaks a rule, with the actions `["delete"]` and `after` `null`, and in other runs with the actions `["no-op"]`, `["create"]`, `["update"]` and `["delete", "create"]` and a broken `after`
 - **THEN** the first run exits 0 with no failure, and each other run exits 1 with the failure of the broken rule
+
+### Requirement: AWS-managed admin policies are not attached to a role, user or group
+
+`policy/plan/` SHALL deny, with the rule id `iam-admin-managed-policy`, an
+`aws_iam_role_policy_attachment`, `aws_iam_user_policy_attachment`,
+`aws_iam_group_policy_attachment` or `aws_iam_policy_attachment` whose known
+`policy_arn` is exactly `arn:aws:iam::aws:policy/AdministratorAccess`,
+`arn:aws:iam::aws:policy/PowerUserAccess` or
+`arn:aws:iam::aws:policy/IAMFullAccess`. An unknown `policy_arn` SHALL pass.
+
+#### Scenario: Each admin managed policy is denied on each attachment type
+
+- **WHEN** a plan holds, in separate runs, each of the four attachment types with each of the three `policy_arn` values above, at an address such as `module.api.aws_iam_role_policy_attachment.managed["arn:aws:iam::aws:policy/AdministratorAccess"]`
+- **THEN** each run exits 1 with exactly one failure, `iam-admin-managed-policy: <address>`
+
+#### Scenario: Any other managed policy passes
+
+- **WHEN** a plan holds attachments of `arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole`, `arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess`, `arn:aws:iam::aws:policy/ReadOnlyAccess`, `arn:aws:iam::aws:policy/AdministratorAccess-Amplify`, the customer-managed `arn:aws:iam::111111111111:policy/AdministratorAccess`, and one with `policy_arn` `null`
+- **THEN** the run exits 0 with no failure, because the whole ARN must equal one of the three
+
+#### Scenario: An unknown policy_arn passes and a delete is not checked
+
+- **WHEN** a plan holds an attachment of `arn:aws:iam::aws:policy/AdministratorAccess` whose `policy_arn` is unknown after apply, one with the actions `["delete"]` and `after` `null`, and in other runs one with the actions `["no-op"]`, `["create"]`, `["update"]` and `["delete", "create"]` and that `policy_arn` known
+- **THEN** the first two runs exit 0 with no failure, and each other run exits 1 with the failure `iam-admin-managed-policy: <address>`
 
 ### Requirement: A rule denies only a known value and names no value
 
@@ -68,7 +92,7 @@ is unknown after apply SHALL pass. Each denial message SHALL be exactly
 
 #### Scenario: An unknown value passes
 
-- **WHEN** a plan holds a table whose `deletion_protection_enabled` is `null` and unknown, one whose `point_in_time_recovery` is unknown as a whole or whose `enabled` is unknown, one whose `server_side_encryption` is unknown as a whole or whose `enabled` is unknown, a key whose `enable_key_rotation` is unknown, a log group whose `retention_in_days` and `kms_key_id` are unknown, and an `aws_iam_role_policy` whose `policy` is `null` and unknown, as `after_unknown` marks each
+- **WHEN** a plan holds a table whose `deletion_protection_enabled` is `null` and unknown, one whose `point_in_time_recovery` is unknown as a whole or whose `enabled` is unknown, one whose `server_side_encryption` is unknown as a whole or whose `enabled` is unknown, a key whose `enable_key_rotation` is unknown, a log group whose `retention_in_days` and `kms_key_id` are unknown, an `aws_iam_role_policy` whose `policy` is `null` and unknown, and an `aws_iam_role_policy_attachment` whose `policy_arn` is `null` and unknown, as `after_unknown` marks each
 - **THEN** every run exits 0 with no failure
 
 #### Scenario: A known bad value is denied next to an unknown one
