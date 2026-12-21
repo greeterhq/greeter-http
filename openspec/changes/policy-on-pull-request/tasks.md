@@ -100,7 +100,7 @@ greeter-http root or anything under `lib/`, and it does not run `gh`, `aws`,
 `terraform`, `sam` or `pinact`, does not edit `.talismanrc`, and does not
 commit.
 
-- [ ] 2.1 Change both plan jobs of `.github/workflows/plan.yml` identically
+- [x] 2.1 Change both plan jobs of `.github/workflows/plan.yml` identically
   except for the environment name, as in design.md D2 and D3: the step `Install
   conftest` after `hashicorp/setup-terraform`; the step `Check the plan against
   the policies` after the plan; and the gate changes of D3 (read and classify
@@ -109,7 +109,7 @@ commit.
   gate's `env` as they are. No `${{` in a `run` body, no new `uses:`, no
   `continue-on-error`. Update the header comment's list of what fails a plan
   job. Make 1.1, 1.2 and 1.4 pass.
-- [ ] 2.2 Add the section "Policy on pull request" to
+- [x] 2.2 Add the section "Policy on pull request" to
   `docs/runbooks/adopt-terraform.md`, after "Cost on pull request". It says how
   to read a denial (the job summary of the plan check and the `policy:` line of
   the plan comment, form `policy: <rule-id>: <address>`, no value, so read the
@@ -133,22 +133,22 @@ commit.
   request that changes only `policy/` runs no plan, and that `conftest verify`
   in the `Terraform` job tests it. No email address, secret, token or account
   id. Make 1.3 pass.
-- [ ] 2.3 Run the files of 1.1 to 1.4 and show each green. Run
+- [x] 2.3 Run the files of 1.1 to 1.4 and show each green. Run
   `bin/check-action-pins .github/workflows/plan.yml` and expect exit 0 with no
   output.
 
 ## 3. Verify and docs
 
-- [ ] 3.1 `bundle exec rspec` (the whole suite) and `bundle exec cucumber` pass.
+- [x] 3.1 `bundle exec rspec` (the whole suite) and `bundle exec cucumber` pass.
   Do not read the full-suite hook output; read the exit code and the summary
   line.
-- [ ] 3.2 `bundle exec rubocop` is clean.
-- [ ] 3.3 `bin/check-action-pins .github/workflows/*.yml` exits 0.
-- [ ] 3.4 `git diff --stat main` shows only `.github/workflows/plan.yml`,
+- [x] 3.2 `bundle exec rubocop` is clean.
+- [x] 3.3 `bin/check-action-pins .github/workflows/*.yml` exits 0.
+- [x] 3.4 `git diff --stat main` shows only `.github/workflows/plan.yml`,
   `docs/runbooks/adopt-terraform.md`, the two existing spec files of 1.4, the
   files of group 1 (including `spec/fixtures/policy_step/`) and this change's
   directory.
-- [ ] 3.5 `openspec validate policy-on-pull-request --strict` passes. There is no
+- [x] 3.5 `openspec validate policy-on-pull-request --strict` passes. There is no
   `sam validate`: SAM was removed in `remove-sam`, and the agent does not run
   `sam`.
 - [ ] 3.6 **User task, on this change's own pull request, before the merge.** The

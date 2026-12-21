@@ -819,3 +819,64 @@ first test of step 2. Set the secret (step 1) first, then re-run the check.
    the check still fails, confirm in Infracost Cloud that the new token is a
    CLI v2 token and that the old one is revoked, and look at the job summary:
    a notice that the token is empty means the secret did not reach the job.
+
+## Policy on pull request
+
+Turns on the nine plan policies of `policy/plan/` in the two plan checks of
+`.github/workflows/plan.yml` (change `policy-on-pull-request`). After the
+plan, each plan job checks the plan JSON of its environment with conftest and
+fails the job when a policy denies a resource. Nothing here needs a setting or
+a command from you: it runs on every pull request that plans.
+
+How to read a denial. The report of a plan check ends with the line
+`policy: pass`, or with a line `policy: <rule-id>: <address>` for each denial,
+or with `policy: error` when conftest could not run or its result was
+unusable. The
+denial appears in the job summary of the plan check and as a `policy:` line in
+the plan comment. A line holds no attribute value, only the rule and the
+resource address. To see the value, read the Terraform configuration or a local
+plan that the user runs; this runbook never asks you to print a plan value into
+a log. For `policy: error`, re-run the check once, and if it repeats, tell the
+maintainer of this repository, because conftest did not run on the runner.
+
+Where the policies come from. The policies are read from the base commit of the
+pull request, so a change to `policy/` is not used for the plan of the pull
+request that makes it: it applies only after it merges. A pull request that
+changes only `policy/` runs no plan, and `conftest verify` in the
+`Terraform` job tests such a change.
+
+How to fix each rule. The fix is in this repository unless the sentence says
+that a module has no input for it. The module inputs below were read at tag
+`v0.1.0` of `greeter-infra-modules`.
+
+- `dynamodb-deletion-protection`: set `table_deletion_protection` to `true` in
+  the tfvars file of the environment, which feeds `deletion_protection_enabled`
+  of the table.
+- `dynamodb-point-in-time-recovery`: the module `dynamodb-counter` has no input
+  for it and always turns point-in-time recovery on, so the fix is to restore
+  that setting in `greeter-infra-modules`, not in this root.
+- `dynamodb-sse-enabled`: the module `dynamodb-counter` has no input for it and
+  always turns server-side encryption on, so the fix is to restore that setting
+  in `greeter-infra-modules`, not in this root.
+- `kms-key-rotation`: the module `kms-key` has no input for it and always sets
+  `enable_key_rotation` to `true`, so the fix is to restore that setting in
+  `greeter-infra-modules`, not in this root.
+- `log-group-retention`: set `log_retention_days` to a positive number of days
+  in the tfvars file of the environment, which feeds `retention_in_days` of the
+  module `lambda-http-api`.
+- `log-group-kms-key`: pass a KMS key ARN as `kms_key_arn` of the
+  `lambda-http-api` module call in `infra/terraform/greeter-http/main.tf`, which
+  that module gives to both of its log groups.
+- `iam-wildcard-resource`: name the resource in the statement, or, when the
+  action has no resource type, add the action to the allowlist in
+  `policy/plan/iam.rego` in a policy pull request with the reason, and read the
+  allowed actions there.
+- `iam-not-action-or-resource`: replace `NotAction` or `NotResource` in the
+  Allow statement with an explicit `Action` and `Resource`; the modules
+  `lambda-http-api` and `observability` build their statements inside the module
+  and have no input for them, so a statement of a module is changed in
+  `greeter-infra-modules`.
+- `iam-admin-managed-policy`: remove `AdministratorAccess`, `PowerUserAccess` or
+  `IAMFullAccess` from `function_managed_policy_arns` in the tfvars file of the
+  environment, which feeds `managed_policy_arns` of the module
+  `lambda-http-api`, and attach a narrower policy.

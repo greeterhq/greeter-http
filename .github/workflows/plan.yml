@@ -24,13 +24,18 @@
 #   - vars.AWS_PLAN_ROLE_ARN is not set;
 #   - the head's .terraform.lock.hcl differs from the base's (design.md S1);
 #   - a value read from state is malformed;
-#   - the plan fails, or the gate fails (an unapproved stateful destroy).
+#   - the plan fails, or the gate fails (an unapproved stateful destroy);
+#   - a plan policy denies a resource, or the policy check could not run or left
+#     no valid result (policy-on-pull-request design.md D3).
 #
 # Where the plan goes: the repository is public, so the plan's stdout,
 # stderr and JSON go only to files under tmp/ on the runner, never to the
 # log, the summary or an artifact. The summary and the comment get only the
-# gate report (addresses, actions and attribute names). A failed plan logs
-# only its Error: lines, cut and between ::stop-commands:: markers.
+# gate report (addresses, actions and attribute names) and the policy: lines
+# (pass, <rule-id>: <address>, or error; no value). A failed plan logs only its
+# Error: lines, cut and between ::stop-commands:: markers. conftest, installed
+# from the base checkout, checks the plan with the policies of the base checkout
+# and writes only to tmp/.
 #
 # The comment job holds pull-requests: write and nothing else: no id-token, no
 # checkout, no action. It keeps one comment per pull request, found by a
@@ -200,6 +205,13 @@ jobs:
           terraform_version: 1.17.3
           terraform_wrapper: false
 
+      # policy-on-pull-request design.md D2. bin/install-conftest of the base
+      # checkout (the workspace root), never of pr/, before any AWS credential
+      # exists. The binary lands at $RUNNER_TEMP/conftest/conftest.
+      - name: Install conftest
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: bin/install-conftest
+
       - name: Configure AWS credentials (OIDC)
         if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -275,6 +287,39 @@ jobs:
             exit 1
           fi
 
+      # policy-on-pull-request design.md D3 to D6. conftest checks the plan JSON
+      # against the policies of the base checkout, under env -i with only PATH,
+      # HOME and XDG_DATA_HOME (HOME and XDG_DATA_HOME one new empty directory).
+      # Its stdout and stderr go only to tmp/. The step prints nothing and exits 0
+      # on a denial and on an error: tmp/policy-stage.txt holds the result, and the
+      # gate step fails the job, so the report still reaches the comment.
+      - name: Check the plan against the policies
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          json="${GITHUB_WORKSPACE}/tmp/policy-stage.json"
+          err="${GITHUB_WORKSPACE}/tmp/policy-stage.err"
+          result="${GITHUB_WORKSPACE}/tmp/policy-stage.txt"
+          home="$(mktemp -d)"
+          code=0
+          env -i PATH=/usr/bin:/bin HOME="${home}" XDG_DATA_HOME="${home}" "${RUNNER_TEMP}/conftest/conftest" \
+            test --policy "${GITHUB_WORKSPACE}/policy/plan" --output json "${GITHUB_WORKSPACE}/tmp/plan-stage.json" \
+            > "${json}" 2> "${err}" || code=$?
+          rm -rf "${home}"
+          line="policy: error"
+          if [ "${code}" -eq 0 ]; then
+            line="policy: pass"
+          elif [ "${code}" -eq 1 ]; then
+            # Keep a message only when the whole string is at most 300 printable
+            # ASCII characters shaped "<rule-id>: <address>"; a message with a
+            # newline is dropped whole.
+            kept=""
+            if kept="$(/usr/bin/jq -r '.[]?.failures[]?.msg | select(type == "string" and length <= 300 and test("\\A[a-z][a-z0-9-]*: [ -~]+\\z"))' "${json}" 2> /dev/null | LC_ALL=C sort -u)" && [ -n "${kept}" ]; then
+              line="$(printf '%s\n' "${kept}" | sed 's/^/policy: /')"
+            fi
+          fi
+          printf '%s\n' "${line}" > "${result}"
+
       # design.md D7. Every failure leaves approved=false; one fixed summary
       # line says why, with no actor name.
       - name: Look up the approval of a stateful destroy
@@ -340,6 +385,41 @@ jobs:
             bin/tf-plan-check --pull-request "${GITHUB_WORKSPACE}/tmp/plan-stage.json" \
               > "${report}" 2> "${blocked}" || gate=$?
           fi
+          # policy-on-pull-request design.md D3. The result file is valid only as
+          # exactly "policy: pass", exactly "policy: error", or lines that are all
+          # "policy: <rule-id>: <address>". Anything else, or no file, is
+          # "policy: error". The lines go last in the report.
+          policy_file="${GITHUB_WORKSPACE}/tmp/policy-stage.txt"
+          denial_pattern='^policy: [a-z][a-z0-9-]*: [ -~]+$'
+          policy_lines="policy: error"
+          policy_pass=""
+          found=()
+          if [ -f "${policy_file}" ] && [ ! -L "${policy_file}" ]; then
+            while IFS= read -r item || [ -n "${item}" ]; do
+              found+=("${item}")
+            done < "${policy_file}"
+          fi
+          if [ "${#found[@]}" -gt 0 ]; then
+            all_denials=1
+            for item in "${found[@]}"; do
+              # "policy: " is 8 characters, and a message is at most 300.
+              if [ "${#item}" -gt 308 ] || ! LC_ALL=C grep -Eq "${denial_pattern}" <<< "${item}"; then
+                all_denials=""
+              fi
+            done
+            if [ "${#found[@]}" -eq 1 ] && [ "${found[0]}" = "policy: pass" ]; then
+              policy_lines="policy: pass"
+              policy_pass=1
+            elif [ "${#found[@]}" -eq 1 ] && [ "${found[0]}" = "policy: error" ]; then
+              policy_lines="policy: error"
+            elif [ -n "${all_denials}" ]; then
+              policy_lines="$(printf '%s\n' "${found[@]}")"
+            fi
+          fi
+          if [ -s "${report}" ] && [ -n "$(tail -c 1 "${report}")" ]; then
+            echo >> "${report}"
+          fi
+          printf '%s\n' "${policy_lines}" >> "${report}"
           {
             printf '### Terraform plan (stage)\n\n'
             fence="$(fence_for "${report}")"
@@ -359,6 +439,9 @@ jobs:
           printf 'report=%s\n' "${encoded}" >> "$GITHUB_OUTPUT"
           if [ "${gate}" -ne 0 ]; then
             echo "::error::the plan gate of stage failed; the job summary says why"
+          elif [ -z "${policy_pass}" ]; then
+            gate=1
+            echo "::error::the policy check of stage failed; the job summary says why"
           fi
           exit "${gate}"
 
@@ -493,6 +576,13 @@ jobs:
           terraform_version: 1.17.3
           terraform_wrapper: false
 
+      # policy-on-pull-request design.md D2. bin/install-conftest of the base
+      # checkout (the workspace root), never of pr/, before any AWS credential
+      # exists. The binary lands at $RUNNER_TEMP/conftest/conftest.
+      - name: Install conftest
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: bin/install-conftest
+
       - name: Configure AWS credentials (OIDC)
         if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -568,6 +658,39 @@ jobs:
             exit 1
           fi
 
+      # policy-on-pull-request design.md D3 to D6. conftest checks the plan JSON
+      # against the policies of the base checkout, under env -i with only PATH,
+      # HOME and XDG_DATA_HOME (HOME and XDG_DATA_HOME one new empty directory).
+      # Its stdout and stderr go only to tmp/. The step prints nothing and exits 0
+      # on a denial and on an error: tmp/policy-prod.txt holds the result, and the
+      # gate step fails the job, so the report still reaches the comment.
+      - name: Check the plan against the policies
+        if: steps.fork.outputs.fork != 'true' && steps.relevance.outputs.relevant == 'true'
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          json="${GITHUB_WORKSPACE}/tmp/policy-prod.json"
+          err="${GITHUB_WORKSPACE}/tmp/policy-prod.err"
+          result="${GITHUB_WORKSPACE}/tmp/policy-prod.txt"
+          home="$(mktemp -d)"
+          code=0
+          env -i PATH=/usr/bin:/bin HOME="${home}" XDG_DATA_HOME="${home}" "${RUNNER_TEMP}/conftest/conftest" \
+            test --policy "${GITHUB_WORKSPACE}/policy/plan" --output json "${GITHUB_WORKSPACE}/tmp/plan-prod.json" \
+            > "${json}" 2> "${err}" || code=$?
+          rm -rf "${home}"
+          line="policy: error"
+          if [ "${code}" -eq 0 ]; then
+            line="policy: pass"
+          elif [ "${code}" -eq 1 ]; then
+            # Keep a message only when the whole string is at most 300 printable
+            # ASCII characters shaped "<rule-id>: <address>"; a message with a
+            # newline is dropped whole.
+            kept=""
+            if kept="$(/usr/bin/jq -r '.[]?.failures[]?.msg | select(type == "string" and length <= 300 and test("\\A[a-z][a-z0-9-]*: [ -~]+\\z"))' "${json}" 2> /dev/null | LC_ALL=C sort -u)" && [ -n "${kept}" ]; then
+              line="$(printf '%s\n' "${kept}" | sed 's/^/policy: /')"
+            fi
+          fi
+          printf '%s\n' "${line}" > "${result}"
+
       # design.md D7. Every failure leaves approved=false; one fixed summary
       # line says why, with no actor name.
       - name: Look up the approval of a stateful destroy
@@ -633,6 +756,41 @@ jobs:
             bin/tf-plan-check --pull-request "${GITHUB_WORKSPACE}/tmp/plan-prod.json" \
               > "${report}" 2> "${blocked}" || gate=$?
           fi
+          # policy-on-pull-request design.md D3. The result file is valid only as
+          # exactly "policy: pass", exactly "policy: error", or lines that are all
+          # "policy: <rule-id>: <address>". Anything else, or no file, is
+          # "policy: error". The lines go last in the report.
+          policy_file="${GITHUB_WORKSPACE}/tmp/policy-prod.txt"
+          denial_pattern='^policy: [a-z][a-z0-9-]*: [ -~]+$'
+          policy_lines="policy: error"
+          policy_pass=""
+          found=()
+          if [ -f "${policy_file}" ] && [ ! -L "${policy_file}" ]; then
+            while IFS= read -r item || [ -n "${item}" ]; do
+              found+=("${item}")
+            done < "${policy_file}"
+          fi
+          if [ "${#found[@]}" -gt 0 ]; then
+            all_denials=1
+            for item in "${found[@]}"; do
+              # "policy: " is 8 characters, and a message is at most 300.
+              if [ "${#item}" -gt 308 ] || ! LC_ALL=C grep -Eq "${denial_pattern}" <<< "${item}"; then
+                all_denials=""
+              fi
+            done
+            if [ "${#found[@]}" -eq 1 ] && [ "${found[0]}" = "policy: pass" ]; then
+              policy_lines="policy: pass"
+              policy_pass=1
+            elif [ "${#found[@]}" -eq 1 ] && [ "${found[0]}" = "policy: error" ]; then
+              policy_lines="policy: error"
+            elif [ -n "${all_denials}" ]; then
+              policy_lines="$(printf '%s\n' "${found[@]}")"
+            fi
+          fi
+          if [ -s "${report}" ] && [ -n "$(tail -c 1 "${report}")" ]; then
+            echo >> "${report}"
+          fi
+          printf '%s\n' "${policy_lines}" >> "${report}"
           {
             printf '### Terraform plan (prod)\n\n'
             fence="$(fence_for "${report}")"
@@ -652,6 +810,9 @@ jobs:
           printf 'report=%s\n' "${encoded}" >> "$GITHUB_OUTPUT"
           if [ "${gate}" -ne 0 ]; then
             echo "::error::the plan gate of prod failed; the job summary says why"
+          elif [ -z "${policy_pass}" ]; then
+            gate=1
+            echo "::error::the policy check of prod failed; the job summary says why"
           fi
           exit "${gate}"
 

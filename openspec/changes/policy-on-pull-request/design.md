@@ -86,7 +86,9 @@ After `bin/tf-plan-check` writes the report file, the gate reads
 regular file whose lines are one of:
 
 - exactly the one line `policy: pass`;
-- one or more lines that each match `^policy: [a-z][a-z0-9-]*: [ -~]{1,300}$`;
+- one or more lines that each match `^policy: [a-z][a-z0-9-]*: [ -~]+$` and are
+  at most 308 characters (8 for `policy: ` plus the 300-character message cap;
+  BSD grep on macOS rejects `{1,300}`);
 - exactly the one line `policy: error`.
 
 Anything else (the file is absent, is empty, mixes the forms, has a second line
