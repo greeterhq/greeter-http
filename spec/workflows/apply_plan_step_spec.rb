@@ -81,12 +81,16 @@ RSpec.describe 'Apply plan steps' do
 "#{environment}: output reached the log"
       expect(success[:files]).to include(plan_marker)
 
-      { 'init' => %i[init], 'output' => %i[init output], 'plan' => %i[init output plan show] }.each do |command, keys|
+      chain = %i[init output plan show]
+      { 'init' => %i[init], 'output' => %i[init output], 'plan' => chain, 'show' => chain }.each do |command, keys|
         result = run_apply_steps(environment, steps_for(environment, *keys), fakes: { 'FAKE_FAIL' => command })
         expect(result[:exit]).to eq(1), "#{environment}, #{command}: exit #{result[:exit]}"
         expect(leaked(result[:output] + result[:summary], plan_marker, account, 'arn:aws')).to eq([]),
 "#{environment}, #{command}"
         expect(error_line?(result[:output])).to be(true), "#{environment}, #{command}: no ::error:: line"
+        next if command == 'output'
+
+        expect(stop_block(result[:output])[:between]).to include(match(/\A(│ )?Error:/))
       end
       masked = run_apply_steps(environment, steps_for(environment, :init, :output, :plan, :show),
                                fakes: { 'FAKE_FAIL' => 'plan' })
