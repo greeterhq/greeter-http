@@ -880,3 +880,103 @@ that a module has no input for it. The module inputs below were read at tag
   `IAMFullAccess` from `function_managed_policy_arns` in the tfvars file of the
   environment, which feeds `managed_policy_arns` of the module
   `lambda-http-api`, and attach a narrower policy.
+
+## Apply on merge
+
+Turns on `.github/workflows/apply.yml` (change `apply-on-merge`). After a pull
+request that changes the Terraform is merged into `main`, the workflow applies
+the Terraform of the merge commit to stage and then to prod. It runs on a push
+to `main` that changes one of the relevant paths of the plan checks (the service
+root, `bin/tf-plan-check`, `bin/package-lambda`, `.github/workflows/plan.yml`
+and `docs/slos.yaml`), has no manual trigger, and needs nothing from you except
+the approval of prod. It relies on settings that are in place: the environments
+`stage` and `prod` each hold `AWS_DEPLOY_ROLE_ARN` and allow deployments from
+`main` only, `prod` has a required reviewer, and the ruleset `main-protection`
+requires both plan checks with a strict policy.
+
+What runs, in this order in each job, and what stops it with nothing applied:
+
+- The job checks the commit before the merge, checks out the tools (`bin/`,
+  `policy/`) from that commit, and checks out the merge commit into `merge/`.
+  The tools of the previous `main` judge the plan, so a merge cannot change the
+  gate that judges it.
+- It finds the one pull request merged into `main` whose merge commit is this
+  commit, trying up to five times, ten seconds apart. No match, two matches or
+  a re-run stops it.
+- It compares the tree of the merge commit with the tree of the pull request
+  head, and `apply.yml` and the lock file with the previous commit. A merge
+  that changes `apply.yml` or the lock file applies nothing, so put such a
+  change in its own pull request first.
+- It plans `merge/infra/terraform/greeter-http` with the `release_tag` of the
+  state of the environment and `root_ref` set to the merge commit. Nothing of
+  the plan reaches the log; a failed step shows only its `Error:` lines, with
+  ARNs and account numbers replaced by `REDACTED`.
+- Three gates, in this order, all before any apply: the stateful-destroy gate
+  (`bin/tf-plan-check --pull-request`; the label `allow-stateful-destroy` counts
+  only when an admin or maintainer added it last, and not after the merge, so a
+  label added after the merge is ignored), then the policy check (conftest, the
+  same rules as the plan checks, judged by a separate step that fails on
+  anything but `policy: pass`), then the digest check (the plan digest must be
+  the one in the single plan comment of `github-actions[bot]`, which must name
+  the head commit of the pull request).
+- An empty plan writes a notice and applies nothing, and the job succeeds.
+  Otherwise the job applies the saved plan and adds one line to its summary:
+  `Applied <env>: pull request #<number>, plan-digest <digest>.`
+
+Stage applies first, then prod. The prod job needs the stage job, and then waits
+for approval: the reviewer of the `prod` environment approves the run in GitHub
+after reading the stage summary. Later merges queue behind a run that waits for
+that approval, one pending run at a time, until the reviewer approves or
+rejects it.
+
+Reading a stop. Each stop prints one fixed `::error::` line and the job summary
+says more. `no merged pull request into main matches this commit` means the
+push came from no merged pull request, or GitHub did not list it in five tries.
+`this is a re-run; a re-run applies nothing` is the rule that a re-run applies
+nothing, even of a failed job. `the merge commit does not have the tree of the
+pull request head` means the branch was not up to date or the merge changed the
+tree. `the plan gate of <env> failed` and `the policy check of <env> failed` are
+read in the job summary, as in the plan checks. `the plan of <env> is not the
+plan that was reviewed`, `there is not exactly one plan comment by the plan
+workflow`, `the plan comment is not for the head commit of the pull request` and
+`the plan comment has no single plan digest for <env>` come from the digest
+check. `the apply of <env> failed` followed by `Error:` lines is a failed apply.
+
+Recovery. After a failed gate or a digest mismatch nothing is applied. Open a
+new pull request that touches the Terraform and it applies when it merges; its
+plan, made against the real state, also holds the change that did not apply. A
+change to a comment in `infra/terraform/greeter-http/main.tf` is enough.
+There is no manual trigger and a re-run applies nothing. If stage applied and
+prod then failed or was rejected, stage and prod differ until that next merge
+applies both.
+
+A change the CD roles lack permission for fails at the apply, not at a gate,
+because no gate reads IAM. The fix is an IAM change in `infra/terraform/shared`
+(see "Apply a change to the CD policies"), made in its own pull request, and a
+partial apply is possible: the next merge plans from the real state.
+
+Before you merge a Terraform pull request. If an earlier apply is still running
+or waiting for the prod approval, the pull request was planned against state
+that lacks it, and its digest check can fail after it merges. Let the earlier apply
+finish, update the branch of the pull request so that it is planned again, and
+only then merge.
+
+Releases. Merge and apply an infrastructure change before you tag a release that
+needs it. A release tag cut before an infrastructure merge that was applied has
+a root without that merge, so its CD plan reads the difference as a revert and
+fails the release gate with `apply from main first (runbook)`, which is
+misleading here; nothing is applied, and the way out is a new tag cut from a
+commit that holds the merge. The same happens to `restore-stage` when an apply
+on merge runs while a release is in its gate, k6 or ZAP jobs: its plan fails its
+gate and stage stays on the failed release with the run red. `cd.yml` is not
+changed.
+
+One maintainer. The plan comment is written by `github-actions[bot]`, which is
+the token of any workflow in this repository, so anyone who can push a branch
+can forge it; keep write access small. While there is one maintainer, the prod
+approval is a deliberate pause and not a second person's review. The setting
+"prevent self-review" on `prod` stays off, because it would block every prod
+apply of the maintainer's own merge, and a required review rule for
+`.github/workflows/`, `bin/` and `policy/` stays off, because it would block
+every pull request. Turn both on when a second maintainer joins. A merge queue makes every run fail
+closed, because its merge commit matches no pull request.

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Fake curl for the apply-on-merge specs: logs the call and fails. The specs
+# reach neither AWS nor GitHub, and the runner raises when this was called.
+echo "curl $*" >> "$FAKE_TOOL_LOG"
+echo "fake curl: not available in these specs" >&2
+exit 1

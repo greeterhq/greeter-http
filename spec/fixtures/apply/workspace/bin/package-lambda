@@ -1,0 +1,15 @@
+#!/bin/sh
+# Fake bin/package-lambda of the tools checkout. Logs its arguments, prints a
+# line with FAKE_MARKER on both streams, writes the zip named by its second
+# argument, and with FAKE_PACKAGE_FAIL set prints an `Error:` line holding an
+# ARN and an account number (123456789012, a made-up value) and exits 1.
+echo "package-lambda $*" >> "$FAKE_TOOL_LOG"
+echo "packaged stdout-${FAKE_MARKER}"
+echo "stderr-${FAKE_MARKER}" >&2
+if [ -n "$FAKE_PACKAGE_FAIL" ]; then
+  echo "Error: no release for arn:aws:iam::123456789012:role/greeter-http-cd-stage, account 123456789012" >&2
+  echo "  detail-${FAKE_MARKER}" >&2
+  exit 1
+fi
+if [ -n "$2" ]; then printf 'fake zip\n' > "$2"; fi
+exit 0

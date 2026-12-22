@@ -1,0 +1,5 @@
+#!/bin/sh
+# Fake sleep for the apply-on-merge specs: logs its arguments and returns at
+# once, so no spec waits.
+echo "sleep $*" >> "$FAKE_TOOL_LOG"
+exit 0

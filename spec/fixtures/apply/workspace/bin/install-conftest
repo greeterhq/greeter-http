@@ -1,0 +1,5 @@
+#!/bin/sh
+# Fake bin/install-conftest of the tools checkout. The runner puts the stub
+# conftest at $RUNNER_TEMP/conftest/conftest before any step runs.
+echo "install-conftest $*" >> "$FAKE_TOOL_LOG"
+exit 0

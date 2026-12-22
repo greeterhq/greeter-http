@@ -1,0 +1,10 @@
+#!/bin/sh
+# Fake bin/tf-plan-check of the tools checkout, copied into the temporary
+# workspace by spec/support/apply_step_runner.rb. Logs its arguments to
+# FAKE_TOOL_LOG, prints a report that ends with the digest line, prints
+# FAKE_BLOCKED (when set) on stderr and exits FAKE_GATE_EXIT (default 0).
+echo "tf-plan-check $*" >> "$FAKE_TOOL_LOG"
+echo "plan-check: ${FAKE_COUNTS:-import 0, add 0, change 1, destroy 0}"
+echo "plan-digest: ${FAKE_DIGEST}"
+if [ -n "$FAKE_BLOCKED" ]; then printf '%s\n' "$FAKE_BLOCKED" >&2; fi
+exit "${FAKE_GATE_EXIT:-0}"

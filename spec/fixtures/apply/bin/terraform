@@ -1,0 +1,96 @@
+#!/bin/sh
+# Fake terraform for the apply-on-merge specs. Logs "terraform ARGS" to
+# FAKE_TOOL_LOG. FAKE_FAIL names the command that fails (init, output, plan,
+# show or apply).
+# - Every command except `output` prints a line with FAKE_MARKER on stdout and
+#   one on stderr, so a spec can show that no output reaches the log.
+# - `output -raw release_tag` prints FAKE_RELEASE_TAG, `output -raw root_ref`
+#   prints FAKE_ROOT_REF; the marker goes to stderr only.
+# - `plan` writes the -out file. `show -json` prints a plan JSON with the
+#   marker in a value. `apply` ends with "Apply complete!".
+# - The failing command prints, on stdout, an `Error:` line holding an ARN and
+#   an account number (123456789012, a made-up value), a detail line with the
+#   marker, and on stderr a `│ Error:` line of more than 300 characters that
+#   also holds the ARN, and a detail line with the marker. It exits 1. Like
+#   the real terraform, it colours `Error:` even in a file, unless -no-color
+#   is given.
+echo "terraform $*" >> "$FAKE_TOOL_LOG"
+command=""
+name=""
+out=""
+next_is_out=""
+for arg in "$@"; do
+  if [ -n "$next_is_out" ]; then
+    out="$arg"
+    next_is_out=""
+    continue
+  fi
+  case "$arg" in
+    -out=*) out="${arg#-out=}" ;;
+    -out) next_is_out=1 ;;
+    -*) ;;
+    *)
+      if [ -z "$command" ]; then
+        command="$arg"
+      elif [ "$command" = "output" ]; then
+        name="$arg"
+      fi
+      ;;
+  esac
+done
+
+if [ -n "$FAKE_FAIL" ] && [ "$FAKE_FAIL" = "$command" ]; then
+  error="Error:"
+  case " $* " in
+    *" -no-color "*) ;;
+    *) error="$(printf '\033[1m\033[31mError:\033[0m')" ;;
+  esac
+  echo "${error} AccessDenied: arn:aws:sts::123456789012:assumed-role/greeter-http-cd-stage/session, account 123456789012"
+  echo "  on main.tf line 1: detail-stdout-${FAKE_MARKER}"
+  headline=""
+  i=0
+  while [ "$i" -lt 40 ]; do
+    headline="${headline}HEADLINE-"
+    i=$((i + 1))
+  done
+  echo "│ ${error} ${headline} arn:aws:iam::123456789012:role/greeter-http-cd-stage" >&2
+  echo "│   detail-stderr-${FAKE_MARKER}" >&2
+  exit 1
+fi
+
+case "$command" in
+  init)
+    echo "Terraform has been successfully initialized! stdout-${FAKE_MARKER}"
+    echo "Warning: stderr-${FAKE_MARKER}" >&2
+    exit 0
+    ;;
+  output)
+    echo "stderr-${FAKE_MARKER}" >&2
+    case "$name" in
+      release_tag) printf '%s' "$FAKE_RELEASE_TAG"; exit 0 ;;
+      root_ref) printf '%s' "$FAKE_ROOT_REF"; exit 0 ;;
+    esac
+    echo "fake terraform: unknown output $name" >&2
+    exit 1
+    ;;
+  plan)
+    if [ -n "$out" ]; then printf 'fake plan\n' > "$out"; fi
+    echo "Plan: 0 to add, 1 to change, 0 to destroy. stdout-${FAKE_MARKER}"
+    echo "Warning: stderr-${FAKE_MARKER}" >&2
+    exit 0
+    ;;
+  show)
+    printf '{"format_version":"1.2","resource_changes":[],"variables":{"m":{"value":"%s"}}}\n' "$FAKE_MARKER"
+    echo "Warning: stderr-${FAKE_MARKER}" >&2
+    exit 0
+    ;;
+  apply)
+    echo "aws_lambda_function.fake: Modifying... stdout-${FAKE_MARKER}"
+    echo "Apply complete! Resources: 0 added, 1 changed, 0 destroyed."
+    echo "Warning: stderr-${FAKE_MARKER}" >&2
+    exit 0
+    ;;
+esac
+
+echo "fake terraform: unsupported command $command" >&2
+exit 1

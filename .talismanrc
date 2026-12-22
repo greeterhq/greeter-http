@@ -1,4 +1,32 @@
 fileignoreconfig:
+- filename: openspec/specs/apply-on-merge/spec.md
+  checksum: a8d9b90152aaa878bc2fa4e66ab8c826e2d27858ed764f9da4bea51e3db73ad7
+- filename: .github/workflows/apply.yml
+  checksum: f6f02a03900065a75eecbe58e75597fa523aaacb9b3e2ddab42172137f5ed4ab
+- filename: spec/workflows/apply_workflow_spec.rb
+  checksum: c042fa34c4682b06ae4909ed0c34a693cd30acdfceabc7c1fa44146efb651324
+- filename: spec/workflows/apply_gate_steps_spec.rb
+  checksum: 7ca455f84d0c25108cd56d1c4c27f4958ca4c5aa24dad4fc27a7a520ca7d8b6e
+- filename: spec/support/apply_step_runner.rb
+  checksum: 856dcd52743e2c4cab1c18136c4726ea8f0f07e1cf802c16375d7735b2c038a2
+- filename: spec/docs/apply_on_merge_runbook_spec.rb
+  checksum: 6d394f91c005a252336a78318945b8bf2be209f7b134eb5ad16ca505ea0d9e06
+- filename: spec/workflows/apply_plan_step_spec.rb
+  checksum: 80fceb0914e5cccaf9af4e8963025636a5677c3bc17e5375f4f038568b864990
+- filename: spec/workflows/apply_step_spec.rb
+  checksum: 30339e0d8057176170fd9bd9149d8bb11e6cc8887ab292d08405887fb3d6696b
+- filename: spec/support/apply_expressions.rb
+  checksum: 74271a9ee0a47dfb49db5a807570fabc09a276f33f455e53f41ff18636257f07
+- filename: openspec/changes/apply-on-merge/specs/apply-on-merge/spec.md
+  checksum: 38e6b359dcf6bb1e7fa3d5775058294185f1f7279b84917a877bf58e234a3fee
+- filename: spec/support/apply_workflow_reader.rb
+  checksum: 708ef416c34f127b35383dd86a3d0f4ac2738e93b22eb451c37c9448bcd100f3
+- filename: spec/support/apply_workspace.rb
+  checksum: d1a8bfbb41f9a36faf6f367def9260dc0226c1035aa045b1fd07236906f21b57
+- filename: openspec/changes/apply-on-merge/tasks.md
+  checksum: eea6aacc67440f608981196b6efde76cccb2e6c8dd828ffe4131cce2a21f5e99
+- filename: openspec/changes/apply-on-merge/design.md
+  checksum: 9b841912cb36ab9be3e793f79493567833ff45209109ce448431dd395d061b98
 - filename: spec/workflows/plan_policy_step_spec.rb
   checksum: cf99a529633ec2fc63e80f32f183a62c5528ce0d99a45572ca3f4b537637a7f5
 - filename: spec/support/policy_step_runner.rb
@@ -226,7 +254,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: 07b201e4a57061e8802d9f6de5146e5c841264526025a1cb49716108a7823bb8
+  checksum: 789ebc717ede9b2e2f510f14631e844f3805f73b3b904e8d514f36b3d398e34e
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars
