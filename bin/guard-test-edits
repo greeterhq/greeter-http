@@ -6,17 +6,33 @@
 #    "tool_input":{"path":"...", ...}}            (execute_bash: {"command":"..."})
 # Exit 0 allows the call. Exit 2 blocks it and Kiro shows our stderr to the agent.
 #
-# Protected paths: spec/, features/, .kiro/hooks/ and this script.
+# Protected paths: spec/, features/, .kiro/hooks/, Terraform tests, Rego tests
+# (policy/**/*_test.rego), this script and bin/agent-stop-check.
 #   * File tools (fs_write, str_replace, fs_append, delete_file, smart_relocate,
-#     semantic_rename): blocked when any path argument is protected.
+#     semantic_rename): blocked when any path argument is protected, and blocked
+#     whatever the flag when a path argument holds a backslash (a JSON escape can
+#     hide a protected path from the text match). A leading "tool::" is removed from
+#     the tool name first.
+#   * createHook: blocked while the guard is closed or expired, by tool name alone;
+#     blocked at any time when the payload names the flag. The log target is "-".
 #   * execute_bash: blocked when ONE simple command both writes (redirect, tee,
 #     sed -i, mv, cp, rm, touch, git checkout/restore/apply, File.write, rubocop -A ...)
 #     and names a protected path. This is a heuristic backstop for the obvious
-#     routes, not a sandbox.
+#     routes, not a sandbox. A shell write it does not see, for example a script
+#     that writes under spec/, is caught at the end of the turn by
+#     bin/agent-stop-check, not before it happens.
 #
 # The user opens the gate by creating tmp/allow-test-edits in THEIR OWN terminal for
-# the test-writing step, and removes it afterwards. The agent can never create or
-# remove that file: any tool call that names it is blocked, flag or no flag.
+# the test-writing step, and removes it afterwards. The opening expires: the flag
+# counts as open only while it is a regular file (not a symlink) that is less than
+# 240 minutes old; after that the user must run tests-open again. This script never
+# creates, touches or deletes the flag. The agent can never create or remove it
+# either: any tool call that names it is blocked, flag or no flag.
+#
+# "bin/guard-test-edits --changed" does not read stdin. It lists, one per line, each
+# protected path with an uncommitted change (staged, unstaged, deleted, renamed or
+# untracked), using the same pattern as hook mode. Exit 0 when git worked, 1 when it
+# failed. Paths are printed with control characters replaced by "?".
 #
 # Every decision is appended to tmp/guard.log (tab separated: time, tool, decision,
 # reason, target), so "did the guard fire?" can always be answered from the log.
@@ -25,13 +41,34 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 0
 FLAG=tmp/allow-test-edits
 LOG=tmp/guard.log
+OPEN_MINUTES=240
+
+PRE='[^[:alnum:]_-]'
+PROT_DIRS="(spec|features|infra/terraform/[a-z0-9-]+/tests)/|\\.kiro/hooks/|bin/guard-test-edits|bin/agent-stop-check|policy/([^/]+/)*[^/]*_test\\.rego"
+PROT="${PRE}(${PROT_DIRS})"
+PATH_RE="(^|/)(${PROT_DIRS})"
+
+if [ "${1:-}" = "--changed" ]; then
+  work=$(mktemp "${TMPDIR:-/tmp}/guard-changed.XXXXXX") || exit 1
+  trap 'rm -f "$work"' EXIT
+  if ! git --no-optional-locks -c core.fsmonitor=false status --porcelain=v1 -z --no-renames -uall > "$work" 2> /dev/null; then
+    echo "guard-test-edits: git status failed" >&2
+    exit 1
+  fi
+  while IFS= read -r -d '' entry; do
+    changed_path=${entry:3}
+    if [[ $changed_path =~ $PATH_RE ]]; then
+      clean=$(printf '%s' "$changed_path" | LC_ALL=C tr '\000-\037\177' '?')
+      printf '%s\n' "$clean"
+    fi
+  done < "$work"
+  exit 0
+fi
+
 payload=$(cat)
 
 tool=$(printf '%s' "$payload" | grep -oE '"tool_name"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed -E 's/.*:[[:space:]]*"([^"]*)"$/\1/')
-
-PRE='[^[:alnum:]_-]'
-PROT_DIRS="(spec|features|infra/terraform/[a-z0-9-]+/tests)/|\\.kiro/hooks/|bin/guard-test-edits"
-PROT="${PRE}(${PROT_DIRS})"
+tool=${tool#tool::}
 
 audit() { # decision reason target
   mkdir -p tmp 2>/dev/null
@@ -49,24 +86,56 @@ allow() { # reason target
   exit 0
 }
 
+# open, expired or absent. A symlink counts as absent; find reads the age.
+flag_state() {
+  if [ -f "$FLAG" ] && [ ! -L "$FLAG" ]; then
+    if [ -n "$(find "$FLAG" -mmin "-${OPEN_MINUTES}" 2>/dev/null)" ]; then
+      echo open
+    else
+      echo expired
+    fi
+  else
+    echo absent
+  fi
+}
+
 GATE_MSG="tests, the guard and the hook config are read-only for the agent. The user opens the gate by running 'touch tmp/allow-test-edits' in their own terminal for the test-writing step (and removing it afterwards)."
 FLAG_MSG="tmp/allow-test-edits can only be created or removed by the user, in their own terminal. The agent must not touch it."
+EXPIRED_MSG="the guard was opened more than ${OPEN_MINUTES} minutes ago and has expired. The user must run tests-open again."
+ESCAPED_MSG="a path argument with a backslash is not accepted, because a JSON escape can hide a protected path."
 
 case "$tool" in
   fs_write | str_replace | fs_append | delete_file | smart_relocate | semantic_rename)
     paths=$(printf '%s' "$payload" |
       grep -oE '"(path|file_path|targetFile|sourcePath|destinationPath)"[[:space:]]*:[[:space:]]*"[^"]*"' |
       sed -E 's/^"[^"]*"[[:space:]]*:[[:space:]]*"(.*)"$/\1/')
+    if printf '%s\n' "$paths" | grep -q '\\'; then
+      block "escaped path" "$(printf '%s' "$paths" | head -1)" "$ESCAPED_MSG"
+    fi
     [ -z "$paths" ] && allow "no path argument" "-"
     if printf '%s\n' "$paths" | grep -qE '(^|/)allow-test-edits$'; then
       block "agent touched the flag" "$(printf '%s' "$paths" | head -1)" "$FLAG_MSG"
     fi
-    if printf '%s\n' "$paths" | grep -qE "(^|/)(${PROT_DIRS})"; then
-      target=$(printf '%s\n' "$paths" | grep -E "(^|/)(${PROT_DIRS})" | head -1)
-      [ -f "$FLAG" ] && allow "protected path, flag present" "$target"
-      block "protected path, no flag" "$target" "$GATE_MSG"
+    if printf '%s\n' "$paths" | grep -qE "$PATH_RE"; then
+      target=$(printf '%s\n' "$paths" | grep -E "$PATH_RE" | head -1)
+      case "$(flag_state)" in
+        open) allow "protected path, flag present" "$target" ;;
+        expired) block "protected path, flag expired" "$target" "$EXPIRED_MSG" ;;
+        *) block "protected path, no flag" "$target" "$GATE_MSG" ;;
+      esac
     fi
     allow "unprotected path" "$(printf '%s' "$paths" | head -1)"
+    ;;
+
+  createHook)
+    if printf '%s' "$payload" | grep -aqF 'allow-test-edits'; then
+      block "agent touched the flag" "-" "$FLAG_MSG"
+    fi
+    case "$(flag_state)" in
+      open) allow "protected tool, flag present" "-" ;;
+      expired) block "protected tool, flag expired" "-" "$EXPIRED_MSG" ;;
+      *) block "protected tool, no flag" "-" "$GATE_MSG" ;;
+    esac
     ;;
 
   execute_bash | run_command)
@@ -85,8 +154,11 @@ case "$tool" in
     writes="${writes}(File\\.(write|binwrite|delete|unlink|rename)|FileUtils\\.[a-z_]+)${seg}${PROT}|"
     writes="${writes}\\brubocop\\b${seg}[[:space:]](-A|-a|--auto-correct|--auto-correct-all)\\b${seg}${PROT}"
     if printf '%s' "$cmd" | grep -qE "$writes"; then
-      [ -f "$FLAG" ] && allow "shell write to protected path, flag present" "$cmd"
-      block "shell write to protected path, no flag" "$cmd" "$GATE_MSG"
+      case "$(flag_state)" in
+        open) allow "shell write to protected path, flag present" "$cmd" ;;
+        expired) block "shell write to protected path, flag expired" "$cmd" "$EXPIRED_MSG" ;;
+        *) block "shell write to protected path, no flag" "$cmd" "$GATE_MSG" ;;
+      esac
     fi
     allow "no protected write" "$cmd"
     ;;

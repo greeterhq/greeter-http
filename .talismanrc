@@ -1,4 +1,18 @@
 fileignoreconfig:
+- filename: openspec/specs/agent-test-guard/spec.md
+  checksum: b897976346b78eb2ddb8a61d34a86bb2220e2ebed9dd3f1e261d00f3e5e40539
+- filename: bin/agent-stop-check
+  checksum: 7b4ac65b47453bcf2c9bcc2c63d68225b7d0278a5c5daf0af4723b0a50154363
+- filename: spec/bin/agent_stop_check_suite_spec.rb
+  checksum: 6af722de92b0d5bbe4e1f8e784950281481e5cd98e1f1d0778d669a0f803f99d
+- filename: spec/support/guard_sandbox.rb
+  checksum: f56ac298034fa22fa3b32683f14c0ded67cd58e99a639518074da8f0b5fed1c1
+- filename: openspec/changes/guard-and-hook-output/design.md
+  checksum: 52437e8fc774e2d16b660f4652951555c90e01f4825182452ebad4822dd357f2
+- filename: openspec/changes/guard-and-hook-output/specs/agent-test-guard/spec.md
+  checksum: 3b418809abea232f3e50b4addbe2b6d0cf0aac34e0c5d093d33eb0a0803dfc52
+- filename: openspec/changes/guard-and-hook-output/tasks.md
+  checksum: 2e5f0ee5b728ceb42947d122c27576c1fbbcbbf5a572af7bf844ac56bd6845f7
 - filename: spec/bin/tf_plan_check_release_function_spec.rb
   checksum: 75484b2f1e51bff7fc459aaff72d84bd3da6c77c187983e931eb8e7106f701be
 - filename: spec/workflows/cd_ci_check_spec.rb
