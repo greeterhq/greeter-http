@@ -39,22 +39,22 @@ Test files to write, all new. Each uses the helper of 1.1, runs copies of the sc
 in a temporary git repository, puts stub `bundle` and `openspec` first on `PATH`, sets
 an old flag time with `File.utime` and never waits.
 
-- [ ] 1.1 `spec/support/guard_sandbox.rb`: the helper of design.md "Test design"
+- [x] 1.1 `spec/support/guard_sandbox.rb`: the helper of design.md "Test design"
   (repository with `.gitignore` for `tmp/`, committed copies of both scripts, git
   configured not to read the user's settings, stub directory with canned output and
   status, a log of stub calls, a method that sets the age of the flag, a runner that
   starts scripts as `bash <path>`). It has no examples.
-- [ ] 1.2 `spec/bin/guard_test_edits_expiry_spec.rb`, requirement "The opening of the
+- [x] 1.2 `spec/bin/guard_test_edits_expiry_spec.rb`, requirement "The opening of the
   guard expires": 230 minutes keeps it open, 250 blocks a file tool, 250 blocks a
   shell write (both reasons from the log), the expired flag is left in place with its
   old time, a symlink to a fresh file is not an open flag (S4). 5 examples.
-- [ ] 1.3 `spec/bin/guard_test_edits_changed_spec.rb`, requirement "A changed mode
+- [x] 1.3 `spec/bin/guard_test_edits_changed_spec.rb`, requirement "A changed mode
   lists protected paths with uncommitted changes": untracked file in a new directory,
   deleted file, staged and unstaged, rename, path with a space, unprotected changes,
   clean tree, one pattern for both modes, no wait for stdin (a pipe never written, with
   a 5 second timeout), repository config with `core.fsmonitor` set to a script that
-  creates a marker file (S3), git failing (stub `git` exits 128). 11 examples.
-- [ ] 1.4 `spec/bin/guard_test_edits_protection_spec.rb`, requirement "The guard
+  creates a marker file (S3), git failing (stub `git` exits 128). 11 examples, and one without a tag: the git index is not written.
+- [x] 1.4 `spec/bin/guard_test_edits_protection_spec.rb`, requirement "The guard
   protects the stop check, Rego tests and createHook": Rego test at two depths, other
   Rego file, the stop check script by file tool and by shell write, the `tool::`
   prefix for `smart_relocate` and `semantic_rename`, `createHook` closed and expired
@@ -65,13 +65,13 @@ an old flag time with `File.utime` and never waits.
   not trust escaped paths": raw payloads with `spec\/a_spec.rb` and
   `\u0073pec/a_spec.rb`, flag absent and fresh (S2); the raw JSON is built as a string,
   not with `JSON.generate`, which would not write the escapes. 9 examples.
-- [ ] 1.5 `spec/bin/agent_stop_check_guard_spec.rb`, requirements "A protected change
+- [x] 1.5 `spec/bin/agent_stop_check_guard_spec.rb`, requirements "A protected change
   made while the guard was closed is reported" (7 examples: closed, expired, report printed before the suite starts, change
   made by a script after the guard allowed `cd spec && echo probe > guard_probe_b.txt`,
   25 paths cut to 10, clean tree, git failing) and "An open guard is reported in one line" (3 examples: open with changes,
   minutes left for a 100-minute-old flag, line kept on failure). Each example also
-  checks that the flag's file name is not in the output. 10 examples.
-- [ ] 1.6 `spec/bin/agent_stop_check_suite_spec.rb`, requirements "The suite runs in
+  checks that the flag's file name is not in the output. 10 examples, and one without a tag: a symlink flag (S4).
+- [x] 1.6 `spec/bin/agent_stop_check_suite_spec.rb`, requirements "The suite runs in
   order and stops at the first failure" (3: order, arguments and output files; first
   failure stops; two runs at once with no temporary file left), "A passing run prints
   one totals line" (1), "A failure prints a short result on stderr" (7: a load error with no failing example; rspec with 25
@@ -82,12 +82,12 @@ an old flag time with `File.utime` and never waits.
   symlinked `tmp/agent-stop-check`; S4, S5) and "Printed paths and output lines are
   plain text" (2: a file name with an escape character, a newline plus a forged
   `Guard open` line, `%s`, `$(touch marker)`, a backtick and a leading `-`; a stub
-  rspec line with an escape and a carriage return; S1). 16 examples.
-- [ ] 1.7 `spec/bin/agent_stop_hook_spec.rb`, requirement "The stop hook runs the
+  rspec line with an escape and a carriage return; S1). 16 examples, and one without a tag: a symlinked `tmp` (S4).
+- [x] 1.7 `spec/bin/agent_stop_hook_spec.rb`, requirement "The stop hook runs the
   check": the hook entry (trigger, timeout, command with the `source` line built from
   `.ruby-version`), both scripts executable with the `#!/usr/bin/env bash` first line,
   and the text scan for `jq`, GNU-only options and bash 4 syntax. 3 examples.
-- [ ] 1.8 Run the new files and show them red for the right reason, with the output in
+- [x] 1.8 Run the new files and show them red for the right reason, with the output in
   a file under `/tmp`: `bundle exec rspec spec/bin/guard_test_edits_expiry_spec.rb
   spec/bin/guard_test_edits_changed_spec.rb spec/bin/guard_test_edits_protection_spec.rb
   spec/bin/agent_stop_check_guard_spec.rb spec/bin/agent_stop_check_suite_spec.rb
@@ -99,7 +99,7 @@ an old flag time with `File.utime` and never waits.
   distort it to make it fail. Then run
   `bundle exec rspec spec/bin/guard_test_edits_spec.rb > /tmp/existing.txt 2>&1` and
   check that it passes.
-- [ ] 1.9 The user commits the red tests (`test(guard-and-hook-output): red`) before
+- [x] 1.9 The user commits the red tests (`test(guard-and-hook-output): red`) before
   group 2 starts. The agent does not commit.
 
 ## 2. Implementation

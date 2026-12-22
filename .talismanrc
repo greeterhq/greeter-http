@@ -1,4 +1,8 @@
 fileignoreconfig:
+- filename: spec/bin/agent_stop_check_suite_spec.rb
+  checksum: 6af722de92b0d5bbe4e1f8e784950281481e5cd98e1f1d0778d669a0f803f99d
+- filename: spec/support/guard_sandbox.rb
+  checksum: f56ac298034fa22fa3b32683f14c0ded67cd58e99a639518074da8f0b5fed1c1
 - filename: openspec/changes/guard-and-hook-output/design.md
   checksum: 52437e8fc774e2d16b660f4652951555c90e01f4825182452ebad4822dd357f2
 - filename: openspec/changes/guard-and-hook-output/specs/agent-test-guard/spec.md
