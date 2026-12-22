@@ -479,7 +479,7 @@ after approval for prod:
 2. plans the root at the release commit with `<env>.tfvars`, the zip,
    `release_tag` and `root_ref`;
 3. gates the plan with `bin/tf-plan-check --release`, which passes only an
-   update of the function, and writes its output to the job summary;
+   update of the function's code, and writes its output to the job summary;
 4. applies exactly that saved plan, and smoke-tests the root's `api_endpoint`
    output.
 
@@ -603,7 +603,8 @@ Medium or higher finding. How to read a result, accept a risk and renew it:
   `--ignore`, no `continue-on-error` and no `if:`. Run it locally with
   `bin/security-scan` (missing scanners are skipped unless you set `STRICT=1`).
 - **Release gate.** Only the `release` job in `ci.yml` sends the `deploy-release`
-  dispatch, and it needs `Security Test`. `cd.yml` does not check CI itself.
+  dispatch, and it needs `Security Test`. `cd.yml` then waits for the whole CI run
+  of the tag, Contract Test included, and deploys only when it succeeded.
 - **Dependabot** (`.github/dependabot.yml`) opens weekly PRs for bundler and
   GitHub Actions, minor and patch grouped, label `dependencies`. It ignores
   `greeterhq/greeter-acceptance*`: re-pin the acceptance suite by hand, changing

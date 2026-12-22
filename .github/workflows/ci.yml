@@ -23,6 +23,7 @@
 #                                            needs: lint
 #   release     – on v* tags only: builds and publishes the Lambda zip, then
 #                 fires a "deploy-release" dispatch so CD deploys THIS artifact.
+#                 CD waits for this whole run (contract included) to succeed.
 #                 needs: perf, functional, spec-gate, security
 #
 # Separately, on a repository_dispatch "greeter-core-released" event (sent by
@@ -597,7 +598,10 @@ jobs:
 # openapi.yaml is its own asset (D8). `gh release create` creates the release
 # as a draft, attaches the four dist/ files and only then publishes it, so the
 # release works with release immutability (D11). CD deploys the zip with
-# Terraform, and the deploy-release dispatch stays the last step.
+# Terraform, and the deploy-release dispatch stays the last step: CD waits for
+# this whole run to complete (up to 15 minutes) and deploys only when its
+# conclusion is success, so this run ends seconds after the dispatch. Contract
+# Test is not a dependency of this job, but CD still requires it to pass.
 # ═════════════════════════════════════════════════════════════════════════════
   release:
     name: Release HTTP artifact
@@ -732,7 +736,9 @@ jobs:
 
       # Hand off to the CD workflow: the release is published, so tell CD to
       # deploy THIS tag's artifact (build-once, deploy-the-same-bytes). CD
-      # listens for repository_dispatch type "deploy-release".
+      # listens for repository_dispatch type "deploy-release". This step stays
+      # the last of the job: CD waits for this whole run to succeed, and the
+      # run cannot complete before the job does.
       #
       # NOTE: a dispatch sent with the default GITHUB_TOKEN does NOT trigger
       # another workflow (GitHub suppresses recursive workflow triggers from

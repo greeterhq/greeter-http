@@ -554,7 +554,24 @@ that passed in prod and `<failed>` the tag to roll back. `TFR` below is
    Check: the gate exits 0, lists only the function's update, and its
    `lambda source_code_hash` equals the hash from step 2.
    If it fails: do not apply. Read each line the gate prints; a roll-back must
-   change only the function's code.
+   change only the function's code. A line that ends
+   `settings change only through apply on merge (runbook)` means the root at
+   `<failed>` lacks a function setting that was merged and applied after that
+   release, and the plan would revert it. Do steps 1 to 3 again with the root at
+   the newest `main` commit whose `apply.yml` run applied to prod, in place of
+   `<failed>`. Find that commit and check its prod job:
+   `gh run list --repo greeterhq/greeter-http --workflow apply.yml --branch main --status success --limit 1 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"'`
+   prints the run id and the commit (`<applied>`), and
+   `gh run view <run id> --repo greeterhq/greeter-http --json jobs --jq '.jobs[] | select(.name == "Apply (prod)") | .conclusion'`
+   must print `success`. Then replace the root:
+   `git worktree remove "$PWD/tmp/rollback-root"`,
+   `git fetch origin main` and
+   `git worktree add --detach "$PWD/tmp/rollback-root" <applied>`, and run the
+   whole of this step again: `init` first, because the new worktree has no
+   `.terraform`, then the plan and the gate. `root_ref` is then `<applied>`. Stage
+   uses the same way out when `restore-stage` is refused, with `stage` for
+   `prod` in the commands, in the backend and variable files and in the job name
+   `Apply (stage)`.
 
 4. Apply the gated plan: `TFR apply "$PWD/tmp/prod.tfplan"`, then
    `bin/smoke` with `GREETER_BASE_URL` set to `$(TFR output -raw api_endpoint)`.
@@ -572,14 +589,14 @@ that passed in prod and `<failed>` the tag to roll back. `TFR` below is
 
 ### A release that needs another change
 
-Release mode passes only an update of the function and turning the table's
+Release mode passes only an update of the function's code and turning the table's
 deletion protection on. A release that needs any other change (an alarm, SNS,
 logs, the API, the canary, KMS or IAM) fails the gate in `deploy-stage`, with
 `apply from main first (runbook)` on each line, and nothing is applied. Ship it
 in two steps: merge the change, plan it from `main` with `TF` for each
 environment, gate it (`bin/tf-plan-check` in adoption mode where it applies,
 otherwise by eye), and apply it. Only then tag the release, whose CD plan then
-holds only the function's update.
+holds only the function's code update.
 
 ### Fixing a bad release
 
@@ -962,14 +979,38 @@ finish, update the branch of the pull request so that it is planned again, and
 only then merge.
 
 Releases. Merge and apply an infrastructure change before you tag a release that
-needs it. A release tag cut before an infrastructure merge that was applied has
-a root without that merge, so its CD plan reads the difference as a revert and
-fails the release gate with `apply from main first (runbook)`, which is
-misleading here; nothing is applied, and the way out is a new tag cut from a
-commit that holds the merge. The same happens to `restore-stage` when an apply
-on merge runs while a release is in its gate, k6 or ZAP jobs: its plan fails its
-gate and stage stays on the failed release with the run red. `cd.yml` is not
-changed.
+needs it. A release tag cut before a merged function setting (memory size,
+timeout, environment, layers or role) has a root without that setting, so its CD
+plan reads the difference as a revert and fails the release gate with a line
+that ends `settings change only through apply on merge (runbook)`; nothing is
+applied, and the way out is a new tag cut from a commit that holds the merge. A
+tag cut before any other infrastructure merge (an alarm, SNS, logs) still fails
+the gate with `apply from main first (runbook)`, and has the same way out. The
+same happens to `restore-stage` when an apply on merge runs while a release is
+in its gate, k6 or ZAP jobs: its plan fails its gate with the same line, nothing
+is applied, and stage stays on the failed release with the run red. "Roll back
+prod" gives the way out for a root that lacks an applied setting.
+
+When CD stops at the CI check. The `resolve` job of `cd.yml` waits up to 15
+minutes for the CI run of the release and stops, with nothing deployed, on one
+of four messages: `the CI run of this release was not found`, `the CI run of
+this release did not succeed`, `the CI run of this release did not finish in 15
+minutes` and `could not read the CI run of this release`. The whole run counts,
+so a failed Contract Test stops the release too. After "did not succeed", open
+the CI run of the tag, read the failing job, and re-run the failed jobs. After
+"was not found", "did not finish" or "could not read", wait until the CI run of
+the tag is green. Then check that the release exists:
+`gh release view <tag> --repo greeterhq/greeter-http`. If it does not exist, the
+`release` job did not succeed: re-running the failed jobs runs it again, and it
+creates the release and sends the dispatch itself. If it exists and no new
+CD run started, send the dispatch again by hand, with the tag in place of `<tag>`:
+
+```text
+gh api repos/greeterhq/greeter-http/dispatches -f event_type=deploy-release -f 'client_payload[tag]=<tag>'
+```
+
+Dispatch only a tag whose release exists. `resolve` checks the CI run again, so
+a dispatch for a tag whose CI run is not green stops at the same message.
 
 One maintainer. The plan comment is written by `github-actions[bot]`, which is
 the token of any workflow in this repository, so anyone who can push a branch

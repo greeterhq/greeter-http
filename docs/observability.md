@@ -284,7 +284,7 @@ When a deploy goes bad, in rough order of preference:
    the previous version. Watch the alarms clear.
 
 3. **A failed apply.** Terraform does not undo a partial apply. The release
-   gate passes only the function's update, so a failed apply leaves the
+   gate passes only an update of the function's code, so a failed apply leaves the
    function on the old or the new code and nothing else changed. Plan, gate and
    apply again as in (2). A bad release is fixed forward with a new patch tag:
    the tag of an immutable release cannot be reused.
