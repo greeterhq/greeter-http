@@ -1,4 +1,10 @@
 fileignoreconfig:
+- filename: openspec/changes/return-stage-memory/design.md
+  checksum: d2b4435b0bc2d07441f3b9ee44982d223fe35e66f4e0a071ca7a2c430722bc4d
+- filename: openspec/changes/return-stage-memory/tasks.md
+  checksum: 556a953d640d1479ea82a655ec4a93ab2f26052bbab48fdcf5e16e51aef9ef11
+- filename: openspec/changes/return-stage-memory/specs/terraform-stack/spec.md
+  checksum: 9e6b9c41ea65e9d34d4a47ffba90af2da3309dd860af2d4f35bf8d230a89455a
 - filename: openspec/changes/measure-memory-size/tasks.md
   checksum: 9623eb2b0bb7e17652eacb816ed6d9ef497029c198b0a14150b249411cf2ee2c
 - filename: openspec/changes/measure-memory-size/specs/terraform-stack/spec.md
