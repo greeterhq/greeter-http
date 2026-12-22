@@ -1,8 +1,14 @@
 fileignoreconfig:
+- filename: spec/bin/tf_plan_check_release_function_spec.rb
+  checksum: 75484b2f1e51bff7fc459aaff72d84bd3da6c77c187983e931eb8e7106f701be
+- filename: spec/workflows/cd_ci_check_spec.rb
+  checksum: 7fdbc37c3ccd61ad8ffdd93cac79c9dc2dc56336756b90ca638e6186558bb191
+- filename: spec/support/cd_resolve_runner.rb
+  checksum: a24593ffd357dd10254c99f047b2b8b4601f8b41d333728afd37218b4bcfbf89
 - filename: openspec/changes/release-safety/design.md
   checksum: 357869f1355b494c4d8eead543b87e139c65eda85c420e82fcb925f3ed5927c7
 - filename: openspec/changes/release-safety/tasks.md
-  checksum: fa2acf951ab4742665685d514437e6b4b67e8b34277ae6e662304174eaf90d91
+  checksum: 6695b93e414736f2c6f65b293d1f8c3c484468e22544b95bedd7b7e9db178d09
 - filename: openspec/changes/release-safety/specs/terraform-deploy/spec.md
   checksum: 23f8aa5d33071b72a4a814f985a6826e42323d53caebcdf6ac3b95abb3daaafa
 - filename: openspec/changes/release-safety/proposal.md

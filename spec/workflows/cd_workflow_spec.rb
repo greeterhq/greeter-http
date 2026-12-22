@@ -69,7 +69,7 @@ RSpec.describe 'CD workflow structure' do
        scenario: 'valid-tag-resolves-to-its-commit' do
       resolve = job('resolve')
 
-      expect(resolve['permissions']).to eq({ 'contents' => 'read' })
+      expect(resolve['permissions']).to eq({ 'contents' => 'read', 'actions' => 'read' })
       expect(resolve.fetch('outputs').keys).to include('tag', 'sha')
       body = runs('resolve').join("\n")
       expect(body).to include('gh api')

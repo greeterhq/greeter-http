@@ -82,14 +82,13 @@ The `rescue PackageLambda::Failure` branch prints `Error: package-lambda: <messa
 ### D4. Runbook and comments
 
 - "Apply on merge", "Releases": remove "which is misleading here" and "`cd.yml` is not changed"; say that a tag cut before a merged function setting fails the release gate with the D2 line, that other resources keep `apply from main first (runbook)`, and that the way out is a new tag from a commit that holds the merge. The `restore-stage` sentence stays and names the D2 line.
-- New paragraph "When CD stops at the CI check" in the same section: read the failing CI run, re-run the failed jobs, and dispatch again by hand only when the release exists (`gh release view <tag>`). If the `release` job did not succeed, re-running it creates the release and sends the dispatch itself. The dispatch command:
+- New paragraph "When CD stops at the CI check" in the same section. It covers all four messages; after "not found", "could not read" or "did not finish", wait until the CI run is green, then dispatch by hand. It also says: read the failing CI run, re-run the failed jobs, and dispatch again by hand only when the release exists (`gh release view <tag>`). If the `release` job did not succeed, re-running it creates the release and sends the dispatch itself. The dispatch command:
 
   ```text
   gh api repos/greeterhq/greeter-http/dispatches -f event_type=deploy-release -f 'client_payload[tag]=vX.Y.Z'
   ```
 
 - "A release that needs another change": the sentence "Release mode passes only an update of the function" becomes "an update of the function's code".
-  The paragraph covers all four messages. After "not found", "could not read" or "did not finish", wait until the CI run is green, then dispatch by hand.
 - "Roll back prod", step 3: the root at the failed release's commit lacks every function setting that was merged and applied after that release, so the gate now refuses the roll-back. In that case, do steps 1 to 3 again with the root at the newest `main` commit whose `apply.yml` run applied to prod, in place of `<failed>`. Stage uses the same way out when `restore-stage` is refused.
 - README.md: "`cd.yml` does not check CI itself" is now wrong, and the release gate passes only an update of the function's code. docs/observability.md: the same gate sentence.
 - `cd.yml` comments: the flow summary names the CI check in `resolve`; the `resolve` comment no longer says the job only validates; the "Gate the plan (release mode)" comment says release mode passes the function's code update only; the `restore-stage` comment says a changed function setting makes its gate refuse. `ci.yml` comments: the `release` header and the dispatch step say CD waits for this whole run and that the dispatch stays the last step.
