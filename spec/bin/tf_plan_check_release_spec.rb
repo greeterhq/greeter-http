@@ -155,6 +155,8 @@ RSpec.describe 'bin/tf-plan-check --release' do
 
       expect(result[:exit]).to eq(1)
       expect(line_for(result[:stderr], function)).to include('role')
+      expect(line_for(result[:stderr], function).chomp)
+        .to end_with(': settings change only through apply on merge (runbook)')
     end
   end
 

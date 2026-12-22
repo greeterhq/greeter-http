@@ -1,4 +1,18 @@
 fileignoreconfig:
+- filename: spec/bin/tf_plan_check_release_function_spec.rb
+  checksum: 75484b2f1e51bff7fc459aaff72d84bd3da6c77c187983e931eb8e7106f701be
+- filename: spec/workflows/cd_ci_check_spec.rb
+  checksum: 7fdbc37c3ccd61ad8ffdd93cac79c9dc2dc56336756b90ca638e6186558bb191
+- filename: spec/support/cd_resolve_runner.rb
+  checksum: a24593ffd357dd10254c99f047b2b8b4601f8b41d333728afd37218b4bcfbf89
+- filename: openspec/changes/release-safety/design.md
+  checksum: 357869f1355b494c4d8eead543b87e139c65eda85c420e82fcb925f3ed5927c7
+- filename: openspec/changes/release-safety/tasks.md
+  checksum: 1ce775bcf3e6baf8b80d403c19c08f5506576e14df10bd15803e0a15bf8e4dff
+- filename: openspec/changes/release-safety/specs/terraform-deploy/spec.md
+  checksum: 23f8aa5d33071b72a4a814f985a6826e42323d53caebcdf6ac3b95abb3daaafa
+- filename: openspec/changes/release-safety/proposal.md
+  checksum: 1711e25ee540ccf5f82a8a842438a3a15c63639a38f4865d828dce55a0d3b7fd
 - filename: openspec/changes/return-stage-memory/design.md
   checksum: d2b4435b0bc2d07441f3b9ee44982d223fe35e66f4e0a071ca7a2c430722bc4d
 - filename: openspec/changes/return-stage-memory/tasks.md
@@ -184,7 +198,7 @@ fileignoreconfig:
 - filename: openspec/changes/detect-drift/specs/shared-iam-roles/spec.md
   checksum: 04741ada22fb04b1015bffe10cbbbab6fb072d9c880a0140a3333afe52a09217
 - filename: openspec/specs/terraform-deploy/spec.md
-  checksum: 0bb7a0b9c82055770278985705a363e2aeca0195c87f9c125c7caef94cf2d9dd
+  checksum: cbb99dc4093719249fc9f85f0a73a4a387ce104b1037dba2dbc4a0bbafa28f0a
 - filename: openspec/changes/read-composite-alarms/design.md
   checksum: fbc19ec1fa6a7952fc832eaa55832788b41a3103cd032a9e435054f089c164f8
 - filename: openspec/changes/read-composite-alarms/specs/shared-iam-roles/spec.md
@@ -266,7 +280,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: 789ebc717ede9b2e2f510f14631e844f3805f73b3b904e8d514f36b3d398e34e
+  checksum: f3eb178ed7704f241d483d4bd3aa665f71557c592e348494ef596d22796edce5
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars
@@ -278,7 +292,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/prod.tfvars
   checksum: d260271e2d91932257b24409331ce1520d94d2ee8491866e57e469fcfd965ab0
 - filename: bin/tf-plan-check
-  checksum: ebd6fb1a267a64679b69176ab88ec4c472351891a721774e90278d5b1194e3d3
+  checksum: 3be425eb0513ddcbb5017e8a9f3936a85c644964db993d3663ec3ae7d1759ccb
 - filename: bin/data-snapshot
   checksum: a1fbf9078b4f3a8e7804834fed6b59fc574f8505524ae273984b7a78da9d7497
 - filename: bin/tf-check
@@ -366,7 +380,7 @@ fileignoreconfig:
 - filename: .github/actionlint.yaml
   checksum: d1b5ff1f231f742e1825e63723c4858614a343aafcec95567b92676794e2af34
 - filename: .github/workflows/cd.yml
-  checksum: deb03c1e2486c7f612d3d8e79c1cb7d35841a50bd808fcfa6c16378c9d2300dd
+  checksum: bd5288e5713d25b55731243c895f78ab0d65ff85148ef4865cca23c02c1f4e3d
 - filename: .github/workflows/ci.yml
   checksum: 23db9eeb52aa49029966725bf8280535cb2f72d64cd5c37a39853cad447d6090
 - filename: .github/workflows/slo-report.yml
@@ -444,7 +458,7 @@ fileignoreconfig:
 - filename: docs/adr/0003-telemetry-port-and-backends.md
   checksum: 91c4161dd69640dd288cf8af6eafc2d7997a12f9e50aa60736bc16aadafaa713
 - filename: docs/observability.md
-  checksum: 1342e34a6215ca6725ff4b27bd3dcc5daabe358c7e383585d27621058c1fca83  
+  checksum: 9bd5cc085fd4c465d67418c4ab433dce0898a403935bd07cb9dd7a89f991f976  
 - filename: features/step_definitions/smoke_steps.rb
   checksum: ecada729a20d37c3c9d457b0bd8a62e96153f03f296138d9d07b9d03a0a691ca
 - filename: features/support/env.rb

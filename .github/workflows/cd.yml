@@ -8,7 +8,8 @@
 #
 # Flow (build-once, deploy-the-same-bytes: CD never rebuilds; it deploys the
 # exact Lambda zip CI published, with Terraform):
-#     resolve (validate the tag, resolve its commit, refuse a commit not on main)
+#     resolve (validate the tag, resolve its commit, refuse a commit not on main,
+#              wait for the CI run of the release and require it to succeed)
 #       -> can-i-deploy STAGE (Pact Broker; "no" stops the run here)
 #       -> deploy STAGE: tools from main, the Terraform root from the release
 #          commit; bin/package-lambda (verified zip) -> credentials -> init
@@ -32,6 +33,14 @@
 # restored by restore-stage only after a gate, k6 or ZAP failure, and prod is
 # rolled back by hand with the last good tag
 # (docs/runbooks/adopt-terraform.md, "Deploy and roll back with Terraform").
+#
+# The CI check: before anything else runs, resolve waits for the CI run of the
+# release (the push run of ci.yml for the tag and its commit, normally still in
+# progress because the dispatch is the last step of ci.yml's release job) for at
+# most 15 minutes, and requires its conclusion to be success. The whole run
+# counts, Contract Test included, not only the release job. No run, any other
+# conclusion, a timeout or an API failure stops the run with a fixed message
+# (docs/runbooks/adopt-terraform.md, "Apply on merge").
 #
 # The greeter-core lockfile bump lives in ci.yml (bump-core), not here.
 #
@@ -94,13 +103,20 @@ env:
 jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   # resolve. The only job that reads the dispatch payload. Everything else uses
-  # its validated outputs (tag, sha).
+  # its validated outputs (tag, sha). It also holds the CI check: resolve waits
+  # for the CI run of the release and fails unless that whole run succeeded, so
+  # a release whose CI run is red, cancelled or missing is never deployed. It has
+  # one step of shell and no action, because the token that lists the runs
+  # (actions: read) must not reach third-party code.
   # ═══════════════════════════════════════════════════════════════════════════
   resolve:
     name: Resolve release
     runs-on: ubuntu-latest
+    # 15 minutes of waiting for the CI run, plus the time of the API calls.
+    timeout-minutes: 20
     permissions:
       contents: read
+      actions: read            # list the runs of ci.yml
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       sha: ${{ steps.resolve.outputs.sha }}
@@ -111,6 +127,8 @@ jobs:
       # Only a commit on main is deployed (deploy-with-terraform design.md
       # S1): its root runs terraform plan and apply with a CD role's
       # credentials, so the comparison with main must be identical or behind.
+      # After that comes the CI check (release-safety design.md D1): the outputs
+      # are written only when the CI run of the release succeeded.
       - name: Validate the release and resolve its commit
         id: resolve
         env:
@@ -133,6 +151,77 @@ jobs:
             identical|behind) ;;
             *) echo "::error::the release commit is not on main"; exit 1 ;;
           esac
+
+          # The CI run of this release must have succeeded, the whole run and
+          # not only its release job. That run is normally still in progress,
+          # because ci.yml sends the dispatch as the last step of its release
+          # job: poll every 15 seconds, for at most 15 minutes. Each row is
+          # one run, with eight tab-separated fields, null shown as "-". A row
+          # counts only when it is well formed and is the push run of
+          # ci.yml for this release and commit. Only the conclusion "success"
+          # of a completed run passes. No value from a row is printed, and the
+          # stderr of gh is discarded, so no API text reaches the log. A failed
+          # call of gh is retried like a run that is not complete.
+          ci_waited=0
+          ci_start="${SECONDS}"
+          while :; do
+            ci_failed=0
+            ci_found=""
+            ci_key=0
+            ci_id=0
+            ci_status=""
+            ci_conclusion=""
+            if rows="$(gh api "repos/${REPO}/actions/workflows/ci.yml/runs?event=push&branch=${TAG}&head_sha=${sha}&per_page=100" \
+              --jq '.workflow_runs[] | [.id, (.path // "-"), (.event // "-"), (.head_branch // "-"), (.head_sha // "-"), (.status // "-"), (.conclusion // "-"), .created_at] | @tsv' 2>/dev/null)"; then
+              while IFS= read -r line; do
+                tabs="${line//[^$'\t']/}"
+                [ "${#tabs}" -eq 7 ] || continue
+                case "${line}" in
+                  $'\t'*|*$'\t'|*$'\t\t'*) continue ;;
+                esac
+                IFS=$'\t' read -r r_id r_path r_event r_branch r_head r_status r_conclusion r_created <<< "${line}"
+                [[ "${r_id}" =~ ^[1-9][0-9]{0,17}$ ]] || continue
+                [[ "${r_created}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || continue
+                [ "${r_path}" = ".github/workflows/ci.yml" ] || continue
+                [ "${r_event}" = "push" ] || continue
+                [ "${r_branch}" = "${TAG}" ] || continue
+                [ "${r_head}" = "${sha}" ] || continue
+                key="${r_created//[^0-9]/}"
+                if [ -z "${ci_found}" ] || [ "${key}" -gt "${ci_key}" ] ||
+                  { [ "${key}" -eq "${ci_key}" ] && [ "${r_id}" -gt "${ci_id}" ]; }; then
+                  ci_found=1
+                  ci_key="${key}"
+                  ci_id="${r_id}"
+                  ci_status="${r_status}"
+                  ci_conclusion="${r_conclusion}"
+                fi
+              done <<< "${rows}"
+              if [ -z "${ci_found}" ]; then
+                echo "::error::the CI run of this release was not found"
+                exit 1
+              fi
+              if [ "${ci_status}" = "completed" ]; then
+                if [ "${ci_conclusion}" = "success" ]; then
+                  break
+                fi
+                echo "::error::the CI run of this release did not succeed"
+                exit 1
+              fi
+            else
+              ci_failed=1
+            fi
+            if [ "${ci_waited}" -ge 900 ] || [ "$((SECONDS - ci_start))" -ge 900 ]; then
+              if [ "${ci_failed}" -eq 1 ]; then
+                echo "::error::could not read the CI run of this release"
+              else
+                echo "::error::the CI run of this release did not finish in 15 minutes"
+              fi
+              exit 1
+            fi
+            sleep 15
+            ci_waited=$((ci_waited + 15))
+          done
+
           printf 'tag=%s\nsha=%s\n' "${TAG}" "${sha}" >> "$GITHUB_OUTPUT"
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -252,7 +341,10 @@ jobs:
             -var "root_ref=${SHA}" \
             -out="${GITHUB_WORKSPACE}/tmp/stage.tfplan"
 
-      # Release mode passes only the function's update (design.md D4). Its
+      # Release mode passes only the function's code update, and the table's
+      # deletion protection going on (design.md D4). A release cut before a
+      # merged function setting (memory, timeout, environment, layers, role)
+      # fails here with "settings change only through apply on merge". Its
       # stdout goes to the job summary inside a fenced code block (S3).
       - name: Gate the plan (release mode)
         run: |
@@ -436,6 +528,11 @@ jobs:
   # Everything that can refuse (ledger unreadable or malformed, version equal
   # to the failed one, a release with no verified package) happens before AWS
   # credentials exist, so a refusal deploys nothing.
+  # Its plan is gated in release mode too. If an apply on merge changed a
+  # function setting after the failed release's root was cut and while the
+  # release was in its gate, k6 or ZAP jobs, the restore plan would revert that
+  # setting: the gate refuses, nothing is applied, and stage stays on the
+  # failed release with the run red (docs/runbooks/adopt-terraform.md).
   # ═══════════════════════════════════════════════════════════════════════════
   restore-stage:
     name: Restore stage

@@ -84,13 +84,7 @@ every other change and the attributes it touches.
 
 ### Requirement: The Lambda package is built from the release artifact
 
-The root SHALL take the package path as variable `lambda_zip` and compute
-`source_code_hash` from that file. `bin/package-lambda <tag> <out.zip>` SHALL
-download `greeter-http-<tag>.zip` and its `.sha256` with `gh` when the release
-has them, and otherwise `greeter-http-<tag>.tar.gz` and its `.sha256`, verify
-the checksum, and write `out.zip`: the zip unchanged, or the tarball's
-`greeter-http-<tag>/.aws-sam/build/GreeterFunction/` zipped. It SHALL never
-build gems or run a build.
+The root SHALL take the package path as variable `lambda_zip` and compute `source_code_hash` from that file. `bin/package-lambda <tag> <out.zip>` SHALL download `greeter-http-<tag>.zip` and its `.sha256` with `gh` when the release has them, else the `.tar.gz` and its `.sha256`, verify the checksum, and write `out.zip`: the zip unchanged, or the tarball's function directory zipped. It SHALL never build. A failure SHALL print one `Error: package-lambda: <message>` stderr line, exit 1.
 
 #### Scenario: The root hashes the given package
 
@@ -131,6 +125,11 @@ build gems or run a build.
 
 - **WHEN** the tag is not of the form `v<major>.<minor>.<patch>`
 - **THEN** it exits non-zero before calling `gh`
+
+#### Scenario: A failure prints one Error line
+
+- **WHEN** `bin/package-lambda` fails on a malformed tag, a checksum mismatch or a release with neither asset
+- **THEN** it exits 1, stderr is exactly one line starting `Error: package-lambda: ` followed by the message, and stdout is empty
 
 ### Requirement: A data check compares the table before and after cutover
 

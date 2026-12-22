@@ -71,18 +71,22 @@ acceptance gate is given no URL.
 
 ### Requirement: Release mode of the plan gate allows only release-safe changes
 
-`bin/tf-plan-check --release PLAN_JSON` SHALL pass, and list, only updates of
-the `aws_lambda_function` that do not change or make unknown its `role`, and
-the `aws_dynamodb_table` update that is exactly `deletion_protection_enabled`
-from `false` to `true`. Every other change, including any delete, replace,
-import or create, SHALL exit 1, because the CD role cannot apply it. It SHALL
-print no plan value. CD SHALL add its output to the job summary and apply only
-after it exits 0.
+`bin/tf-plan-check --release` SHALL pass an `aws_lambda_function` update only when each known change is to `source_code_hash`, `filename` or a computed attribute and each unknown one is computed, and the table update that is exactly `deletion_protection_enabled` `false` to `true`. Any other change SHALL exit 1; a function line ends `: settings change only through apply on merge (runbook)`. It SHALL print no plan value. CD SHALL show its output in the job summary and apply only after exit 0.
 
 #### Scenario: A code release passes and is listed
 
 - **WHEN** the gate reads a plan whose only change updates the function's `source_code_hash` and `filename`
 - **THEN** it exits 0, prints `plan-check: import 0, add 0, change 1, destroy 0`, and prints the function's address with `update`, `filename` and `source_code_hash`
+
+#### Scenario: Unknown computed attributes of a code update pass
+
+- **WHEN** the plan updates the function's `source_code_hash` and `filename` and marks `arn`, `invoke_arn`, `last_modified`, `qualified_arn`, `qualified_invoke_arn`, `response_streaming_invoke_arn`, `signing_job_arn`, `signing_profile_version_arn`, `source_code_size`, `version` and `code_sha256` as known after apply
+- **THEN** it exits 0 and lists the function with `update`, `filename` and `source_code_hash`
+
+#### Scenario: A known change of a computed attribute passes
+
+- **WHEN** the plan updates the function's `source_code_hash`, `filename`, `source_code_size` and `code_sha256` with known values
+- **THEN** it exits 0 and lists the function with `update` and those four attribute names
 
 #### Scenario: Turning deletion protection on passes
 
@@ -99,10 +103,20 @@ after it exits 0.
 - **WHEN** the plan deletes a resource, replaces a resource, or imports a resource
 - **THEN** it exits 1 and names each such resource with `delete`, `replace` and the attributes that force it, or `import`
 
+#### Scenario: A function setting change fails
+
+- **WHEN** the plan updates the function's `source_code_hash` together with `memory_size`, `timeout`, `environment` or `layers`
+- **THEN** it exits 1, and the function's stderr line holds its address, `update` and the names of those settings but not `source_code_hash`, and ends with `: settings change only through apply on merge (runbook)`
+
+#### Scenario: An unknown function setting fails
+
+- **WHEN** the plan marks the function's `layers` as known after apply
+- **THEN** it exits 1 and the function's stderr line names `layers (known after apply)` and ends with `: settings change only through apply on merge (runbook)`
+
 #### Scenario: A function role change fails
 
 - **WHEN** the plan updates the `aws_lambda_function`'s `role`
-- **THEN** it exits 1 and names the function with `role`
+- **THEN** it exits 1 and names the function with `role`, and the line ends with `: settings change only through apply on merge (runbook)`
 
 #### Scenario: Any other table change fails
 

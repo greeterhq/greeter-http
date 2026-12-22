@@ -63,15 +63,25 @@
 #
 # Passes only what a CD role can apply, each listed on stdout as
 # "plan-check: <address>: update <attr>, <attr>":
-#   an update of the aws_lambda_function whose changed and unknown attributes
-#   do not include role;
+#   an update of the aws_lambda_function that changes only its code:
+#   every known changed attribute is source_code_hash, filename or computed by
+#   the aws provider (6.75.0: arn, invoke_arn, last_modified, qualified_arn,
+#   qualified_invoke_arn, response_streaming_invoke_arn, signing_job_arn,
+#   signing_profile_version_arn, source_code_size, version, code_sha256), and
+#   every attribute known only after apply is one of the computed ones. A known
+#   change of a computed attribute passes and is listed with the others; names
+#   are matched exactly, not by prefix;
 #   the aws_dynamodb_table update that is exactly deletion_protection_enabled
 #   from false to true (for detect-drift's local apply from main).
-# Everything else fails with a stderr line: a delete, a replace, an import, a
-# role change or unknown role, any other table update, and any create or
-# update of another resource, which ends ": apply from main first (runbook)".
-# No-ops and reads are ignored. It prints the same summary and
-# source_code_hash lines as adoption mode, and no plan value.
+# Everything else fails with a stderr line: a delete, a replace, an import, any
+# other table update, and any create or update of another resource, which ends
+# ": apply from main first (runbook)". Any other change of the function, such as
+# memory_size, timeout, environment, layers or role, names the address and only
+# the attributes that are not allowed ("(known after apply)" after one whose new
+# value is unknown) and ends ": settings change only through apply on merge
+# (runbook)". Every name goes through TfPlanCheck.printable. No-ops and reads
+# are ignored. It prints the same summary and source_code_hash lines as
+# adoption mode, and no plan value.
 #
 # Pull request mode, for the plan of each environment on a pull request
 # (plan-on-pull-request design.md D4, D6, S7):
@@ -436,16 +446,25 @@ module TfPlanCheckShared # rubocop:disable Style/OneClassPerFile
   end
 end
 
-# The gate on every CD plan (deploy-with-terraform design.md D4). It passes only
-# what a CD role can apply: an update of the function that neither changes nor
-# makes unknown its role, and the table's deletion_protection_enabled going
-# from false to true. Every other change fails. It reuses TfPlanCheck's
+# The gate on every CD plan (deploy-with-terraform design.md D4, release-safety
+# design.md D2). It passes only what a CD role can apply: an update of the
+# function's code, and the table's deletion_protection_enabled going from
+# false to true. Every other change fails. It reuses TfPlanCheck's
 # attribute helpers and its rule that no plan value is printed. A third
 # top-level module, for the same reason as TfPlanCheckShared.
 module TfPlanCheckRelease # rubocop:disable Style/OneClassPerFile
   FUNCTION = 'aws_lambda_function'
   TABLE = 'aws_dynamodb_table'
   HINT = 'apply from main first (runbook)'
+  SETTINGS_HINT = 'settings change only through apply on merge (runbook)'
+  # The attributes of the function a release may change: its code.
+  CODE = %w[source_code_hash filename].freeze
+  # The attributes the aws provider (6.75.0) computes for the function. A known
+  # or an unknown change of one of them is not a setting.
+  COMPUTED = %w[
+    arn invoke_arn last_modified qualified_arn qualified_invoke_arn response_streaming_invoke_arn
+    signing_job_arn signing_profile_version_arn source_code_size version code_sha256
+  ].freeze
 
   module_function
 
@@ -491,23 +510,29 @@ module TfPlanCheckRelease # rubocop:disable Style/OneClassPerFile
   end
 
   def update_line(type, change, shown, tally)
-    passed = tally[:passed]
-    failures = tally[:failures]
     changed = TfPlanCheck.changed_attributes(change)
     unknown = TfPlanCheck.unknown_attributes(change)
-    shown_unknown = type == FUNCTION ? unknown & ['role'] : unknown
-    line = "#{shown}: update #{names(changed, shown_unknown).join(', ')}".rstrip
+    return function_line(shown, changed, unknown, tally) if type == FUNCTION
+
+    line = "#{shown}: update #{names(changed, unknown).join(', ')}".rstrip
     case type
-    when FUNCTION then (function_safe?(changed, unknown) ? passed : failures) << line
-    when TABLE then (protection_on?(change, changed, unknown) ? passed : failures) << line
-    else failures << "#{line}: #{HINT}"
+    when TABLE then (protection_on?(change, changed, unknown) ? tally[:passed] : tally[:failures]) << line
+    else tally[:failures] << "#{line}: #{HINT}"
     end
   end
 
-  # The function's computed attributes (version, last_modified, qualified_arn)
-  # are unknown on every code update; only its role may not be.
-  def function_safe?(changed, unknown)
-    !changed.include?('role') && !unknown.include?('role')
+  # A function update passes only when every known changed attribute is a code
+  # attribute or one the provider computes, and every unknown attribute is one
+  # the provider computes (release-safety design.md D2). The names are matched
+  # exactly. The failure line lists only the names that are not allowed.
+  def function_line(shown, changed, unknown, tally)
+    not_allowed = changed - CODE - COMPUTED
+    unknown_not_allowed = unknown - COMPUTED
+    if not_allowed.empty? && unknown_not_allowed.empty?
+      tally[:passed] << "#{shown}: update #{names(changed, []).join(', ')}".rstrip
+    else
+      tally[:failures] << "#{shown}: update #{names(not_allowed, unknown_not_allowed).join(', ')}: #{SETTINGS_HINT}"
+    end
   end
 
   def protection_on?(change, changed, unknown)

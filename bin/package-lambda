@@ -16,8 +16,11 @@
 #   function as SAM built it in CI, gems included) into OUT_ZIP;
 # - with neither, it fails naming both.
 # It never builds: no bundle, sam or gem. On any failure OUT_ZIP is not
-# written. Prints the zip's base64 SHA-256, the value filebase64sha256 gives,
-# to compare with bin/tf-plan-check.
+# written, and the script prints one line "Error: package-lambda: <message>"
+# on stderr (exit 1), so the Error: filter of plan.yml and apply.yml shows the
+# reason. A message holds only fixed text and the validated tag, never text
+# from the release's contents. Prints the zip's base64 SHA-256, the value
+# filebase64sha256 gives, to compare with bin/tf-plan-check.
 #
 # gh, tar and zip run with argument arrays, never through a shell.
 
@@ -120,7 +123,7 @@ if $PROGRAM_NAME == __FILE__
   begin
     exit PackageLambda.call(*ARGV)
   rescue PackageLambda::Failure => e
-    warn "package-lambda: #{e.message}"
+    warn "Error: package-lambda: #{e.message}"
     exit 1
   end
 end
