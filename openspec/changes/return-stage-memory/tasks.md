@@ -13,7 +13,7 @@ guard like `spec/`: the user opens it for 1.1 and the agent does not touch it.
 
 ## 1. Red tests
 
-- [ ] 1.1 First check that nothing but #117 changed these files since commit 3cc1869
+- [x] 1.1 First check that nothing but #117 changed these files since commit 3cc1869
   (design.md S3): `git diff --stat 0b31991 main -- infra/terraform/greeter-http docs/adr`
   must print nothing. If it prints a file, stop and tell the user: a restore from 3cc1869
   would revert that change too. Then restore the memory condition and its `error_message` in
@@ -24,7 +24,7 @@ guard like `spec/`: the user opens it for 1.1 and the agent does not touch it.
   `git diff 3cc1869 -- infra/terraform/greeter-http/tests/function-configuration-matches-the-inventory.tftest.hcl`
   is empty, `git diff --stat` lists only this file, and `terraform fmt -check` on it
   exits 0.
-- [ ] 1.2 Show the red run fails for stage only, for the right reason, with the output
+- [x] 1.2 Show the red run fails for stage only, for the right reason, with the output
   redirected to a file under `/tmp` and read from there: run
   `terraform -chdir=infra/terraform/greeter-http init -backend=false -lockfile=readonly -input=false`,
   then `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/infra/terraform_tests_spec.rb -e 'uses the inventory function configuration'`.
