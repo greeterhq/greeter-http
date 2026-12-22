@@ -1,8 +1,9 @@
 # One greeter-http environment, adopted from its deleted SAM stack. Every value
 # comes from <environment>.tfvars, which records the live values in
 # ../inventory/greeter-http-<environment>.json, except the SLO inputs of the
-# observability module, which come from docs/slos.yaml (locals below). Module
-# outputs wire one module's ARNs and ids into the next (design.md D2).
+# observability module, which come from docs/slos.yaml (locals below), and the
+# stage function memory (#73). Module outputs wire one module's ARNs and ids
+# into the next (design.md D2).
 
 # The SLO alarm inputs, read from docs/slos.yaml at the same commit as this root
 # (retire-template-requirements design.md D2 and D3). SLOs and alarms are looked
