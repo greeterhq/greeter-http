@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: openspec/specs/agent-test-guard/spec.md
+  checksum: b897976346b78eb2ddb8a61d34a86bb2220e2ebed9dd3f1e261d00f3e5e40539
 - filename: bin/agent-stop-check
   checksum: 7b4ac65b47453bcf2c9bcc2c63d68225b7d0278a5c5daf0af4723b0a50154363
 - filename: spec/bin/agent_stop_check_suite_spec.rb
