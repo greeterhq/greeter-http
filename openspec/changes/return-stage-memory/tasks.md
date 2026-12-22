@@ -35,14 +35,14 @@ guard like `spec/`: the user opens it for 1.1 and the agent does not touch it.
 
 ## 2. Implementation
 
-- [ ] 2.1 In `infra/terraform/greeter-http/stage.tfvars` set `function_memory_size = 256`,
+- [x] 2.1 In `infra/terraform/greeter-http/stage.tfvars` set `function_memory_size = 256`,
   remove the `# #73: ...` comment above it, and remove `function_memory_size (#73)` from
   the header so that its lines 2 to 3 read as in design.md D3, keeping
   `table_deletion_protection` as the exception. Run `terraform fmt` on the file and keep
   what it prints. Verify: the example of 1.2 now passes for both environments, and
   `git diff 3cc1869 -- infra/terraform/greeter-http/stage.tfvars` shows only the header
   lines about `table_deletion_protection`.
-- [ ] 2.2 Restore `infra/terraform/greeter-http/main.tf` and
+- [x] 2.2 Restore `infra/terraform/greeter-http/main.tf` and
   `infra/terraform/greeter-http/variables.tf` exactly as at commit 3cc1869, after
   repeating the check of 1.1 (`git diff --stat 0b31991 main -- infra/terraform/greeter-http docs/adr`
   prints nothing):
@@ -51,7 +51,7 @@ guard like `spec/`: the user opens it for 1.1 and the agent does not touch it.
   is empty, `terraform fmt -check -recursive infra/terraform/greeter-http` exits 0, and
   `terraform -chdir=infra/terraform/greeter-http validate` exits 0 (after
   `init -backend=false -lockfile=readonly -input=false`).
-- [ ] 2.3 In
+- [x] 2.3 In
   `docs/adr/0003-telemetry-port-and-backends.md`, replace only the sentence
   that starts "Follow-up (Phase 9):" with the sentence of design.md D4, and add the
   section "### Measured: memory 512 MB against 256 MB (#73)" of design.md D4 after
@@ -63,7 +63,7 @@ guard like `spec/`: the user opens it for 1.1 and the agent does not touch it.
 
 ## 3. Security
 
-- [ ] 3.1 Check that no permission changes. `git diff --stat main -- . ':(exclude)openspec' ':(exclude).talismanrc'`
+- [x] 3.1 Check that no permission changes. `git diff --stat main -- . ':(exclude)openspec' ':(exclude).talismanrc'`
   lists only the five files of 1.1 and 2.1 to 2.3: the test file, `stage.tfvars`,
   `main.tf`, `variables.tf` and `docs/adr/0003-telemetry-port-and-backends.md`. It
   shows no file under
@@ -73,25 +73,25 @@ guard like `spec/`: the user opens it for 1.1 and the agent does not touch it.
   still lists `lambda:UpdateFunctionConfiguration` on the stage function's ARN and that
   `KmsForLambda` and `KmsGrantForLambda` are present. If one is missing, stop and tell
   the user: the fix is an IAM change in `infra/terraform/shared`, in its own change.
-- [ ] 3.2 Check that nothing sensitive is added to the public ADR or elsewhere. Run
+- [x] 3.2 Check that nothing sensitive is added to the public ADR or elsewhere. Run
   `git diff main -- . ':(exclude)openspec' ':(exclude).talismanrc'` through a search of
   the added lines for an email address, `ghp_`, `github_pat_`, `AKIA`, `RequestId`,
   `TraceId`, a line that starts with `REPORT ` after the diff's `+`, any 12-digit
   number, any ARN and the pattern `greeter-http-(stage|prod)-Greeter`; the only matches
   allowed are none. The prose "Lambda REPORT lines" in the new ADR text is expected and
   is not a raw REPORT line (design.md S2).
-- [ ] 3.3 Check that stage's and prod's reach is unchanged. `git diff -U0 3cc1869 -- infra/terraform/greeter-http/stage.tfvars`
+- [x] 3.3 Check that stage's and prod's reach is unchanged. `git diff -U0 3cc1869 -- infra/terraform/greeter-http/stage.tfvars`
   holds only the header lines about `table_deletion_protection`, and nothing for
   `throttle_burst`, `throttle_rate`, `function_timeout`, `function_layers`,
   `function_environment`, `function_managed_policy_arns` or any name or id.
   `git diff main -- infra/terraform/greeter-http/prod.tfvars` is empty. If any other
   value changed, stop and tell the user.
-- [ ] 3.4 Check that the lock file is untouched. `git status --short` and
+- [x] 3.4 Check that the lock file is untouched. `git status --short` and
   `git diff --stat main` list no `.terraform.lock.hcl`, and `git ls-files` lists no file
   under `.terraform/`. If the lock file changed, restore it with
   `git restore -- infra/terraform/greeter-http/.terraform.lock.hcl` and redo the `init`
   with `-backend=false -lockfile=readonly -input=false`.
-- [ ] 3.5 Check that the restore reverts #117 and nothing else (design.md S3). For
+- [x] 3.5 Check that the restore reverts #117 and nothing else (design.md S3). For
   each of `infra/terraform/greeter-http/main.tf`,
   `infra/terraform/greeter-http/variables.tf` and
   `infra/terraform/greeter-http/tests/function-configuration-matches-the-inventory.tftest.hcl`,
@@ -106,15 +106,15 @@ guard like `spec/`: the user opens it for 1.1 and the agent does not touch it.
 Do not read the full-suite hook output. Redirect each command's output to a file under
 `/tmp` and read the exit code and the summary line from the file.
 
-- [ ] 4.1 `bundle exec rspec` (the whole suite) passes.
-- [ ] 4.2 `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` passes: the
+- [x] 4.1 `bundle exec rspec` (the whole suite) passes.
+- [x] 4.2 `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` passes: the
   tagged Terraform specs run each test file for stage and prod, with no AWS credentials.
-- [ ] 4.3 `bundle exec cucumber` passes.
-- [ ] 4.4 `bundle exec rubocop` is clean.
-- [ ] 4.5 `bin/tf-check` exits 0.
-- [ ] 4.6 `openspec validate return-stage-memory --strict` passes. There is no
+- [x] 4.3 `bundle exec cucumber` passes.
+- [x] 4.4 `bundle exec rubocop` is clean.
+- [x] 4.5 `bin/tf-check` exits 0.
+- [x] 4.6 `openspec validate return-stage-memory --strict` passes. There is no
   `sam validate`: SAM was removed in `remove-sam`.
-- [ ] 4.7 `git diff --stat` and `git status --short` show only the changed files named
+- [x] 4.7 `git diff --stat` and `git status --short` show only the changed files named
   in 1.1 and 2.1 to 2.3, and this change's directory.
 
 ## Workflow follow-up

@@ -1,8 +1,7 @@
 # Every value is set in <environment>.tfvars from
-# ../inventory/greeter-http-<environment>.json, except the stage function memory
-# (#73), and except lambda_zip, release_tag and root_ref, which CD (or the user,
-# from the runbook) passes on the command line. The design.md D2 table gives the
-# inventory source of each one.
+# ../inventory/greeter-http-<environment>.json, except lambda_zip, release_tag
+# and root_ref, which CD (or the user, from the runbook) passes on the command
+# line. The design.md D2 table gives the inventory source of each one.
 
 # --- Release -------------------------------------------------------------------
 
@@ -150,7 +149,7 @@ variable "function_timeout" {
 
 variable "function_memory_size" {
   type        = number
-  description = "Memory of the function, in MB. Stage sets 512 (#73); prod keeps the live 256."
+  description = "Memory of the live function, in MB."
 }
 
 variable "function_layers" {
