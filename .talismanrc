@@ -1,4 +1,12 @@
 fileignoreconfig:
+- filename: openspec/changes/release-safety/design.md
+  checksum: 357869f1355b494c4d8eead543b87e139c65eda85c420e82fcb925f3ed5927c7
+- filename: openspec/changes/release-safety/tasks.md
+  checksum: fa2acf951ab4742665685d514437e6b4b67e8b34277ae6e662304174eaf90d91
+- filename: openspec/changes/release-safety/specs/terraform-deploy/spec.md
+  checksum: 23f8aa5d33071b72a4a814f985a6826e42323d53caebcdf6ac3b95abb3daaafa
+- filename: openspec/changes/release-safety/proposal.md
+  checksum: 1711e25ee540ccf5f82a8a842438a3a15c63639a38f4865d828dce55a0d3b7fd
 - filename: openspec/changes/return-stage-memory/design.md
   checksum: d2b4435b0bc2d07441f3b9ee44982d223fe35e66f4e0a071ca7a2c430722bc4d
 - filename: openspec/changes/return-stage-memory/tasks.md
