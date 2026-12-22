@@ -1,4 +1,10 @@
 fileignoreconfig:
+- filename: openspec/changes/measure-memory-size/tasks.md
+  checksum: 9623eb2b0bb7e17652eacb816ed6d9ef497029c198b0a14150b249411cf2ee2c
+- filename: openspec/changes/measure-memory-size/specs/terraform-stack/spec.md
+  checksum: f803b7b994900638f0f96eae069c462162231a08e493d1b62264c2f23e737150
+- filename: openspec/changes/measure-memory-size/design.md
+  checksum: ad3c2b0ab390fb1e4c82a23ba47ee35df269485fb5c53cb0b391323369bf3f1f
 - filename: openspec/specs/apply-on-merge/spec.md
   checksum: a8d9b90152aaa878bc2fa4e66ab8c826e2d27858ed764f9da4bea51e3db73ad7
 - filename: .github/workflows/apply.yml
