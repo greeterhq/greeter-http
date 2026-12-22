@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: openspec/specs/apply-on-merge/spec.md
+  checksum: a8d9b90152aaa878bc2fa4e66ab8c826e2d27858ed764f9da4bea51e3db73ad7
 - filename: .github/workflows/apply.yml
   checksum: f6f02a03900065a75eecbe58e75597fa523aaacb9b3e2ddab42172137f5ed4ab
 - filename: spec/workflows/apply_workflow_spec.rb
