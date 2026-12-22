@@ -82,7 +82,37 @@ The measured result is recorded in the After row of the change's `design.md`.
 
 ### Accepted finding: cold-start regression
 
-Measured on 2026-12-08 over the 5,770 minutes after Deploy dev (2026-12-04T12:30:56Z): 136 cold starts, Init Duration min / max 794.0 / 1806.0 ms, mean 1097.2 ms, p95 1242.0 ms. `bin/cold-start-gate` printed `STOP`: the mean is 427.1 ms above the 670.1 ms baseline, and the limit is 720.1 ms. The owner accepts the regression. In the same window, `HttpLatencyP95Alarm` on `greeter-http-dev` was in ALARM only once, for one minute (2026-12-05T12:22:49Z to 12:23:49Z). That was during the deliberate v0.5.27 k6-latency failing-path release. Every other dev alarm went only from INSUFFICIENT_DATA to OK. Follow-up (Phase 9): measure `MemorySize` 512 against 256, then the fallback designs in the add-opentelemetry design (build the tracer provider lazily, require the OTel gems lazily, trim the collector config).
+Measured on 2026-12-08 over the 5,770 minutes after Deploy dev (2026-12-04T12:30:56Z): 136 cold starts, Init Duration min / max 794.0 / 1806.0 ms, mean 1097.2 ms, p95 1242.0 ms. `bin/cold-start-gate` printed `STOP`: the mean is 427.1 ms above the 670.1 ms baseline, and the limit is 720.1 ms. The owner accepts the regression. In the same window, `HttpLatencyP95Alarm` on `greeter-http-dev` was in ALARM only once, for one minute (2026-12-05T12:22:49Z to 12:23:49Z). That was during the deliberate v0.5.27 k6-latency failing-path release. Every other dev alarm went only from INSUFFICIENT_DATA to OK. Follow-up (Phase 9): 512 MB was measured against 256 MB (see "Measured: memory 512 MB against 256 MB (#73)" below). The fallback designs in the add-opentelemetry design remain open: build the tracer provider lazily, require the OTel gems lazily, trim the collector config.
+
+### Measured: memory 512 MB against 256 MB (#73)
+
+The rule was set before measuring (change `measure-memory-size`, design.md D5): keep
+512 MB in stage only if the mean Init Duration falls by 200 ms or more, over at
+least 50 cold starts at each size, and the added compute cost is under 1 USD a month
+at the recorded traffic. Otherwise stage returns to 256 MB. Prod was 256 MB
+throughout.
+
+Measured on 2026-12-22 in stage, on the same release at both sizes, with the same
+load (40 callers, 20 requests a second, 60 seconds a run, two runs 20 minutes apart)
+and no failed request. Figures come from the Lambda REPORT lines. Differences and
+monthly totals are computed before rounding.
+
+- 256 MB, runs started 01:31:50 and 01:52:52 UTC: 79 cold starts in 2415 calls.
+  Init Duration mean 1172.9 ms, p95 1315.6 ms, max 1907.4 ms. Billed Duration mean
+  2350.8 ms cold, 78.2 ms warm. Max Memory Used 129 MB.
+- 512 MB, runs started 07:38:27 and 07:59:28 UTC: 65 cold starts in 2412 calls.
+  Init Duration mean 1194.3 ms, p95 1331.2 ms, max 1883.6 ms. Billed Duration mean
+  1790.2 ms cold, 61.1 ms warm. Max Memory Used 129 MB.
+
+Verdict: stage returns to 256 MB. The mean Init Duration was 21.3 ms longer at 512 MB,
+so the first condition failed. The second held: compute rises from 1383 to 2141
+GB-seconds a month, 0.0126 USD more at 0.0000166667 USD per GB-second (x86,
+eu-west-2, read 2026-12-22). Prod stays at 256 MB.
+
+Finding outside the rule: the mean Billed Duration fell by 560.7 ms for a cold call
+and by 17.1 ms for a warm call at 512 MB. The cold gain comes after the init phase.
+The rule is not changed after the result. Using this finding needs a new change with
+its own rule, set before a new measurement.
 
 ## Consequences
 

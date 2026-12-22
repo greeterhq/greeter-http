@@ -85,7 +85,7 @@ other managed resource SHALL exist in the root.
 
 ### Requirement: Every module input reproduces the live value
 
-Every module input SHALL equal the live value in the environment's inventory, including names, tags, runtime, timeout, layers, environment variables, log retention, the KMS key description, table settings, alarms, dashboard, canary and bucket, with two exceptions: deletion protection SHALL be `true` (detect-drift design.md D6), and function memory SHALL be 512 in stage and 256 in prod (#73). `alarm_email` SHALL be `""` because neither environment has a live subscription.
+Every module input SHALL equal the live value in the environment's inventory, including names, tags, runtime, memory 256, timeout, layers, environment variables, log retention, the KMS key description, table settings, alarms, dashboard, canary and bucket, except deletion protection, which SHALL be `true` (detect-drift design.md D6). `alarm_email` SHALL be `""` because neither environment has a live subscription.
 
 #### Scenario: Physical names match the inventory
 
@@ -95,7 +95,7 @@ Every module input SHALL equal the live value in the environment's inventory, in
 #### Scenario: Function configuration matches the inventory
 
 - **WHEN** each tfvars file is planned under the mock provider
-- **THEN** handler, runtime `ruby3.3`, timeout 10, the layer ARNs, all seven environment variables and the managed policy ARNs equal the environment's inventory values, and memory is 512 for stage and 256 for prod, where 256 equals the inventory
+- **THEN** handler, runtime `ruby3.3`, memory 256, timeout 10, the layer ARNs, all seven environment variables and the managed policy ARNs equal the environment's inventory values
 
 #### Scenario: Logs, table and API stage settings match the inventory
 
