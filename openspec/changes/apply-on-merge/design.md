@@ -82,7 +82,10 @@ Terraform root comes from `github.sha`, checked out into `merge/`. A merge
 therefore cannot change the gate that judges its own plan (`cd.yml` states the
 same rule for a release). D4 shows the root's tree is the pull request's. The
 step checks `github.event.before` is 40 lowercase hex characters and not all
-zeros, and fails with a fixed message otherwise. See Security considerations, S3.
+zeros, and fails with a fixed message that does not print it otherwise. That check
+comes before both checkouts. The checkout into the workspace root comes before the
+checkout into `merge/`, because a checkout into the root cleans it and would delete
+`merge/`; both come before the lookup and tree steps. See Security considerations, S3.
 
 ### D3. The merged pull request
 

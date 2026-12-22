@@ -16,7 +16,7 @@ example per scenario. Requirement slugs:
 - `r1` = `apply-runs-only-on-a-push-to-main-that-changes-a-relevant-path`
 - `r2` = `stage-applies-first-and-prod-applies-after-it-each-in-its-own-environment`
 - `r3` = `a-run-applies-only-the-pull-request-that-merged-its-commit-on-the-first-attempt`
-- `r4` = `the-merged-tree-must-equal-the-pull-request-head-tree-and-the-merge-must-not-change-this-workflow-or-the-lock-file`
+- `r4` = `the-merged-tree-must-equal-the-pull-request-head-tree-and-keep-the-workflow-and-lock-file`
 - `r5` = `the-merge-plan-is-made-as-plan-yml-makes-it-and-goes-only-to-files`
 - `r6` = `the-stateful-destroy-gate-and-the-policy-check-pass-before-any-apply`
 - `r7` = `the-merge-plan-digest-must-equal-the-digest-the-pull-request-was-reviewed-with`
@@ -28,10 +28,10 @@ No test reaches the network, AWS, GitHub or Docker. Step bodies run sealed as
 `spec/support/plan_step_runner.rb` does: `unsetenv_others`, a `PATH` of the stub
 directory then `/usr/bin:/bin`, a temporary `HOME` and workspace, a temporary
 `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY`, and only the step's own `env`. Steps
-are found by name. The new support file reads `spec/support/plan_workflow.rb`,
+are found by what they run. The new support file reads `spec/support/plan_workflow.rb`,
 `plan_step_runner.rb` and `policy_step_runner.rb` and does not edit them.
 
-- [ ] 1.1 `spec/workflows/apply_workflow_spec.rb` (static reads of
+- [x] 1.1 `spec/workflows/apply_workflow_spec.rb` (static reads of
   `.github/workflows/apply.yml` and `plan.yml`; verify: each example fails with
   "apply.yml is missing" except the `plan.yml` format example, which passes
   already because the format exists).
@@ -41,10 +41,19 @@ are found by name. The new support file reads `spec/support/plan_workflow.rb`,
   - `r2` / `permissions-are-the-four-and-no-job-widens-them`
   - `r2` / `actions-are-pinned-and-checkouts-keep-no-credentials` (runs
     `bin/check-action-pins` on the file)
-  - `r6` / `the-tools-and-policies-come-from-the-commit-before-the-merge`
-  - `r7` / `plan-yml-writes-the-format-the-digest-check-reads`
+  - `r6` / `the-tools-and-policies-come-from-the-commit-before-the-merge` (also:
+    the step that checks `github.event.before`, found by its `env` passing
+    `${{ github.event.before }}` and its `run` testing for 40 lowercase hex
+    characters, comes before the checkout into the workspace root, which comes
+    before the checkout into `merge/` because a checkout into the root cleans it,
+    and both come before the lookup and tree steps; run sealed for stage and prod,
+    a valid value exits 0, and 40 zeros, an empty value, uppercase hex, 39 or 41
+    characters and a value that is not hex each exit 1 with a fixed `::error::`
+    line that does not print the value)
+  - `r7` / `plan-yml-writes-the-format-the-digest-check-reads` (each section holds
+    its `plan-digest:` line; the `policy:` lines may follow it)
   - `r9` / `the-group-is-its-own-and-never-cancels-a-running-apply`
-- [ ] 1.2 `spec/workflows/apply_lookup_steps_spec.rb` with the new support file
+- [x] 1.2 `spec/workflows/apply_lookup_steps_spec.rb` with the new support file
   `spec/support/apply_step_runner.rb` (runs a named step of a named apply job
   sealed, once for stage and once for prod) and the stubs in
   `spec/fixtures/apply/bin/` (`gh`, `terraform`, `conftest`; each logs its
@@ -63,21 +72,28 @@ are found by name. The new support file reads `spec/support/plan_workflow.rb`,
   - `r4` / `equal-trees-continue`
   - `r4` / `different-or-unreadable-trees-fail`
   - `r4` / `a-changed-workflow-or-lock-file-fails`
-- [ ] 1.3 `spec/workflows/apply_plan_step_spec.rb`.
+- [x] 1.3 `spec/workflows/apply_plan_step_spec.rb`.
   - `r5` / `the-plan-call-has-the-decided-arguments` (the logged `plan` call has
     `-chdir=merge/infra/terraform/greeter-http`; the stub also logs the `init`,
     `output` and `show` calls, and each has the same `-chdir`)
   - `r5` / `a-failed-plan-logs-only-error-lines`
   - `r5` / `masked-values-and-files-for-init-state-read-and-package` (an ARN and a
     12-digit number are masked; no `run` body sets `-x` or `TF_LOG`)
-- [ ] 1.4 `spec/workflows/apply_gate_steps_spec.rb`. It also pins that the
+- [x] 1.4 `spec/workflows/apply_gate_steps_spec.rb`. It also pins that the
   policy step's `run` body equals the one in `plan.yml` (design.md Risks), that
   step exits 0 on a denial as in `plan.yml`, and that the steps run in the order of
   design.md D6: approval lookup, stateful-destroy gate, policy step, policy result
   step, digest check, empty-plan check, apply. The policy result step is separate,
   reads `tmp/policy-<env>.txt` and fails on anything but `policy: pass`.
-  - `r6` / `the-approval-is-looked-up-again-for-the-merged-pull-request` (a label
-    added after `merged_at` does not approve)
+  - `r6` / `the-approval-is-looked-up-again-for-the-merged-pull-request` (for stage
+    and prod, with two actors that have different logins and their own permission
+    answers, an admin and a writer, and `merged_at` at 10:00: an admin before
+    `merged_at` passes the flag; an admin after `merged_at`, a writer, and no label
+    do not; an admin who added the label, removed it, and a writer who added it
+    again, all before `merged_at`, does not (the last labeler counts); a writer who
+    added it, removed it, and an admin who added it again does; a failing events
+    lookup and a failing permission lookup do not. In every case the approval step
+    exits 0 and the gate runs)
   - `r6` / `a-denied-plan-or-a-failed-gate-applies-nothing` (runs the gate, the
     policy step and the policy result step: a `tf-plan-check` exit 1 stops before
     the policy step; a denial, `policy: error` or a missing, empty or malformed
@@ -85,20 +101,20 @@ are found by name. The new support file reads `spec/support/plan_workflow.rb`,
   - `r7` / `equal-digest-and-head-sha-pass`
   - `r7` / `a-mismatch-or-a-missing-piece-fails` (two marker comments, two digest
     lines, a malformed digest; the comment text never reaches the output)
-- [ ] 1.5 `spec/workflows/apply_step_spec.rb` (the empty-plan check, the apply and
+- [x] 1.5 `spec/workflows/apply_step_spec.rb` (the empty-plan check, the apply and
   the summary line).
   - `r8` / `a-passing-plan-is-applied-and-summarised` (the logged `apply` call has
     `-chdir=merge/infra/terraform/greeter-http`)
   - `r8` / `an-empty-plan-writes-a-notice-and-applies-nothing`
   - `r8` / `a-failed-apply-logs-only-error-lines` (an ARN and a 12-digit number
     are masked)
-- [ ] 1.6 `spec/docs/apply_on_merge_runbook_spec.rb`, reading
+- [x] 1.6 `spec/docs/apply_on_merge_runbook_spec.rb`, reading
   `docs/runbooks/adopt-terraform.md` as text with its own copies of the small
   helpers, as `spec/docs/policy_on_pull_request_runbook_spec.rb` does.
   - `r10` / `the-section-names-the-gates-and-the-approval-of-prod`
   - `r10` / `the-section-explains-recovery-and-a-missing-permission`
   - `r10` / `the-section-holds-no-email-address-secret-or-token`
-- [ ] 1.7 Run the six files and show each example red for the right reason, with
+- [x] 1.7 Run the six files and show each example red for the right reason, with
   output redirected to a file under `/tmp` and read from there. Run
   `bundle exec rubocop` on the new Ruby files. Verify: 27 examples, one per
   scenario of `specs/apply-on-merge/spec.md`.
@@ -119,7 +135,9 @@ validated before use (design.md S1).
   Verify: the examples of 1.1 other than the tools one pass.
 - [ ] 2.2 Add each job's steps in this order, before any AWS credential exists
   (design.md D2 to D4, S2, S3, S4, S6): check `github.event.before` is 40 hex and
-  not all zeros; check out `github.event.before` into the workspace root and
+  not all zeros (a step whose `env` passes `${{ github.event.before }}`, with a
+  fixed `::error::` line that does not print it); check out `github.event.before`
+  into the workspace root first, because a checkout into the root cleans it, then
   `github.sha` into `merge/`, both with `persist-credentials: false`; the merged
   pull request lookup (first attempt only; merged, base `main`,
   `merge_commit_sha` equal to `github.sha`; exactly one; `gh` stderr to a file; fixed

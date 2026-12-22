@@ -58,7 +58,7 @@ Each apply job SHALL continue only when `github.run_attempt` is 1 and exactly on
 - **WHEN** the lookup runs with `github.run_attempt` 2 and a stubbed `gh` that would list one matching pull request
 - **THEN** it exits 1 with an `::error::` line before it calls `gh`, and writes nothing to `$GITHUB_OUTPUT`
 
-### Requirement: The merged tree must equal the pull request head tree, and the merge must not change this workflow or the lock file
+### Requirement: The merged tree must equal the pull request head tree and keep the workflow and lock file
 
 Before any AWS credentials exist, each apply job SHALL compare the tree of `github.sha` with the tree of the merged pull request's head commit, and `apply.yml` and `.terraform.lock.hcl` of `github.sha` with those of `github.event.before`. A difference or an unreadable value SHALL print an `::error::` line and apply nothing.
 
@@ -107,8 +107,8 @@ Before any apply, each apply job SHALL run `bin/tf-plan-check --pull-request`, w
 
 #### Scenario: The tools and policies come from the commit before the merge
 
-- **WHEN** the checkout steps and the `run` bodies of each apply job are read
-- **THEN** the checkout into the workspace root has `ref` `github.event.before`, the checkout of `github.sha` goes to `merge/`, both with `persist-credentials: false`, `bin/tf-plan-check`, `bin/package-lambda`, `bin/install-conftest` and `policy/plan` are named only without a `merge/` prefix, and no `run` body executes a file under `merge/bin` or `merge/policy`
+- **WHEN** the checkout steps and the `run` bodies of each apply job are read, and the step that checks `github.event.before` is run sealed with a valid value, with 40 zeros, with an empty value and with values that are not 40 lowercase hex characters
+- **THEN** the checkout into the workspace root has `ref` `github.event.before`, the checkout of `github.sha` goes to `merge/`, both with `persist-credentials: false`, `bin/tf-plan-check`, `bin/package-lambda`, `bin/install-conftest` and `policy/plan` are named only without a `merge/` prefix, and no `run` body executes a file under `merge/bin` or `merge/policy`; the check of `github.event.before` (its `env` passes it and its `run` tests for 40 lowercase hex characters) comes before the checkout into the workspace root, which comes before the checkout into `merge/` (a checkout into the root cleans it), and both checkouts come before the lookup and tree steps; the valid value exits 0 and each other value exits 1 with a fixed `::error::` line that does not print the value
 
 #### Scenario: A denied plan or a failed gate applies nothing
 
@@ -127,7 +127,7 @@ After the other gates and before any apply, each apply job SHALL compare the `pl
 #### Scenario: plan.yml writes the format the digest check reads
 
 - **WHEN** the comment job of `plan.yml` is read
-- **THEN** its `run` body writes the marker `<!-- greeter-http-terraform-plan -->` first, then `Planned commit: ` followed by the head SHA, and one section headed `### Terraform plan (stage)` and one `### Terraform plan (prod)`, each holding the report that ends with the `plan-digest:` line
+- **THEN** its `run` body writes the marker `<!-- greeter-http-terraform-plan -->` first, then `Planned commit: ` followed by the head SHA, and one section headed `### Terraform plan (stage)` and one `### Terraform plan (prod)`, each section holding the report with its `plan-digest:` line, and the `policy:` lines may follow that line
 
 #### Scenario: A mismatch or a missing piece fails
 

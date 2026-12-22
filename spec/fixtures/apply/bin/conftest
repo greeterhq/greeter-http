@@ -1,0 +1,16 @@
+#!/bin/sh
+# Fake conftest for the apply-on-merge specs, copied by
+# spec/support/apply_step_runner.rb to $RUNNER_TEMP/conftest/conftest.
+#
+# The policy step runs conftest under `env -i`, so the stub cannot read
+# variables of the test. It reads its answer from files next to itself and
+# writes what it saw to a file next to itself:
+#   stub.stdout, stub.stderr, stub.exit   what to print and the exit code
+#   stub.args                             one argument per line
+here="$(dirname "$0")"
+printf '%s\n' "$@" > "$here/stub.args"
+if [ -f "$here/stub.stdout" ]; then cat "$here/stub.stdout"; fi
+if [ -f "$here/stub.stderr" ]; then cat "$here/stub.stderr" >&2; fi
+code=0
+if [ -f "$here/stub.exit" ]; then code="$(cat "$here/stub.exit")"; fi
+exit "$code"
