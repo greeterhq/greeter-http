@@ -197,8 +197,8 @@ run "function_configuration_matches_the_inventory" {
   }
 
   assert {
-    condition     = var.function_memory_size == 256 && var.function_memory_size == jsondecode(file("../inventory/greeter-http-${var.environment}.json")).function.MemorySize
-    error_message = "function_memory_size must be 256, the inventory function memory."
+    condition     = var.environment == "stage" ? var.function_memory_size == 512 : (var.function_memory_size == 256 && var.function_memory_size == jsondecode(file("../inventory/greeter-http-${var.environment}.json")).function.MemorySize)
+    error_message = "function_memory_size must be 512 in stage, and 256, the inventory function memory, in prod."
   }
 
   assert {

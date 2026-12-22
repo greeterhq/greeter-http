@@ -13,7 +13,7 @@ for 1.1 and the agent does not touch it.
 
 ## 1. Red tests
 
-- [ ] 1.1 In `infra/terraform/greeter-http/tests/function-configuration-matches-the-inventory.tftest.hcl`
+- [x] 1.1 In `infra/terraform/greeter-http/tests/function-configuration-matches-the-inventory.tftest.hcl`
   change the memory assertion as in design.md D2: 512 when `var.environment` is
   `stage`, and 256 equal to the inventory's `function.MemorySize` when it is
   `prod`; change its `error_message` to match. Change nothing else in the file, in
@@ -25,7 +25,7 @@ for 1.1 and the agent does not touch it.
   condition keeps both comparisons, `== 256` and equality with
   `jsondecode(...).function.MemorySize`, so a stray 512 in prod fails the test
   (design.md S6).
-- [ ] 1.2 Show the red run fails for stage only, for the right reason, with the
+- [x] 1.2 Show the red run fails for stage only, for the right reason, with the
   output redirected to a file under `/tmp` and read from there: run
   `terraform -chdir=infra/terraform/greeter-http init -backend=false -lockfile=readonly -input=false`,
   then `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/infra/terraform_tests_spec.rb -e 'uses the inventory function configuration'`.
