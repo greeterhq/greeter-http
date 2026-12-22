@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: .github/workflows/apply.yml
+  checksum: f6f02a03900065a75eecbe58e75597fa523aaacb9b3e2ddab42172137f5ed4ab
 - filename: spec/workflows/apply_workflow_spec.rb
   checksum: c042fa34c4682b06ae4909ed0c34a693cd30acdfceabc7c1fa44146efb651324
 - filename: spec/workflows/apply_gate_steps_spec.rb
@@ -250,7 +252,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: 07b201e4a57061e8802d9f6de5146e5c841264526025a1cb49716108a7823bb8
+  checksum: 789ebc717ede9b2e2f510f14631e844f3805f73b3b904e8d514f36b3d398e34e
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars

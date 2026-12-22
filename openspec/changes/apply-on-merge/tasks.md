@@ -129,11 +129,11 @@ shared root, the greeter-http root or `lib/`. It runs no `aws`, `terraform plan`
 event or a comment arrive only through `env`, never through `${{ }}`, and are
 validated before use (design.md S1).
 
-- [ ] 2.1 Create `apply.yml` with the header comment, trigger, `permissions`,
+- [x] 2.1 Create `apply.yml` with the header comment, trigger, `permissions`,
   `concurrency`, `env` and jobs `apply-stage` and `apply-prod` (design.md D1, D2,
   D8), the two jobs equal after the environment name is replaced by a placeholder.
   Verify: the examples of 1.1 other than the tools one pass.
-- [ ] 2.2 Add each job's steps in this order, before any AWS credential exists
+- [x] 2.2 Add each job's steps in this order, before any AWS credential exists
   (design.md D2 to D4, S2, S3, S4, S6): check `github.event.before` is 40 hex and
   not all zeros (a step whose `env` passes `${{ github.event.before }}`, with a
   fixed `::error::` line that does not print it); check out `github.event.before`
@@ -147,7 +147,7 @@ validated before use (design.md S1).
   lock file against `before`); Ruby and Terraform setup; `bin/install-conftest`;
   the approval lookup (label last added by an admin or maintainer, at a time not
   after `merged_at`). Verify: the examples of 1.2 and the tools example of 1.1 pass.
-- [ ] 2.3 Add the steps from the credentials onward (design.md D5 to D7, S1, S5):
+- [x] 2.3 Add the steps from the credentials onward (design.md D5 to D7, S1, S5):
   `aws-actions/configure-aws-credentials`, `terraform init`, the read of
   `release_tag`, `bin/package-lambda`, the plan and its JSON, then the gates in the
   order of design.md D6 and the spec: the stateful-destroy gate
@@ -162,7 +162,7 @@ validated before use (design.md S1).
   cut to 300 characters between `::stop-commands::` markers. Copy the policy
   step's `run` body from `plan.yml` unchanged. Verify: the examples of 1.3, 1.4
   and 1.5 pass.
-- [ ] 2.4 Run `bin/check-action-pins .github/workflows/apply.yml` and expect exit
+- [x] 2.4 Run `bin/check-action-pins .github/workflows/apply.yml` and expect exit
   0 with no output, and run the three existing specs that read every workflow
   (`spec/workflows/security_ci_spec.rb`, `cost_token_spec.rb`,
   `workflow_secret_use_spec.rb`) and expect them green. If one fails because
@@ -170,7 +170,7 @@ validated before use (design.md S1).
 
 ## 3. Runbook
 
-- [ ] 3.1 Add the section "Apply on merge" to `docs/runbooks/adopt-terraform.md`
+- [x] 3.1 Add the section "Apply on merge" to `docs/runbooks/adopt-terraform.md`
   after "Policy on pull request". It covers: what runs on a merge and the order
   (stage, then prod); the three gates in order and what each failure line means;
   the approval of prod by the reviewer of the `prod` environment, and that later
@@ -202,14 +202,14 @@ validated before use (design.md S1).
 Do not read the full-suite hook output. Redirect each command's output to a file
 under `/tmp` and read the exit code and the summary line from the file.
 
-- [ ] 4.1 `bin/tf-check` exits 0.
-- [ ] 4.2 `bundle exec rspec` (the whole suite) passes.
-- [ ] 4.3 `bundle exec cucumber` passes.
-- [ ] 4.4 `bundle exec rubocop` is clean.
-- [ ] 4.5 `bin/check-action-pins .github/workflows/*.yml` exits 0 with no output.
-- [ ] 4.6 `openspec validate apply-on-merge --strict` passes. There is no
+- [x] 4.1 `bin/tf-check` exits 0.
+- [x] 4.2 `bundle exec rspec` (the whole suite) passes.
+- [x] 4.3 `bundle exec cucumber` passes.
+- [x] 4.4 `bundle exec rubocop` is clean.
+- [x] 4.5 `bin/check-action-pins .github/workflows/*.yml` exits 0 with no output.
+- [x] 4.6 `openspec validate apply-on-merge --strict` passes. There is no
   `sam validate`: SAM was removed in `remove-sam`.
-- [ ] 4.7 `git diff --stat` and `git status --short` show only
+- [x] 4.7 `git diff --stat` and `git status --short` show only
   `.github/workflows/apply.yml`, `docs/runbooks/adopt-terraform.md`, the new files
   of group 1 (including `spec/fixtures/apply/`) and this change's directory.
 

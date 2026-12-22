@@ -1,0 +1,1022 @@
+# .github/workflows/apply.yml
+#
+# Apply on merge for greeter-http (apply-on-merge design.md, D1 to D11 and
+# S1 to S8).
+#
+# What it does: after a pull request that changes the Terraform is merged into
+# main, it applies the merge commit's Terraform root to stage, and then, after
+# the reviewer of the "prod" environment approves, to prod. It plans with the
+# release_tag that the environment's state holds and root_ref set to the merge
+# commit, gates the plan, checks that it is the plan the pull request was
+# reviewed with, and applies the saved plan.
+#
+# Triggers: a push to main that changes one of the relevant paths of plan.yml
+# (design.md D1). There is no workflow_dispatch: a run must be tied to a merged
+# pull request. The tools (bin/, policy/) come from the commit before the merge,
+# so a merge cannot change the gate that judges it, and only the Terraform root
+# comes from the merge commit, into merge/.
+#
+# What stops it, with nothing applied, in this order in each job:
+#   - the commit before the merge is not a full SHA, or is all zeros;
+#   - this is a re-run (a re-run applies nothing), or there is not exactly one
+#     pull request merged into main whose merge commit is this commit;
+#   - the merge tree is not the tree of that pull request's head, or the merge
+#     changes this workflow or the lock file;
+#   - a value read from state is malformed, or the plan or the package fails;
+#   - bin/tf-plan-check --pull-request fails (an unapproved stateful destroy);
+#   - a plan policy denies a resource, or the policy check left no valid result;
+#   - the plan's digest is not the digest in the one plan comment of
+#     github-actions[bot] that names the pull request's head commit.
+# An empty plan writes a notice and applies nothing, and the job succeeds.
+# A change the CD roles lack permission for fails at the apply (design.md D9).
+# Recovery after a stop is a new pull request that touches the Terraform
+# (design.md D10, runbook "Apply on merge").
+#
+# Where the output goes: the repository is public, so the output of every
+# terraform and bin/ command goes only to files under tmp/ on the runner. A
+# failed step logs only its Error: lines, each ARN and run of 12 digits replaced
+# by REDACTED, cut to 300 characters, between ::stop-commands:: markers, and a
+# fixed ::error:: line. A value from the event, the API or a comment reaches a
+# run body only through env, and is checked before it is used.
+#
+# AUTH: GitHub OIDC -> the CD role of the job's environment. Each job declares
+# its environment and reads vars.AWS_DEPLOY_ROLE_ARN from it, as cd.yml does: on
+# "stage" the greeter-http-cd-stage role, on "prod" greeter-http-cd-deploy. Both
+# environments allow deployments from main only. No secret is used; GH_TOKEN is
+# set only on the steps that call gh or a script that calls gh.
+#
+# Concurrency: its own group, not cd-deploy, and a running apply is never
+# cancelled (design.md D8).
+#
+# Every action is pinned by the commit SHA plan.yml uses, with the version in the
+# comment next to it.
+name: Apply
+
+"on":
+  push:
+    branches: [main]
+    paths:
+      - infra/terraform/greeter-http/**
+      - bin/tf-plan-check
+      - bin/package-lambda
+      - .github/workflows/plan.yml
+      - docs/slos.yaml
+
+# The four permissions, once for both jobs; no job sets its own.
+permissions:
+  contents: read           # checkouts and the release download
+  id-token: write         # OIDC -> AWS, the CD role
+  pull-requests: read     # the pull request lookup
+  issues: read            # the label, its events and the plan comment
+
+concurrency:
+  group: apply-on-merge
+  cancel-in-progress: false    # never interrupt an in-flight apply
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Keep in sync with cd.yml.
+  RUBY_VERSION: "3.3"
+
+jobs:
+  apply-stage:
+    name: Apply (stage)
+    environment: stage
+    runs-on: ubuntu-latest
+    steps:
+      # design.md D2, S3. The tools come from the tip of main before this merge,
+      # so first its value is checked, and before any checkout, because a checkout
+      # into the workspace root cleans it. The message never holds the value.
+      - name: Check the commit before the merge
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if ! [[ "${BEFORE}" =~ ^[0-9a-f]{40}$ ]] || [[ "${BEFORE}" =~ ^0{40}$ ]]; then
+            echo "::error::the commit before the merge is not a full commit SHA, or it is all zeros"
+            exit 1
+          fi
+
+      - name: Check out the tools (the commit before the merge)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.before }}
+          persist-credentials: false
+
+      # The Terraform root of the merge commit goes to merge/, after the checkout
+      # into the workspace root, which would have deleted it.
+      - name: Check out the merge commit into merge/
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: merge
+          persist-credentials: false
+
+      # design.md D3, S2, S6. A re-run applies nothing. GitHub may not list the pull
+      # request for a new merge commit at once, so the lookup tries up to five times,
+      # ten seconds apart. gh's own error text goes to a file and is never printed.
+      - name: Find the merged pull request
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          err="${GITHUB_WORKSPACE}/tmp/gh-lookup-stage.err"
+          if [ "${ATTEMPT}" != "1" ]; then
+            echo "::error::this is a re-run; a re-run applies nothing"
+            exit 1
+          fi
+          if ! [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]] || ! [[ "${REPO}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::the commit or the repository is malformed"
+            exit 1
+          fi
+          found=""
+          for try in 1 2 3 4 5; do
+            if lines="$(gh api --paginate "repos/${REPO}/commits/${SHA}/pulls?per_page=100" \
+                 --jq '.[] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == env.SHA) | [.number, .head.sha, .merged_at] | @tsv' \
+                 2> "${err}")"; then
+              count="$(printf '%s\n' "${lines}" | grep -c . || true)"
+              if [ "${count}" -gt 1 ]; then
+                echo "::error::more than one merged pull request matches this commit"
+                exit 1
+              fi
+              if [ "${count}" -eq 1 ]; then
+                found="${lines}"
+                break
+              fi
+            fi
+            if [ "${try}" -lt 5 ]; then
+              sleep 10
+            fi
+          done
+          if [ -z "${found}" ]; then
+            echo "::error::no merged pull request into main matches this commit"
+            exit 1
+          fi
+          IFS=$'\t' read -r number head merged_at <<< "${found}"
+          if ! [[ "${number}" =~ ^[0-9]+$ ]] || ! [[ "${head}" =~ ^[0-9a-f]{40}$ ]] \
+             || ! [[ "${merged_at}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+            echo "::error::the pull request number, head commit or merge time is malformed"
+            exit 1
+          fi
+          printf 'pr_number=%s\npr_head_sha=%s\nmerged_at=%s\n' "${number}" "${head}" "${merged_at}" >> "$GITHUB_OUTPUT"
+
+      # design.md D4, S3. The merge commit must have the tree of the pull request
+      # head, and the merge must not change this workflow or the lock file.
+      - name: Check the merge tree and the files the merge may not change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ steps.lookup.outputs.pr_head_sha }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          err="${GITHUB_WORKSPACE}/tmp/gh-tree-stage.err"
+          [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]] && [[ "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]] || fail "a commit is not a full commit SHA"
+          head_tree="$(gh api "repos/${REPO}/git/commits/${HEAD_SHA}" --jq .tree.sha 2> "${err}")" || fail "the tree of the pull request head could not be read"
+          merge_tree="$(gh api "repos/${REPO}/git/commits/${SHA}" --jq .tree.sha 2> "${err}")" || fail "the tree of the merge commit could not be read"
+          [[ "${head_tree}" =~ ^[0-9a-f]{40}$ ]] && [[ "${merge_tree}" =~ ^[0-9a-f]{40}$ ]] || fail "a tree is not a full SHA"
+          [ "${head_tree}" = "${merge_tree}" ] || fail "the merge commit does not have the tree of the pull request head"
+          for file in .github/workflows/apply.yml infra/terraform/greeter-http/.terraform.lock.hcl; do
+            if [ ! -f "${file}" ] || [ ! -f "merge/${file}" ] || ! cmp -s "${file}" "merge/${file}"; then
+              fail "the merge changes the apply workflow or the lock file, or one copy is missing"
+            fi
+          done
+
+      # bin/package-lambda and bin/tf-plan-check use only the Ruby standard library.
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      # bin/install-conftest of the tools checkout, before any AWS credential exists.
+      # The binary lands at $RUNNER_TEMP/conftest/conftest.
+      - name: Install conftest
+        run: bin/install-conftest
+
+      # design.md D6 step 1, S4. The label counts only when an admin or maintainer
+      # added it last, and not after the pull request was merged. Every failed lookup
+      # means not approved. No actor name is printed.
+      - name: Look up the approval of a stateful destroy
+        id: approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.lookup.outputs.pr_number }}
+          MERGED_AT: ${{ steps.lookup.outputs.merged_at }}
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          err="${GITHUB_WORKSPACE}/tmp/gh-approval-stage.err"
+          approved=false
+          label="allow-stateful-destroy"
+          time_pattern='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
+          if ! [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]] || ! [[ "${MERGED_AT}" =~ ${time_pattern} ]]; then
+            reason="the pull request number or its merge time is malformed, so there is no approval"
+          elif ! labels="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/labels?per_page=100" --jq '.[].name' 2> "${err}")"; then
+            reason="the label lookup failed, so there is no approval"
+          elif ! grep -qxF "${label}" <<< "${labels}"; then
+            reason="the pull request does not carry the label ${label}"
+          elif ! line="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/events?per_page=100" \
+                 --jq '.[] | select(.event == "labeled" and .label.name == "allow-stateful-destroy") | [(.actor.login // ""), .created_at] | @tsv' \
+                 2> "${err}" | tail -n 1)"; then
+            reason="the event lookup failed, so there is no approval"
+          else
+            IFS=$'\t' read -r actor added_at <<< "${line}"
+            if ! [[ "${actor}" =~ ^[A-Za-z0-9-]+(\[bot\])?$ ]] || ! [[ "${added_at}" =~ ${time_pattern} ]]; then
+              reason="no valid actor or time added the label, so there is no approval"
+            elif [[ "${added_at}" > "${MERGED_AT}" ]]; then
+              reason="the label ${label} was last added after the pull request was merged, so it does not count"
+            elif ! role="$(gh api "repos/${REPO}/collaborators/${actor}/permission" --jq '.role_name' 2> "${err}")"; then
+              reason="the permission lookup failed, so there is no approval"
+            elif [ "${role}" = "admin" ] || [ "${role}" = "maintain" ]; then
+              approved=true
+              reason="approval found: an admin or maintainer last added the label ${label} before the merge"
+            else
+              reason="the label ${label} was last added by someone who is not an admin or maintainer"
+            fi
+          fi
+          echo "approved=${approved}" >> "$GITHUB_OUTPUT"
+          printf 'Apply (stage): %s.\n' "${reason}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # design.md D5, S5. The output of every terraform and bin/ command from here on
+      # goes to a file under tmp/. A failure prints only its Error: lines, with each
+      # ARN and each run of 12 digits replaced, cut to 300 characters, between
+      # ::stop-commands:: markers with a token made now.
+      - name: Terraform init
+        run: |
+          show_errors() {
+            token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+            echo "::stop-commands::${token}"
+            { grep -E '^(│ )?Error:' "$1" || true; } | sed -E 's/arn:aws[a-z-]*:[^[:space:],")(]*/REDACTED/g; s/[0-9]{12}/REDACTED/g' | cut -c1-300
+            echo "::${token}::"
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          file="${GITHUB_WORKSPACE}/tmp/init-stage.txt"
+          code=0
+          terraform -chdir=merge/infra/terraform/greeter-http init -backend-config=backend/stage.hcl -lockfile=readonly -input=false -no-color > "${file}" 2>&1 || code=$?
+          if [ "${code}" -ne 0 ]; then
+            show_errors "${file}"
+            echo "::error::init of stage failed; only its Error: lines are shown above"
+            exit 1
+          fi
+
+      # The value comes from state, so it is checked before use. A failure prints a
+      # fixed message that never holds the value.
+      - name: Read the release that was applied
+        id: release
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          tag="$(terraform -chdir=merge/infra/terraform/greeter-http output -raw release_tag 2> "${GITHUB_WORKSPACE}/tmp/release-stage.err")" || {
+            echo "::error::could not read release_tag from the state of stage"
+            exit 1
+          }
+          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::the release_tag in state is not vX.Y.Z"
+            exit 1
+          fi
+          echo "release_tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Package the applied release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.release_tag }}
+        run: |
+          show_errors() {
+            token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+            echo "::stop-commands::${token}"
+            { grep -E '^(│ )?Error:' "$1" || true; } | sed -E 's/arn:aws[a-z-]*:[^[:space:],")(]*/REDACTED/g; s/[0-9]{12}/REDACTED/g' | cut -c1-300
+            echo "::${token}::"
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          file="${GITHUB_WORKSPACE}/tmp/package-stage.txt"
+          if ! [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::the release tag is not vX.Y.Z"
+            exit 1
+          fi
+          code=0
+          bin/package-lambda "${TAG}" "${GITHUB_WORKSPACE}/tmp/lambda-release.zip" > "${file}" 2>&1 || code=$?
+          if [ "${code}" -ne 0 ]; then
+            show_errors "${file}"
+            echo "::error::packaging the release for stage failed; only its Error: lines are shown above"
+            exit 1
+          fi
+
+      # design.md D5. The plan is applied, so it takes the lock and waits up to ten
+      # minutes for one. The backend and tfvars files are relative to -chdir; every
+      # other path is absolute.
+      - name: Plan and show
+        env:
+          TAG: ${{ steps.release.outputs.release_tag }}
+          SHA: ${{ github.sha }}
+        run: |
+          show_errors() {
+            token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+            echo "::stop-commands::${token}"
+            { grep -E '^(│ )?Error:' "$1" || true; } | sed -E 's/arn:aws[a-z-]*:[^[:space:],")(]*/REDACTED/g; s/[0-9]{12}/REDACTED/g' | cut -c1-300
+            echo "::${token}::"
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          file="${GITHUB_WORKSPACE}/tmp/plan-stage.txt"
+          if ! [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || ! [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::the release tag or the commit is malformed"
+            exit 1
+          fi
+          code=0
+          terraform -chdir=merge/infra/terraform/greeter-http plan -lock-timeout=10m -input=false -no-color \
+            -var-file=stage.tfvars \
+            -var "lambda_zip=${GITHUB_WORKSPACE}/tmp/lambda-release.zip" \
+            -var "release_tag=${TAG}" \
+            -var "root_ref=${SHA}" \
+            -out="${GITHUB_WORKSPACE}/tmp/stage.tfplan" > "${file}" 2>&1 || code=$?
+          if [ "${code}" -eq 0 ]; then
+            terraform -chdir=merge/infra/terraform/greeter-http show -no-color -json "${GITHUB_WORKSPACE}/tmp/stage.tfplan" \
+              > "${GITHUB_WORKSPACE}/tmp/plan-stage.json" 2>> "${file}" || code=$?
+          fi
+          if [ "${code}" -ne 0 ]; then
+            show_errors "${file}"
+            echo "::error::the plan of stage failed; only its Error: lines are shown above"
+            exit 1
+          fi
+
+      # design.md D6 step 1. bin/tf-plan-check of the tools checkout judges the merge
+      # plan. The flag comes only from the approval step. The report goes to the job
+      # summary in a fence longer than any backtick run inside it.
+      - name: Gate the plan (stateful destroy)
+        id: gate
+        env:
+          APPROVED: ${{ steps.approval.outputs.approved }}
+        run: |
+          fence_for() {
+            local longest
+            longest="$( { grep -oE '`+' "$1" || true; } | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')"
+            local count=$(( longest >= 3 ? longest + 1 : 3 ))
+            printf '%*s' "${count}" '' | tr ' ' '`'
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          report="${GITHUB_WORKSPACE}/tmp/report-stage.txt"
+          blocked="${GITHUB_WORKSPACE}/tmp/blocked-stage.txt"
+          gate=0
+          if [ "${APPROVED}" = "true" ]; then
+            bin/tf-plan-check --pull-request --allow-stateful-destroy "${GITHUB_WORKSPACE}/tmp/plan-stage.json" \
+              > "${report}" 2> "${blocked}" || gate=$?
+          else
+            bin/tf-plan-check --pull-request "${GITHUB_WORKSPACE}/tmp/plan-stage.json" \
+              > "${report}" 2> "${blocked}" || gate=$?
+          fi
+          {
+            printf '### Terraform plan (stage)\n\n'
+            fence="$(fence_for "${report}")"
+            printf '%s\n' "${fence}"
+            cat "${report}"
+            printf '%s\n\n' "${fence}"
+            if [ -s "${blocked}" ]; then
+              printf 'The gate failed:\n\n'
+              fence="$(fence_for "${blocked}")"
+              printf '%s\n' "${fence}"
+              cat "${blocked}"
+              printf '%s\n\n' "${fence}"
+              printf 'A stateful destroy needs the label allow-stateful-destroy, added by an admin or maintainer before the merge.\n'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${gate}" -ne 0 ]; then
+            echo "::error::the plan gate of stage failed; the job summary says why"
+            exit 1
+          fi
+          digest="$(grep -E '^plan-digest: [0-9a-f]{64}$' "${report}" | sed 's/^plan-digest: //' || true)"
+          if [ "$(printf '%s\n' "${digest}" | grep -c .)" != "1" ]; then
+            echo "::error::the plan report of stage has no single plan digest"
+            exit 1
+          fi
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+
+      # design.md D6 step 2. The step of plan.yml, unchanged: conftest of the tools
+      # checkout checks the plan with the policies of the tools checkout, under env -i,
+      # with its output only in tmp/. It exits 0 on a denial and on an error and writes
+      # tmp/policy-<env>.txt; the next step fails the job.
+      - name: Check the plan against the policies
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          json="${GITHUB_WORKSPACE}/tmp/policy-stage.json"
+          err="${GITHUB_WORKSPACE}/tmp/policy-stage.err"
+          result="${GITHUB_WORKSPACE}/tmp/policy-stage.txt"
+          home="$(mktemp -d)"
+          code=0
+          env -i PATH=/usr/bin:/bin HOME="${home}" XDG_DATA_HOME="${home}" "${RUNNER_TEMP}/conftest/conftest" \
+            test --policy "${GITHUB_WORKSPACE}/policy/plan" --output json "${GITHUB_WORKSPACE}/tmp/plan-stage.json" \
+            > "${json}" 2> "${err}" || code=$?
+          rm -rf "${home}"
+          line="policy: error"
+          if [ "${code}" -eq 0 ]; then
+            line="policy: pass"
+          elif [ "${code}" -eq 1 ]; then
+            # Keep a message only when the whole string is at most 300 printable
+            # ASCII characters shaped "<rule-id>: <address>"; a message with a
+            # newline is dropped whole.
+            kept=""
+            if kept="$(/usr/bin/jq -r '.[]?.failures[]?.msg | select(type == "string" and length <= 300 and test("\\A[a-z][a-z0-9-]*: [ -~]+\\z"))' "${json}" 2> /dev/null | LC_ALL=C sort -u)" && [ -n "${kept}" ]; then
+              line="$(printf '%s\n' "${kept}" | sed 's/^/policy: /')"
+            fi
+          fi
+          printf '%s\n' "${line}" > "${result}"
+
+      # design.md D6 step 2. Classifies the result file as plan.yml's gate does and
+      # fails on anything but exactly "policy: pass".
+      - name: Classify the policy result
+        run: |
+          policy_file="${GITHUB_WORKSPACE}/tmp/policy-stage.txt"
+          denial_pattern='^policy: [a-z][a-z0-9-]*: [ -~]+$'
+          policy_lines="policy: error"
+          policy_pass=""
+          found=()
+          if [ -f "${policy_file}" ] && [ ! -L "${policy_file}" ]; then
+            while IFS= read -r item || [ -n "${item}" ]; do
+              found+=("${item}")
+            done < "${policy_file}"
+          fi
+          if [ "${#found[@]}" -gt 0 ]; then
+            all_denials=1
+            for item in "${found[@]}"; do
+              # "policy: " is 8 characters, and a message is at most 300.
+              if [ "${#item}" -gt 308 ] || ! LC_ALL=C grep -Eq "${denial_pattern}" <<< "${item}"; then
+                all_denials=""
+              fi
+            done
+            if [ "${#found[@]}" -eq 1 ] && [ "${found[0]}" = "policy: pass" ]; then
+              policy_lines="policy: pass"
+              policy_pass=1
+            elif [ "${#found[@]}" -eq 1 ] && [ "${found[0]}" = "policy: error" ]; then
+              policy_lines="policy: error"
+            elif [ -n "${all_denials}" ]; then
+              policy_lines="$(printf '%s\n' "${found[@]}")"
+            fi
+          fi
+          printf '%s\n' "${policy_lines}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${policy_pass}" ]; then
+            echo "::error::the policy check of stage failed; the job summary says why"
+            exit 1
+          fi
+
+      # design.md D6 step 3, S1, S7. The comment is data: it is read through jq,
+      # never printed, and a malformed or missing piece fails with a fixed message.
+      - name: Check the plan against the plan that was reviewed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.lookup.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.lookup.outputs.pr_head_sha }}
+          DIGEST: ${{ steps.gate.outputs.digest }}
+          MARKER: "<!-- greeter-http-terraform-plan -->"
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          err="${GITHUB_WORKSPACE}/tmp/gh-comments-stage.err"
+          [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]] && [[ "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]] && [[ "${DIGEST}" =~ ^[0-9a-f]{64}$ ]] \
+            || fail "the pull request, its head or the plan digest is malformed"
+          comments="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and ((.body // "") | startswith(env.MARKER))) | tojson' \
+            2> "${err}")" || fail "the plan comment could not be read"
+          [ "$(printf '%s\n' "${comments}" | grep -c .)" = "1" ] || fail "there is not exactly one plan comment by the plan workflow"
+          body="$(printf '%s\n' "${comments}" | jq -r '.body')" || fail "the plan comment could not be parsed"
+          grep -qxF "Planned commit: ${HEAD_SHA}" <<< "${body}" || fail "the plan comment is not for the head commit of the pull request"
+          section="$(awk -v heading='### Terraform plan (stage)' '$0 == heading { on = 1; next } /^### / { on = 0 } on' <<< "${body}")"
+          digests="$(grep -E '^plan-digest: ' <<< "${section}" || true)"
+          [ "$(printf '%s\n' "${digests}" | grep -c .)" = "1" ] || fail "the plan comment has no single plan digest for stage"
+          theirs="${digests#plan-digest: }"
+          [[ "${theirs}" =~ ^[0-9a-f]{64}$ ]] || fail "the plan digest in the plan comment is malformed"
+          [ "${theirs}" = "${DIGEST}" ] || fail "the plan of stage is not the plan that was reviewed"
+
+      # design.md D6. The digest of a plan with no change. Nothing is applied, and
+      # the job succeeds, so prod still runs.
+      - name: Check for an empty plan
+        id: empty
+        env:
+          DIGEST: ${{ steps.gate.outputs.digest }}
+        run: |
+          if ! [[ "${DIGEST}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::the plan digest is malformed"
+            exit 1
+          fi
+          if [ "${DIGEST}" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" ]; then
+            printf 'Apply (stage): the plan is empty, nothing is applied.\n' >> "$GITHUB_STEP_SUMMARY"
+            echo "empty=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "empty=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # design.md D7. The saved plan of this job, and only that.
+      - name: Apply the saved plan
+        if: steps.empty.outputs.empty != 'true'
+        run: |
+          show_errors() {
+            token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+            echo "::stop-commands::${token}"
+            { grep -E '^(│ )?Error:' "$1" || true; } | sed -E 's/arn:aws[a-z-]*:[^[:space:],")(]*/REDACTED/g; s/[0-9]{12}/REDACTED/g' | cut -c1-300
+            echo "::${token}::"
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          file="${GITHUB_WORKSPACE}/tmp/apply-stage.txt"
+          code=0
+          terraform -chdir=merge/infra/terraform/greeter-http apply -input=false -no-color -lock-timeout=10m "${GITHUB_WORKSPACE}/tmp/stage.tfplan" > "${file}" 2>&1 || code=$?
+          if [ "${code}" -ne 0 ]; then
+            show_errors "${file}"
+            echo "::error::the apply of stage failed; only its Error: lines are shown above"
+            exit 1
+          fi
+
+      - name: Write the summary line
+        if: steps.empty.outputs.empty != 'true'
+        env:
+          PR_NUMBER: ${{ steps.lookup.outputs.pr_number }}
+          DIGEST: ${{ steps.gate.outputs.digest }}
+        run: |
+          if ! [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]] || ! [[ "${DIGEST}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::the pull request number or the plan digest is malformed"
+            exit 1
+          fi
+          printf 'Applied stage: pull request #%s, plan-digest %s.\n' "${PR_NUMBER}" "${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
+
+  apply-prod:
+    name: Apply (prod)
+    needs: apply-stage
+    environment: prod
+    runs-on: ubuntu-latest
+    steps:
+      # design.md D2, S3. The tools come from the tip of main before this merge,
+      # so first its value is checked, and before any checkout, because a checkout
+      # into the workspace root cleans it. The message never holds the value.
+      - name: Check the commit before the merge
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if ! [[ "${BEFORE}" =~ ^[0-9a-f]{40}$ ]] || [[ "${BEFORE}" =~ ^0{40}$ ]]; then
+            echo "::error::the commit before the merge is not a full commit SHA, or it is all zeros"
+            exit 1
+          fi
+
+      - name: Check out the tools (the commit before the merge)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.before }}
+          persist-credentials: false
+
+      # The Terraform root of the merge commit goes to merge/, after the checkout
+      # into the workspace root, which would have deleted it.
+      - name: Check out the merge commit into merge/
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: merge
+          persist-credentials: false
+
+      # design.md D3, S2, S6. A re-run applies nothing. GitHub may not list the pull
+      # request for a new merge commit at once, so the lookup tries up to five times,
+      # ten seconds apart. gh's own error text goes to a file and is never printed.
+      - name: Find the merged pull request
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          err="${GITHUB_WORKSPACE}/tmp/gh-lookup-prod.err"
+          if [ "${ATTEMPT}" != "1" ]; then
+            echo "::error::this is a re-run; a re-run applies nothing"
+            exit 1
+          fi
+          if ! [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]] || ! [[ "${REPO}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::the commit or the repository is malformed"
+            exit 1
+          fi
+          found=""
+          for try in 1 2 3 4 5; do
+            if lines="$(gh api --paginate "repos/${REPO}/commits/${SHA}/pulls?per_page=100" \
+                 --jq '.[] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == env.SHA) | [.number, .head.sha, .merged_at] | @tsv' \
+                 2> "${err}")"; then
+              count="$(printf '%s\n' "${lines}" | grep -c . || true)"
+              if [ "${count}" -gt 1 ]; then
+                echo "::error::more than one merged pull request matches this commit"
+                exit 1
+              fi
+              if [ "${count}" -eq 1 ]; then
+                found="${lines}"
+                break
+              fi
+            fi
+            if [ "${try}" -lt 5 ]; then
+              sleep 10
+            fi
+          done
+          if [ -z "${found}" ]; then
+            echo "::error::no merged pull request into main matches this commit"
+            exit 1
+          fi
+          IFS=$'\t' read -r number head merged_at <<< "${found}"
+          if ! [[ "${number}" =~ ^[0-9]+$ ]] || ! [[ "${head}" =~ ^[0-9a-f]{40}$ ]] \
+             || ! [[ "${merged_at}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+            echo "::error::the pull request number, head commit or merge time is malformed"
+            exit 1
+          fi
+          printf 'pr_number=%s\npr_head_sha=%s\nmerged_at=%s\n' "${number}" "${head}" "${merged_at}" >> "$GITHUB_OUTPUT"
+
+      # design.md D4, S3. The merge commit must have the tree of the pull request
+      # head, and the merge must not change this workflow or the lock file.
+      - name: Check the merge tree and the files the merge may not change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ steps.lookup.outputs.pr_head_sha }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          err="${GITHUB_WORKSPACE}/tmp/gh-tree-prod.err"
+          [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]] && [[ "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]] || fail "a commit is not a full commit SHA"
+          head_tree="$(gh api "repos/${REPO}/git/commits/${HEAD_SHA}" --jq .tree.sha 2> "${err}")" || fail "the tree of the pull request head could not be read"
+          merge_tree="$(gh api "repos/${REPO}/git/commits/${SHA}" --jq .tree.sha 2> "${err}")" || fail "the tree of the merge commit could not be read"
+          [[ "${head_tree}" =~ ^[0-9a-f]{40}$ ]] && [[ "${merge_tree}" =~ ^[0-9a-f]{40}$ ]] || fail "a tree is not a full SHA"
+          [ "${head_tree}" = "${merge_tree}" ] || fail "the merge commit does not have the tree of the pull request head"
+          for file in .github/workflows/apply.yml infra/terraform/greeter-http/.terraform.lock.hcl; do
+            if [ ! -f "${file}" ] || [ ! -f "merge/${file}" ] || ! cmp -s "${file}" "merge/${file}"; then
+              fail "the merge changes the apply workflow or the lock file, or one copy is missing"
+            fi
+          done
+
+      # bin/package-lambda and bin/tf-plan-check use only the Ruby standard library.
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: ${{ env.RUBY_VERSION }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      # bin/install-conftest of the tools checkout, before any AWS credential exists.
+      # The binary lands at $RUNNER_TEMP/conftest/conftest.
+      - name: Install conftest
+        run: bin/install-conftest
+
+      # design.md D6 step 1, S4. The label counts only when an admin or maintainer
+      # added it last, and not after the pull request was merged. Every failed lookup
+      # means not approved. No actor name is printed.
+      - name: Look up the approval of a stateful destroy
+        id: approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.lookup.outputs.pr_number }}
+          MERGED_AT: ${{ steps.lookup.outputs.merged_at }}
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          err="${GITHUB_WORKSPACE}/tmp/gh-approval-prod.err"
+          approved=false
+          label="allow-stateful-destroy"
+          time_pattern='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
+          if ! [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]] || ! [[ "${MERGED_AT}" =~ ${time_pattern} ]]; then
+            reason="the pull request number or its merge time is malformed, so there is no approval"
+          elif ! labels="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/labels?per_page=100" --jq '.[].name' 2> "${err}")"; then
+            reason="the label lookup failed, so there is no approval"
+          elif ! grep -qxF "${label}" <<< "${labels}"; then
+            reason="the pull request does not carry the label ${label}"
+          elif ! line="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/events?per_page=100" \
+                 --jq '.[] | select(.event == "labeled" and .label.name == "allow-stateful-destroy") | [(.actor.login // ""), .created_at] | @tsv' \
+                 2> "${err}" | tail -n 1)"; then
+            reason="the event lookup failed, so there is no approval"
+          else
+            IFS=$'\t' read -r actor added_at <<< "${line}"
+            if ! [[ "${actor}" =~ ^[A-Za-z0-9-]+(\[bot\])?$ ]] || ! [[ "${added_at}" =~ ${time_pattern} ]]; then
+              reason="no valid actor or time added the label, so there is no approval"
+            elif [[ "${added_at}" > "${MERGED_AT}" ]]; then
+              reason="the label ${label} was last added after the pull request was merged, so it does not count"
+            elif ! role="$(gh api "repos/${REPO}/collaborators/${actor}/permission" --jq '.role_name' 2> "${err}")"; then
+              reason="the permission lookup failed, so there is no approval"
+            elif [ "${role}" = "admin" ] || [ "${role}" = "maintain" ]; then
+              approved=true
+              reason="approval found: an admin or maintainer last added the label ${label} before the merge"
+            else
+              reason="the label ${label} was last added by someone who is not an admin or maintainer"
+            fi
+          fi
+          echo "approved=${approved}" >> "$GITHUB_OUTPUT"
+          printf 'Apply (prod): %s.\n' "${reason}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # design.md D5, S5. The output of every terraform and bin/ command from here on
+      # goes to a file under tmp/. A failure prints only its Error: lines, with each
+      # ARN and each run of 12 digits replaced, cut to 300 characters, between
+      # ::stop-commands:: markers with a token made now.
+      - name: Terraform init
+        run: |
+          show_errors() {
+            token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+            echo "::stop-commands::${token}"
+            { grep -E '^(│ )?Error:' "$1" || true; } | sed -E 's/arn:aws[a-z-]*:[^[:space:],")(]*/REDACTED/g; s/[0-9]{12}/REDACTED/g' | cut -c1-300
+            echo "::${token}::"
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          file="${GITHUB_WORKSPACE}/tmp/init-prod.txt"
+          code=0
+          terraform -chdir=merge/infra/terraform/greeter-http init -backend-config=backend/prod.hcl -lockfile=readonly -input=false -no-color > "${file}" 2>&1 || code=$?
+          if [ "${code}" -ne 0 ]; then
+            show_errors "${file}"
+            echo "::error::init of prod failed; only its Error: lines are shown above"
+            exit 1
+          fi
+
+      # The value comes from state, so it is checked before use. A failure prints a
+      # fixed message that never holds the value.
+      - name: Read the release that was applied
+        id: release
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          tag="$(terraform -chdir=merge/infra/terraform/greeter-http output -raw release_tag 2> "${GITHUB_WORKSPACE}/tmp/release-prod.err")" || {
+            echo "::error::could not read release_tag from the state of prod"
+            exit 1
+          }
+          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::the release_tag in state is not vX.Y.Z"
+            exit 1
+          fi
+          echo "release_tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Package the applied release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.release_tag }}
+        run: |
+          show_errors() {
+            token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+            echo "::stop-commands::${token}"
+            { grep -E '^(│ )?Error:' "$1" || true; } | sed -E 's/arn:aws[a-z-]*:[^[:space:],")(]*/REDACTED/g; s/[0-9]{12}/REDACTED/g' | cut -c1-300
+            echo "::${token}::"
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          file="${GITHUB_WORKSPACE}/tmp/package-prod.txt"
+          if ! [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::the release tag is not vX.Y.Z"
+            exit 1
+          fi
+          code=0
+          bin/package-lambda "${TAG}" "${GITHUB_WORKSPACE}/tmp/lambda-release.zip" > "${file}" 2>&1 || code=$?
+          if [ "${code}" -ne 0 ]; then
+            show_errors "${file}"
+            echo "::error::packaging the release for prod failed; only its Error: lines are shown above"
+            exit 1
+          fi
+
+      # design.md D5. The plan is applied, so it takes the lock and waits up to ten
+      # minutes for one. The backend and tfvars files are relative to -chdir; every
+      # other path is absolute.
+      - name: Plan and show
+        env:
+          TAG: ${{ steps.release.outputs.release_tag }}
+          SHA: ${{ github.sha }}
+        run: |
+          show_errors() {
+            token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+            echo "::stop-commands::${token}"
+            { grep -E '^(│ )?Error:' "$1" || true; } | sed -E 's/arn:aws[a-z-]*:[^[:space:],")(]*/REDACTED/g; s/[0-9]{12}/REDACTED/g' | cut -c1-300
+            echo "::${token}::"
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          file="${GITHUB_WORKSPACE}/tmp/plan-prod.txt"
+          if ! [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || ! [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::the release tag or the commit is malformed"
+            exit 1
+          fi
+          code=0
+          terraform -chdir=merge/infra/terraform/greeter-http plan -lock-timeout=10m -input=false -no-color \
+            -var-file=prod.tfvars \
+            -var "lambda_zip=${GITHUB_WORKSPACE}/tmp/lambda-release.zip" \
+            -var "release_tag=${TAG}" \
+            -var "root_ref=${SHA}" \
+            -out="${GITHUB_WORKSPACE}/tmp/prod.tfplan" > "${file}" 2>&1 || code=$?
+          if [ "${code}" -eq 0 ]; then
+            terraform -chdir=merge/infra/terraform/greeter-http show -no-color -json "${GITHUB_WORKSPACE}/tmp/prod.tfplan" \
+              > "${GITHUB_WORKSPACE}/tmp/plan-prod.json" 2>> "${file}" || code=$?
+          fi
+          if [ "${code}" -ne 0 ]; then
+            show_errors "${file}"
+            echo "::error::the plan of prod failed; only its Error: lines are shown above"
+            exit 1
+          fi
+
+      # design.md D6 step 1. bin/tf-plan-check of the tools checkout judges the merge
+      # plan. The flag comes only from the approval step. The report goes to the job
+      # summary in a fence longer than any backtick run inside it.
+      - name: Gate the plan (stateful destroy)
+        id: gate
+        env:
+          APPROVED: ${{ steps.approval.outputs.approved }}
+        run: |
+          fence_for() {
+            local longest
+            longest="$( { grep -oE '`+' "$1" || true; } | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')"
+            local count=$(( longest >= 3 ? longest + 1 : 3 ))
+            printf '%*s' "${count}" '' | tr ' ' '`'
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          report="${GITHUB_WORKSPACE}/tmp/report-prod.txt"
+          blocked="${GITHUB_WORKSPACE}/tmp/blocked-prod.txt"
+          gate=0
+          if [ "${APPROVED}" = "true" ]; then
+            bin/tf-plan-check --pull-request --allow-stateful-destroy "${GITHUB_WORKSPACE}/tmp/plan-prod.json" \
+              > "${report}" 2> "${blocked}" || gate=$?
+          else
+            bin/tf-plan-check --pull-request "${GITHUB_WORKSPACE}/tmp/plan-prod.json" \
+              > "${report}" 2> "${blocked}" || gate=$?
+          fi
+          {
+            printf '### Terraform plan (prod)\n\n'
+            fence="$(fence_for "${report}")"
+            printf '%s\n' "${fence}"
+            cat "${report}"
+            printf '%s\n\n' "${fence}"
+            if [ -s "${blocked}" ]; then
+              printf 'The gate failed:\n\n'
+              fence="$(fence_for "${blocked}")"
+              printf '%s\n' "${fence}"
+              cat "${blocked}"
+              printf '%s\n\n' "${fence}"
+              printf 'A stateful destroy needs the label allow-stateful-destroy, added by an admin or maintainer before the merge.\n'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${gate}" -ne 0 ]; then
+            echo "::error::the plan gate of prod failed; the job summary says why"
+            exit 1
+          fi
+          digest="$(grep -E '^plan-digest: [0-9a-f]{64}$' "${report}" | sed 's/^plan-digest: //' || true)"
+          if [ "$(printf '%s\n' "${digest}" | grep -c .)" != "1" ]; then
+            echo "::error::the plan report of prod has no single plan digest"
+            exit 1
+          fi
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+
+      # design.md D6 step 2. The step of plan.yml, unchanged: conftest of the tools
+      # checkout checks the plan with the policies of the tools checkout, under env -i,
+      # with its output only in tmp/. It exits 0 on a denial and on an error and writes
+      # tmp/policy-<env>.txt; the next step fails the job.
+      - name: Check the plan against the policies
+        run: |
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          json="${GITHUB_WORKSPACE}/tmp/policy-prod.json"
+          err="${GITHUB_WORKSPACE}/tmp/policy-prod.err"
+          result="${GITHUB_WORKSPACE}/tmp/policy-prod.txt"
+          home="$(mktemp -d)"
+          code=0
+          env -i PATH=/usr/bin:/bin HOME="${home}" XDG_DATA_HOME="${home}" "${RUNNER_TEMP}/conftest/conftest" \
+            test --policy "${GITHUB_WORKSPACE}/policy/plan" --output json "${GITHUB_WORKSPACE}/tmp/plan-prod.json" \
+            > "${json}" 2> "${err}" || code=$?
+          rm -rf "${home}"
+          line="policy: error"
+          if [ "${code}" -eq 0 ]; then
+            line="policy: pass"
+          elif [ "${code}" -eq 1 ]; then
+            # Keep a message only when the whole string is at most 300 printable
+            # ASCII characters shaped "<rule-id>: <address>"; a message with a
+            # newline is dropped whole.
+            kept=""
+            if kept="$(/usr/bin/jq -r '.[]?.failures[]?.msg | select(type == "string" and length <= 300 and test("\\A[a-z][a-z0-9-]*: [ -~]+\\z"))' "${json}" 2> /dev/null | LC_ALL=C sort -u)" && [ -n "${kept}" ]; then
+              line="$(printf '%s\n' "${kept}" | sed 's/^/policy: /')"
+            fi
+          fi
+          printf '%s\n' "${line}" > "${result}"
+
+      # design.md D6 step 2. Classifies the result file as plan.yml's gate does and
+      # fails on anything but exactly "policy: pass".
+      - name: Classify the policy result
+        run: |
+          policy_file="${GITHUB_WORKSPACE}/tmp/policy-prod.txt"
+          denial_pattern='^policy: [a-z][a-z0-9-]*: [ -~]+$'
+          policy_lines="policy: error"
+          policy_pass=""
+          found=()
+          if [ -f "${policy_file}" ] && [ ! -L "${policy_file}" ]; then
+            while IFS= read -r item || [ -n "${item}" ]; do
+              found+=("${item}")
+            done < "${policy_file}"
+          fi
+          if [ "${#found[@]}" -gt 0 ]; then
+            all_denials=1
+            for item in "${found[@]}"; do
+              # "policy: " is 8 characters, and a message is at most 300.
+              if [ "${#item}" -gt 308 ] || ! LC_ALL=C grep -Eq "${denial_pattern}" <<< "${item}"; then
+                all_denials=""
+              fi
+            done
+            if [ "${#found[@]}" -eq 1 ] && [ "${found[0]}" = "policy: pass" ]; then
+              policy_lines="policy: pass"
+              policy_pass=1
+            elif [ "${#found[@]}" -eq 1 ] && [ "${found[0]}" = "policy: error" ]; then
+              policy_lines="policy: error"
+            elif [ -n "${all_denials}" ]; then
+              policy_lines="$(printf '%s\n' "${found[@]}")"
+            fi
+          fi
+          printf '%s\n' "${policy_lines}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${policy_pass}" ]; then
+            echo "::error::the policy check of prod failed; the job summary says why"
+            exit 1
+          fi
+
+      # design.md D6 step 3, S1, S7. The comment is data: it is read through jq,
+      # never printed, and a malformed or missing piece fails with a fixed message.
+      - name: Check the plan against the plan that was reviewed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.lookup.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.lookup.outputs.pr_head_sha }}
+          DIGEST: ${{ steps.gate.outputs.digest }}
+          MARKER: "<!-- greeter-http-terraform-plan -->"
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          err="${GITHUB_WORKSPACE}/tmp/gh-comments-prod.err"
+          [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]] && [[ "${HEAD_SHA}" =~ ^[0-9a-f]{40}$ ]] && [[ "${DIGEST}" =~ ^[0-9a-f]{64}$ ]] \
+            || fail "the pull request, its head or the plan digest is malformed"
+          comments="$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and ((.body // "") | startswith(env.MARKER))) | tojson' \
+            2> "${err}")" || fail "the plan comment could not be read"
+          [ "$(printf '%s\n' "${comments}" | grep -c .)" = "1" ] || fail "there is not exactly one plan comment by the plan workflow"
+          body="$(printf '%s\n' "${comments}" | jq -r '.body')" || fail "the plan comment could not be parsed"
+          grep -qxF "Planned commit: ${HEAD_SHA}" <<< "${body}" || fail "the plan comment is not for the head commit of the pull request"
+          section="$(awk -v heading='### Terraform plan (prod)' '$0 == heading { on = 1; next } /^### / { on = 0 } on' <<< "${body}")"
+          digests="$(grep -E '^plan-digest: ' <<< "${section}" || true)"
+          [ "$(printf '%s\n' "${digests}" | grep -c .)" = "1" ] || fail "the plan comment has no single plan digest for prod"
+          theirs="${digests#plan-digest: }"
+          [[ "${theirs}" =~ ^[0-9a-f]{64}$ ]] || fail "the plan digest in the plan comment is malformed"
+          [ "${theirs}" = "${DIGEST}" ] || fail "the plan of prod is not the plan that was reviewed"
+
+      # design.md D6. The digest of a plan with no change. Nothing is applied, and
+      # the job succeeds, so prod still runs.
+      - name: Check for an empty plan
+        id: empty
+        env:
+          DIGEST: ${{ steps.gate.outputs.digest }}
+        run: |
+          if ! [[ "${DIGEST}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::the plan digest is malformed"
+            exit 1
+          fi
+          if [ "${DIGEST}" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" ]; then
+            printf 'Apply (prod): the plan is empty, nothing is applied.\n' >> "$GITHUB_STEP_SUMMARY"
+            echo "empty=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "empty=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # design.md D7. The saved plan of this job, and only that.
+      - name: Apply the saved plan
+        if: steps.empty.outputs.empty != 'true'
+        run: |
+          show_errors() {
+            token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+            echo "::stop-commands::${token}"
+            { grep -E '^(│ )?Error:' "$1" || true; } | sed -E 's/arn:aws[a-z-]*:[^[:space:],")(]*/REDACTED/g; s/[0-9]{12}/REDACTED/g' | cut -c1-300
+            echo "::${token}::"
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          file="${GITHUB_WORKSPACE}/tmp/apply-prod.txt"
+          code=0
+          terraform -chdir=merge/infra/terraform/greeter-http apply -input=false -no-color -lock-timeout=10m "${GITHUB_WORKSPACE}/tmp/prod.tfplan" > "${file}" 2>&1 || code=$?
+          if [ "${code}" -ne 0 ]; then
+            show_errors "${file}"
+            echo "::error::the apply of prod failed; only its Error: lines are shown above"
+            exit 1
+          fi
+
+      - name: Write the summary line
+        if: steps.empty.outputs.empty != 'true'
+        env:
+          PR_NUMBER: ${{ steps.lookup.outputs.pr_number }}
+          DIGEST: ${{ steps.gate.outputs.digest }}
+        run: |
+          if ! [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]] || ! [[ "${DIGEST}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::the pull request number or the plan digest is malformed"
+            exit 1
+          fi
+          printf 'Applied prod: pull request #%s, plan-digest %s.\n' "${PR_NUMBER}" "${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
