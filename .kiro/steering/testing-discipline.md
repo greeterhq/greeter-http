@@ -14,3 +14,8 @@ inclusion: always
   X-Greeter-Synthetic: true.
 - Slugs: lowercase the OpenSpec heading, replace non-alphanumerics with "-",
   squeeze repeats, strip leading/trailing "-".
+- A `Guard:` line in the end-of-turn result of bin/agent-stop-check means a
+  protected file changed while the guard was closed. Report it to the user and
+  never undo the change.
+- The user's opening of the test guard expires after 240 minutes. When a write is
+  blocked as expired, stop and ask the user to run tests-open again.

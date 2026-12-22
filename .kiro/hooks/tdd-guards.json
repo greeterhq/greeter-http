@@ -23,9 +23,9 @@
     },
     {
       "name": "protect-tests-during-apply",
-      "description": "Block agent writes to spec/, features/, this hook and its script unless the user has created tmp/allow-test-edits (user-only; every decision is logged to tmp/guard.log)",
+      "description": "Block agent writes to spec/, features/, Rego tests, this hook and its scripts, and block createHook, unless the user has created tmp/allow-test-edits (user-only; the opening expires after 240 minutes; every decision is logged to tmp/guard.log)",
       "trigger": "PreToolUse",
-      "matcher": "fs_write|str_replace|fs_append|delete_file|smart_relocate|semantic_rename|execute_bash|run_command",
+      "matcher": "fs_write|str_replace|fs_append|delete_file|smart_relocate|semantic_rename|execute_bash|run_command|createHook",
       "action": {
         "type": "command",
         "command": "source \"$HOME/.rvm/environments/ruby-3.3.14\" && bin/guard-test-edits"
@@ -33,10 +33,11 @@
     },
     {
       "name": "full-suite-when-agent-stops",
+      "description": "Report protected files changed while the guard was closed, run rspec, cucumber and openspec validate, and print a short result (full output in tmp/agent-stop-check/)",
       "trigger": "Stop",
       "action": {
         "type": "command",
-        "command": "source \"$HOME/.rvm/environments/ruby-3.3.14\" && bundle exec rspec && bundle exec cucumber && openspec validate --all --strict --no-interactive"
+        "command": "source \"$HOME/.rvm/environments/ruby-3.3.14\" && bin/agent-stop-check"
       },
       "timeout": 300
     }

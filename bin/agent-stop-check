@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+# agent-stop-check: the command of the Stop hook "full-suite-when-agent-stops"
+# (see .kiro/hooks/tdd-guards.json). It does three things, in this order:
+#
+#   1. Guard check. Runs "bin/guard-test-edits --changed". When the guard is closed or
+#      expired and protected paths changed, it prints a "Guard:" report on stderr
+#      before the suite starts. When the guard is open it prints one line with the
+#      minutes left. It never prints the flag's file name.
+#   2. Suite. Runs rspec, cucumber and "openspec validate" in that order with stdin
+#      from /dev/null, and stops at the first failure. The full output of each goes
+#      to tmp/agent-stop-check/<name>.txt (through a temporary file that is renamed
+#      when the command ends).
+#   3. Result. At most 40 lines and 3000 characters in total. Exit 0 and one totals
+#      line on stdout when nothing was reported and the suite passed; otherwise exit
+#      1 and everything on stderr.
+#
+# Paths and output lines are printed as plain text: control characters become "?",
+# text is printed with printf '%s' only, and every expansion is quoted.
+# The opening of the guard lasts 240 minutes, the same value as in
+# bin/guard-test-edits (the two are a duplicate on purpose; a spec covers both).
+# Both scripts use only bash 3.2 syntax and tools that macOS and Linux both have.
+set -uo pipefail
+umask 077
+
+cd "$(dirname "$0")/.." || exit 1
+
+FLAG=tmp/allow-test-edits
+OPEN_MINUTES=240
+OUT_DIR=tmp/agent-stop-check
+MAX_LIST=10
+ITEM_CUT=100
+LINE_CUT=200
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/agent-stop-check.XXXXXX") || exit 1
+REST="$WORK/rest"
+: > "$REST"
+CURRENT_TMP=
+
+cleanup() {
+  if [ -n "$CURRENT_TMP" ]; then
+    rm -f -- "$CURRENT_TMP"
+  fi
+  rm -rf -- "$WORK"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Replace control characters (bytes 0 to 31 except newline, and 127) with "?".
+tidy() { LC_ALL=C tr '\000-\011\013-\037\177' '?'; }
+# Cut each line to N bytes.
+cutc() { LC_ALL=C cut -c "1-$1"; }
+# Put two spaces before each line.
+indent() {
+  while IFS= read -r line || [ -n "$line" ]; do
+    printf '  %s\n' "$line"
+  done
+}
+
+# open, expired or absent. A symlink counts as absent.
+flag_state() {
+  if [ -f "$FLAG" ] && [ ! -L "$FLAG" ]; then
+    if [ -n "$(find "$FLAG" -mmin "-${OPEN_MINUTES}" 2>/dev/null)" ]; then
+      echo open
+    else
+      echo expired
+    fi
+  else
+    echo absent
+  fi
+}
+
+# Minutes left: OPEN_MINUTES minus the smallest n for which the flag is younger than
+# n minutes, found by bisection. Within two minutes of the true value.
+minutes_left() {
+  lo=1
+  hi=$OPEN_MINUTES
+  while [ "$lo" -lt "$hi" ]; do
+    mid=$(((lo + hi) / 2))
+    if [ -n "$(find "$FLAG" -mmin "-${mid}" 2>/dev/null)" ]; then
+      hi=$mid
+    else
+      lo=$((mid + 1))
+    fi
+  done
+  echo $((OPEN_MINUTES - lo))
+}
+
+# Print the text collected for the end, capped, on stdout (status 0) or stderr.
+finish() { # status
+  if [ "$1" -eq 0 ]; then
+    head -n 26 "$REST" | head -c 1700
+  else
+    head -n 26 "$REST" | head -c 1700 >&2
+  fi
+  exit "$1"
+}
+
+STATE=$(flag_state)
+VIOLATION=0
+
+# ---- 1. guard check --------------------------------------------------------
+
+changed_file="$WORK/changed"
+bin/guard-test-edits --changed > "$changed_file" 2> /dev/null < /dev/null
+changed_rc=$?
+if [ "$changed_rc" -ne 0 ]; then
+  VIOLATION=1
+  printf '%s\n' 'Guard: the changed protected paths could not be listed (git failed). Tell the user.' >&2
+elif [ "$STATE" != open ] && [ -s "$changed_file" ]; then
+  VIOLATION=1
+  total=$(grep -c '' "$changed_file")
+  noun=paths
+  if [ "$total" -eq 1 ]; then
+    noun=path
+  fi
+  violation="$WORK/violation"
+  {
+    printf 'Guard: %s protected %s changed while the guard was closed or expired.\n' "$total" "$noun" | tidy | cutc "$LINE_CUT"
+    head -n "$MAX_LIST" "$changed_file" | tidy | indent | cutc "$ITEM_CUT"
+    if [ "$total" -gt "$MAX_LIST" ]; then
+      printf '  and %s more\n' "$((total - MAX_LIST))"
+    fi
+    printf '%s\n' 'Do not undo these changes. Report them to the user.'
+  } > "$violation"
+  cat "$violation" >&2
+fi
+
+if [ "$STATE" = open ]; then
+  printf 'Guard open: about %s minutes left. Mention it to the user.\n' "$(minutes_left)" >> "$REST"
+fi
+
+# Refuse to write through a symlink (tmp or the output directory).
+if [ -L tmp ]; then
+  printf '%s\n' 'tmp is a symlink; refusing to write through it' >> "$REST"
+  finish 1
+fi
+if [ -L "$OUT_DIR" ]; then
+  printf '%s\n' "$OUT_DIR is a symlink; refusing to write through it" >> "$REST"
+  finish 1
+fi
+
+# ---- 2. suite --------------------------------------------------------------
+
+# run_one NAME COMMAND...: output goes to a temporary file in the output directory,
+# which is renamed to NAME.txt when the command ends.
+run_one() {
+  run_name=$1
+  shift
+  CURRENT_TMP=$(mktemp "$OUT_DIR/$run_name.txt.XXXXXX") || return 1
+  "$@" < /dev/null > "$CURRENT_TMP" 2>&1
+  run_rc=$?
+  if mv -f -- "$CURRENT_TMP" "$OUT_DIR/$run_name.txt"; then
+    CURRENT_TMP=
+  fi
+  return "$run_rc"
+}
+
+# The last totals line of a command's output file, or nothing.
+totals_of() { # name
+  case "$1" in
+    rspec) grep -aE '^[0-9]+ examples?, ' "$OUT_DIR/rspec.txt" 2>/dev/null | tail -n 1 ;;
+    cucumber) grep -aE '^[0-9]+ scenarios?( |$)' "$OUT_DIR/cucumber.txt" 2>/dev/null | tail -n 1 ;;
+    openspec) grep -a '^Totals: ' "$OUT_DIR/openspec.txt" 2>/dev/null | tail -n 1 ;;
+  esac
+}
+
+# The text for a failed command: totals, path of the full output, at most MAX_LIST items.
+report_failure() { # name item-pattern
+  fail_name=$1
+  fail_file="$OUT_DIR/$fail_name.txt"
+  fail_totals=$(totals_of "$fail_name")
+  if [ -n "$fail_totals" ]; then
+    printf '%s failed: %s\n' "$fail_name" "$fail_totals" | tidy | cutc "$LINE_CUT" >> "$REST"
+  else
+    printf '%s failed, no totals line. Last 10 lines:\n' "$fail_name" >> "$REST"
+  fi
+  printf 'Full output: %s\n' "$fail_file" >> "$REST"
+  item_count=0
+  if [ -n "$fail_totals" ]; then
+    item_count=$(grep -acE -- "$2" "$fail_file" 2>/dev/null)
+  fi
+  if [ "${item_count:-0}" -gt 0 ]; then
+    grep -aE -- "$2" "$fail_file" | head -n "$MAX_LIST" | tidy | indent | cutc "$ITEM_CUT" >> "$REST"
+    if [ "$item_count" -gt "$MAX_LIST" ]; then
+      printf '  and %s more\n' "$((item_count - MAX_LIST))" >> "$REST"
+    fi
+  else
+    tail -n 10 "$fail_file" 2>/dev/null | tidy | indent | cutc "$ITEM_CUT" >> "$REST"
+  fi
+}
+
+mkdir -p "$OUT_DIR"
+
+FAILED=
+for suite_name in rspec cucumber openspec; do
+  case "$suite_name" in
+    rspec) run_one rspec bundle exec rspec ;;
+    cucumber) run_one cucumber bundle exec cucumber ;;
+    openspec) run_one openspec openspec validate --all --strict --no-interactive ;;
+  esac
+  if [ "$?" -ne 0 ]; then
+    FAILED=$suite_name
+    break
+  fi
+done
+
+# ---- 3. result -------------------------------------------------------------
+
+if [ -n "$FAILED" ]; then
+  case "$FAILED" in
+    rspec) report_failure rspec "^rspec '?\\./" ;;
+    cucumber) report_failure cucumber '^cucumber ' ;;
+    openspec) report_failure openspec '^✗' ;;
+  esac
+  finish 1
+fi
+
+t_rspec=$(totals_of rspec)
+t_cucumber=$(totals_of cucumber)
+t_openspec=$(totals_of openspec)
+printf 'Passed: rspec %s | cucumber %s | openspec %s\n' "$t_rspec" "$t_cucumber" "${t_openspec#Totals: }" | tidy | cutc "$LINE_CUT" >> "$REST"
+finish "$VIOLATION"
