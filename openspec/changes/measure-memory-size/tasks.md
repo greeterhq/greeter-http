@@ -36,13 +36,13 @@ for 1.1 and the agent does not touch it.
 
 ## 2. Implementation
 
-- [ ] 2.1 In `infra/terraform/greeter-http/stage.tfvars` set
+- [x] 2.1 In `infra/terraform/greeter-http/stage.tfvars` set
   `function_memory_size = 512` with a short comment on the line above that names
   #73 and says the value differs from the inventory (design.md D1). Run
   `terraform fmt` on the file and keep what it prints. Verify: the example of 1.2
   now passes for both environments, and `git diff` of `stage.tfvars` shows the
   value, the comment and any realignment `terraform fmt` made, and nothing else.
-- [ ] 2.2 Correct the comments that would become false (design.md D3): the header
+- [x] 2.2 Correct the comments that would become false (design.md D3): the header
   of `stage.tfvars`, the header of `main.tf`, the header of `variables.tf` and the
   description of `variable "function_memory_size"`. First list the candidates with
   `git grep -n -i -E 'live|inventory|256' -- infra/terraform/greeter-http/main.tf infra/terraform/greeter-http/variables.tf infra/terraform/greeter-http/stage.tfvars`
@@ -57,7 +57,7 @@ for 1.1 and the agent does not touch it.
 
 ## 3. Security
 
-- [ ] 3.1 Check that no permission changes. `git diff --stat main` shows no file
+- [x] 3.1 Check that no permission changes. `git diff --stat main` shows no file
   under `infra/terraform/shared/`, `infra/terraform/inventory/` or `policy/`, no
   `prod.tfvars`, and no workflow. Read `infra/terraform/shared/policies/cd-deploy-stage.json`
   and confirm that the statement `LambdaDeploy` still lists
@@ -66,7 +66,7 @@ for 1.1 and the agent does not touch it.
   not fail at a missing permission (apply-on-merge design.md D9). If one is missing,
   stop and tell the user: the fix is an IAM change in `infra/terraform/shared`, in
   its own change (design.md S1).
-- [ ] 3.2 Check that nothing sensitive is added (design.md S4). Run
+- [x] 3.2 Check that nothing sensitive is added (design.md S4). Run
   `git diff main -- . ':(exclude)openspec' ':(exclude).talismanrc'` (design.md names
   some of these words itself) through a search for an email address, `ghp_`, `github_pat_`, `AKIA`, `REPORT`,
   `RequestId`, `TraceId`, and any 12-digit number or ARN on a line the diff adds;
@@ -74,14 +74,14 @@ for 1.1 and the agent does not touch it.
   only. Check that `git check-ignore tmp/x.rb`
   reports `tmp/` as ignored, so the one-off load script of design.md D4 cannot be
   committed by accident.
-- [ ] 3.3 Check the load rules in design.md D4 against `perf/load.rb`: it sends
+- [x] 3.3 Check the load rules in design.md D4 against `perf/load.rb`: it sends
   `X-Greeter-Synthetic: true` on every request (`git grep -n 'X-Greeter-Synthetic' perf/load.rb`),
   and the planned rate of 20 requests a second is below the stage throttle rate in
   `stage.tfvars` (`throttle_rate = 25`). Verify: both commands print what this task
   says. The other load rules of design.md S2 (the stage base URL and function name,
   the explicit profile and account check) belong to the one-off script, which is
   not committed, and are checked at measurement.
-- [ ] 3.4 Check that stage's reach is unchanged (design.md S5 and S6). Run
+- [x] 3.4 Check that stage's reach is unchanged (design.md S5 and S6). Run
   `git diff -U0 main -- infra/terraform/greeter-http/stage.tfvars` and read every
   line it adds or removes: they are the `function_memory_size` line, comment lines
   and any alignment `terraform fmt` made to the lines around it, and nothing for
@@ -89,7 +89,7 @@ for 1.1 and the agent does not touch it.
   `function_environment`, `function_managed_policy_arns` or any name or id. Check
   that `git diff main -- infra/terraform/greeter-http/prod.tfvars` is empty. If the
   throttle or any other value changed, stop and tell the user.
-- [ ] 3.5 Check that the lock file is untouched (design.md S3).
+- [x] 3.5 Check that the lock file is untouched (design.md S3).
   `git status --short` and `git diff --stat main` list no `.terraform.lock.hcl`, and
   no file under `.terraform/` is tracked. If the lock file changed, restore it with
   `git checkout -- infra/terraform/greeter-http/.terraform.lock.hcl` and redo the
@@ -100,16 +100,16 @@ for 1.1 and the agent does not touch it.
 Do not read the full-suite hook output. Redirect each command's output to a file
 under `/tmp` and read the exit code and the summary line from the file.
 
-- [ ] 4.1 `bundle exec rspec` (the whole suite) passes.
-- [ ] 4.2 `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` passes: the
+- [x] 4.1 `bundle exec rspec` (the whole suite) passes.
+- [x] 4.2 `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` passes: the
   tagged Terraform specs run each test file for stage and prod, with no AWS
   credentials.
-- [ ] 4.3 `bundle exec cucumber` passes.
-- [ ] 4.4 `bundle exec rubocop` is clean.
-- [ ] 4.5 `bin/tf-check` exits 0.
-- [ ] 4.6 `openspec validate measure-memory-size --strict` passes. There is no
+- [x] 4.3 `bundle exec cucumber` passes.
+- [x] 4.4 `bundle exec rubocop` is clean.
+- [x] 4.5 `bin/tf-check` exits 0.
+- [x] 4.6 `openspec validate measure-memory-size --strict` passes. There is no
   `sam validate`: SAM was removed in `remove-sam`.
-- [ ] 4.7 `git diff --stat` and `git status --short` show only the changed files
+- [x] 4.7 `git diff --stat` and `git status --short` show only the changed files
   named in 1.1 and 2.1 to 2.2, and this change's directory.
 
 ## Workflow follow-up

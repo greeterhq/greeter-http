@@ -1,5 +1,6 @@
 # greeter-http stage: the live values of every resource the root adopts.
-# Every value below is taken from ../inventory/greeter-http-stage.json
+# Every value below is taken from ../inventory/greeter-http-stage.json, except
+# function_memory_size (#73) and table_deletion_protection
 # (design.md D2 and D3 give the source of each). lambda_zip is not here: pass
 # the package built by bin/package-lambda with -var "lambda_zip=$PWD/tmp/...".
 # No secret, token or email address belongs in this file.
@@ -26,7 +27,8 @@ permission_statement_id = "greeter-http-stage-GreeterFunctionPostGreetingPermiss
 handler                 = "lambda_function.handler"
 runtime                 = "ruby3.3"
 function_timeout        = 10
-function_memory_size    = 256
+# #73: 512 MB to compare with the 256 MB the inventory records.
+function_memory_size = 512
 function_layers = [
   "arn:aws:lambda:eu-west-2:901920570463:layer:aws-otel-collector-amd64-ver-0-156-0:4",
 ]
