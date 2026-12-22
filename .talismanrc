@@ -1,4 +1,12 @@
 fileignoreconfig:
+- filename: openspec/changes/ci-and-local-tooling/tasks.md
+  checksum: fb0b76f390d55c3fc6a7265d8d6e6a88440552d83644d3d4f92c3912ff85abb5
+- filename: openspec/changes/ci-and-local-tooling/proposal.md
+  checksum: e1421a2ae8fe32912b0fae6d9384168ee536b4b5676e4c0b71598199be72c685
+- filename: openspec/changes/ci-and-local-tooling/specs/dependency-scanning/spec.md
+  checksum: 281966f599cba8c1c8359eb271662e9b3d9f5f47e9960bcc8896617aafeabeb6
+- filename: openspec/changes/ci-and-local-tooling/design.md
+  checksum: bac33cbcd63fc6dd94d7a089e21ea7b0904dbce3d2d59cb80e199c66ed239e48
 - filename: openspec/specs/agent-test-guard/spec.md
   checksum: b897976346b78eb2ddb8a61d34a86bb2220e2ebed9dd3f1e261d00f3e5e40539
 - filename: bin/agent-stop-check
