@@ -35,15 +35,15 @@ group :development do
   # Held at 1.149.x: later releases need aws-sdk-core >= 3.258, and raising that
   # would change a gem the Lambda function ships. Relax with `bundle update` when
   # aws-sdk-core is updated on purpose.
-  gem 'aws-sdk-cloudwatch', '~> 1.164.0', require: false
+  gem 'aws-sdk-cloudwatch', '~> 1.166.0', require: false
 end
 
 # gem "rails"
 
-gem "openapi_first", "~> 4.5", group: :test
+gem "openapi_first", "~> 4.6", group: :test
 
 gem "pact", "~> 2.1", group: :test
 
 gem "opentelemetry-exporter-otlp", "~> 0.37.1"
-gem "opentelemetry-propagator-xray", "~> 0.27.0"
-gem "opentelemetry-sdk", "~> 1.13"
+gem "opentelemetry-propagator-xray", "~> 0.27.1"
+gem "opentelemetry-sdk", "~> 1.14"
