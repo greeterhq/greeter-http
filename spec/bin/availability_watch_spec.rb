@@ -168,4 +168,59 @@ RSpec.describe 'bin/availability-watch' do
     end
     expect(http.requests).to eq([])
   end
+
+  # ci-and-local-tooling, design.md D3 and security review S7.
+  it 'accepts 3600 as an Integer and as digits, and reads leading zeros as decimal',
+     :aggregate_failures,
+     requirement: 'the-availability-watch-accepts-at-most-3600-seconds',
+     scenario: '3600-is-accepted' do
+    [3600, '3600', '0003600'].each do |value|
+      FileUtils.rm_f(out)
+      http = AvailabilityWatchSpecHttp.new([ok])
+      status = watch(http, value, sleeper: ->(_seconds) { clock.advance(3600) })
+
+      expect(status).to eq(0), "max-seconds #{value.inspect}"
+      expect(http.requests.size).to eq(1), "max-seconds #{value.inspect}"
+      expect(File.exist?(out)).to be(true), "max-seconds #{value.inspect}: no output file"
+    end
+
+    # Read as octal, "0100" would be 64 seconds and 13 probes.
+    http = AvailabilityWatchSpecHttp.new([ok] * 25)
+    expect(watch(http, '0100')).to eq(0)
+    expect(http.requests.size).to eq(20)
+  end
+
+  it 'refuses every other max-seconds with a fixed message, no probe and no output file',
+     :aggregate_failures,
+     requirement: 'the-availability-watch-accepts-at-most-3600-seconds',
+     scenario: 'each-invalid-value-is-refused-with-no-probe-and-no-output-file' do
+    message = 'availability-watch: base URL must be https:// and max-seconds a whole number from 1 to 3600'
+    invalid = [0, '00', -5, '+5', ' 5', '5 ', "5\n", 3601, 7200, '10000', '3600abc', '1e3', '0x10', '1_0', '',
+               5.0, 3600.0, nil, true, 10**30, '9' * 400]
+    load_script
+
+    invalid.each do |value|
+      FileUtils.rm_f(out)
+      http = AvailabilityWatchSpecHttp.new([ok])
+      buffer = StringIO.new
+      sleeps = 0
+      # A value that is wrongly accepted must not loop for ever: stop it after a few probes.
+      stopper = lambda do |seconds|
+        clock.advance(seconds)
+        sleeps += 1
+        raise 'the watch kept probing' if sleeps > 3
+      end
+      status = begin
+        AvailabilityWatch.run(base_url, value, out, http: http, clock: clock, sleeper: stopper, io: buffer)
+      rescue StandardError => e
+        "raised #{e.class}: #{e.message}"
+      end
+      label = "max-seconds #{value.inspect}"
+
+      expect(status).to eq(2), label
+      expect(buffer.string).to eq("#{message}\n"), label
+      expect(http.requests).to eq([]), label
+      expect(File.exist?(out)).to be(false), "#{label}: an output file was created"
+    end
+  end
 end

@@ -1,6 +1,8 @@
 fileignoreconfig:
+- filename: spec/workflows/ci_dynamodb_local_spec.rb
+  checksum: 1a204d901bdde31bb77a3904e335c572c6827d95afd0bce9920fd0be4be94261
 - filename: openspec/changes/ci-and-local-tooling/tasks.md
-  checksum: fb0b76f390d55c3fc6a7265d8d6e6a88440552d83644d3d4f92c3912ff85abb5
+  checksum: 5172423c1e6dd5c1f83cd8305e0aef44d35c3527dd87520ce498ab5c44cc0a01
 - filename: openspec/changes/ci-and-local-tooling/proposal.md
   checksum: e1421a2ae8fe32912b0fae6d9384168ee536b4b5676e4c0b71598199be72c685
 - filename: openspec/changes/ci-and-local-tooling/specs/dependency-scanning/spec.md
@@ -174,7 +176,7 @@ fileignoreconfig:
 - filename: spec/tooling/sam_tooling_mentions_spec.rb
   checksum: d8563287299c5f6da2b327e4b2fc9cd452984079dcc575cf74fb1bc0cfd239ec
 - filename: spec/perf/cloudwatch_init_duration_spec.rb
-  checksum: db7936288e820528376e9188f5a3de0dc1bfa707d4ce33ebb80834f17b2716b1
+  checksum: 610def05614bcd232f53a4a7b6710124bd6e93550dec919412a914d26cd1b014
 - filename: spec/docs/remove_sam_docs_spec.rb
   checksum: b4953678f322735cb71b66318f364c134a6547812574773b302341f3b1aaa5f1
 - filename: openspec/changes/remove-sam/design.md
@@ -338,7 +340,7 @@ fileignoreconfig:
 - filename: spec/workflows/terraform_job_spec.rb
   checksum: 181a23b108cad4e62922c2ffbc48e2c83102102b39c088684c77edd1477611d7
 - filename: spec/fixtures/tf_check/bin/fake-tool
-  checksum: 58dd68958cb394f89098c43ffa4255d89345e18a620cb297122d672d485c058f
+  checksum: c886b6cf8ab69e0640b44fb107b4ff85bedd68a4feb9ceba62514209c1a97f31
 - filename: infra/terraform/greeter-http/tests/function-configuration-matches-the-inventory.tftest.hcl
   checksum: 2c0c9a08f2c2aac554aeb3daa0bb9162eede64a91b20db8b426efdcda9cd93ba
 - filename: infra/terraform/greeter-http/tests/physical-names-match-the-inventory.tftest.hcl

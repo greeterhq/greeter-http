@@ -19,7 +19,8 @@ RSpec.describe 'Terraform tests of infra/terraform/shared', :terraform do
   let(:env) do
     { 'AWS_ACCESS_KEY_ID' => nil, 'AWS_SECRET_ACCESS_KEY' => nil, 'AWS_SESSION_TOKEN' => nil,
       'AWS_PROFILE' => nil, 'AWS_CONFIG_FILE' => File::NULL, 'AWS_SHARED_CREDENTIALS_FILE' => File::NULL,
-      'AWS_EC2_METADATA_DISABLED' => 'true', 'TF_IN_AUTOMATION' => '1' }
+      'AWS_EC2_METADATA_DISABLED' => 'true', 'TF_IN_AUTOMATION' => '1',
+      'TF_DATA_DIR' => File.join(repo_root, 'tmp', 'tf-check', 'shared') }
   end
 
   def terraform(*args)
