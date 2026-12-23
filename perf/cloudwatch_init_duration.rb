@@ -6,8 +6,15 @@
 # different things: client cold start includes network + API Gateway + init +
 # first handler run; Init Duration is only the runtime/init phase).
 #
-# Usage, from the repo root (needs AWS creds; defaults to the greeter-dev
-# profile and eu-west-2):
+# Usage, from the repo root (needs AWS creds; region eu-west-2 unless
+# AWS_REGION says otherwise). There is no default profile: --profile is passed
+# only when AWS_PROFILE is set and not empty. Otherwise the AWS CLI uses its own
+# credential order (environment variables, the default profile, an instance
+# role), which can be an account other than the one you mean, and the report
+# says "profile: default credentials". An empty AWS_PROFILE is removed from the
+# environment of the aws and terraform calls. An AWS_PROFILE or AWS_REGION that
+# starts with "-" or holds a control character is refused (exit 2) before any
+# call, and its value is not printed.
 #   bundle exec ruby perf/cloudwatch_init_duration.rb FUNCTION_NAME
 #   bundle exec ruby perf/cloudwatch_init_duration.rb
 #
@@ -24,12 +31,26 @@ require 'json'
 require 'open3'
 
 REGION  = ENV.fetch('AWS_REGION', 'eu-west-2')
-PROFILE = ENV.fetch('AWS_PROFILE', 'greeter-dev')
+# nil when AWS_PROFILE is unset or empty: no --profile, the AWS CLI's own credentials.
+PROFILE = ENV['AWS_PROFILE'].to_s.empty? ? nil : ENV.fetch('AWS_PROFILE')
+# The AWS CLI reads an empty AWS_PROFILE as a profile with no name and fails, so
+# the aws and terraform calls get it removed.
+CALL_ENV = ENV.fetch('AWS_PROFILE', nil) == '' ? { 'AWS_PROFILE' => nil } : {}
 WINDOW_MINUTES = Integer(ENV.fetch('WINDOW_MINUTES', 60))
 
+# A value that starts with "-" could be read as an option, and a control
+# character would reach the terminal in the report. Refused before any call.
+UNSAFE_VALUE = /\A-|[[:cntrl:]]/
+if [PROFILE, REGION].compact.any? { |value| value.match?(UNSAFE_VALUE) }
+  warn 'perf/cloudwatch_init_duration.rb: AWS_PROFILE and AWS_REGION must not start with "-" ' \
+       'or hold a control character'
+  exit 2
+end
+
 def aws(*args)
-  cmd = ['aws', *args, '--region', REGION, '--profile', PROFILE, '--output', 'json']
-  out, err, status = Open3.capture3(*cmd)
+  profile = PROFILE ? ['--profile', PROFILE] : []
+  cmd = ['aws', *args, '--region', REGION, *profile, '--output', 'json']
+  out, err, status = Open3.capture3(CALL_ENV, *cmd)
   raise "aws #{args.first} failed: #{err.strip}" unless status.success?
 
   out.empty? ? nil : JSON.parse(out)
@@ -42,7 +63,8 @@ USAGE = 'usage: perf/cloudwatch_init_duration.rb [FUNCTION_NAME] ' \
 
 # The root's function_name output, or nil when terraform fails or prints nothing.
 def terraform_function_name
-  out, status = Open3.capture2('terraform', '-chdir=infra/terraform/greeter-http', 'output', '-raw', 'function_name')
+  out, status = Open3.capture2(CALL_ENV, 'terraform', '-chdir=infra/terraform/greeter-http', 'output', '-raw',
+                               'function_name')
   status.success? ? out.strip : nil
 rescue SystemCallError
   nil
@@ -70,7 +92,7 @@ end
 
 puts '=' * 64
 puts "CloudWatch Init Duration (cold starts) — #{function_name}"
-puts "window: last #{WINDOW_MINUTES} min   region: #{REGION}   profile: #{PROFILE}"
+puts "window: last #{WINDOW_MINUTES} min   region: #{REGION}   profile: #{PROFILE || 'default credentials'}"
 puts '=' * 64
 
 if inits.empty?

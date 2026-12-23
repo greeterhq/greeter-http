@@ -16,7 +16,11 @@
 # where the longest gap is the longest time with no ok response.
 #
 # This is the one tool allowed to probe prod, during the prod cutover only, for
-# at most 3600 seconds (design.md S1). A version header that is not
+# at most 3600 seconds (design.md S1). max-seconds must be a whole number from 1
+# to 3600, as an Integer or as a string of digits only; any other value, and a
+# base URL that is not https://, prints
+#   availability-watch: base URL must be https:// and max-seconds a whole number from 1 to 3600
+# and exits 2 before any probe, with no output file. A version header that is not
 # <digits>.<digits>.<digits> of at most 32 characters is recorded as "invalid"
 # and never written (design.md S7).
 
@@ -30,6 +34,9 @@ module AvailabilityWatch
   BODY = '{"name": '
   VERSION = /\A\d+\.\d+\.\d+\z/
   MAX_VERSION_LENGTH = 32
+  MAX_SECONDS = 3600
+  SECONDS_FORMAT = /\A0*\d{1,4}\z/
+  REFUSAL = 'availability-watch: base URL must be https:// and max-seconds a whole number from 1 to 3600'
 
   # Net::HTTP client with short timeouts; returns [status, headers].
   class Http
@@ -47,14 +54,27 @@ module AvailabilityWatch
   # deps: http:, clock:, sleeper: and io: (all required).
   def run(base_url, max_seconds, out_path, **deps)
     out = deps.fetch(:io)
-    unless valid_url?(base_url) && max_seconds.to_i.positive?
-      out.puts 'availability-watch: base URL must be https:// and max-seconds a positive number'
+    seconds = whole_seconds(max_seconds)
+    unless valid_url?(base_url) && seconds
+      out.puts REFUSAL
       return 2
     end
 
-    stats = watch("#{base_url.chomp('/')}/greetings", max_seconds.to_i, out_path, deps)
+    stats = watch("#{base_url.chomp('/')}/greetings", seconds, out_path, deps)
     out.puts "availability: #{stats[:ok]} ok, #{stats[:failed]} failed, longest gap #{stats[:gap].round}s"
     0
+  end
+
+  # max-seconds as an Integer from 1 to 3600, or nil. An Integer is taken as it
+  # is. A String must be digits only (at most four after leading zeros): `\z`
+  # and not `$` or `\Z`, which accept a trailing newline, and to_i and not
+  # Integer(), which reads "0100" as octal. Anything else, a Float included, is nil.
+  def whole_seconds(value)
+    seconds = case value
+              when Integer then value
+              when String then value.to_i if value.match?(SECONDS_FORMAT)
+              end
+    seconds if seconds&.between?(1, MAX_SECONDS)
   end
 
   def valid_url?(url)
@@ -115,7 +135,7 @@ end
 
 if $PROGRAM_NAME == __FILE__
   if ARGV.size != 3
-    warn 'usage: bin/availability-watch <base-url> <max-seconds> <out.txt>'
+    warn 'usage: bin/availability-watch <base-url> <max-seconds, 1 to 3600> <out.txt>'
     exit 2
   end
   deps = { http: AvailabilityWatch::Http.new, clock: Time, sleeper: ->(seconds) { sleep seconds }, io: $stdout }

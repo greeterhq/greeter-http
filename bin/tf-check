@@ -27,6 +27,15 @@
 # Each step prints "tf-check: <root> <check>"; a failure prints
 # "tf-check: <root> <check> failed". AWS credentials are removed from the
 # environment of every tool.
+#
+# Every terraform and tflint call for a root gets TF_DATA_DIR set to
+# <repo>/tmp/tf-check/<root>, replacing a value from the caller, so nothing reads,
+# writes or deletes the root's own .terraform (a cached S3 backend there makes
+# `terraform init -backend=false` ask for AWS credentials). No other tool gets it.
+# Before any tool runs, including conftest, each root's data directory is
+# resolved through its deepest existing ancestor; when a symbolic link at tmp,
+# tmp/tf-check or tmp/tf-check/<root> leads it into infra/terraform the script
+# prints "tf-check: <root> data directory is inside infra/terraform" and exits 1.
 
 TERRAFORM_DIR = File.expand_path('../infra/terraform', __dir__)
 
@@ -57,6 +66,55 @@ end
 
 POLICY_DIR = File.expand_path('../policy', __dir__)
 REPO_DIR = File.expand_path('..', __dir__)
+DATA_DIR = File.join(REPO_DIR, 'tmp', 'tf-check')
+
+# The programs that get TF_DATA_DIR.
+TF_TOOLS = %w[terraform tflint].freeze
+
+# The environment of one command: no AWS access, and for terraform and tflint
+# the root's own data directory in place of any TF_DATA_DIR of the caller.
+def tool_env(name, command)
+  return NO_AWS unless TF_TOOLS.include?(command.first)
+
+  NO_AWS.merge('TF_DATA_DIR' => File.join(DATA_DIR, name))
+end
+
+# The real path of a path that may not exist yet: the deepest existing ancestor
+# is resolved, symbolic links included (also a dangling one), and the rest is
+# appended unchanged.
+def resolved_path(path, hops = 0)
+  abort "tf-check: too many symbolic links in #{path}" if hops > 40
+
+  current = File.expand_path(path)
+  rest = []
+  until current == File::SEPARATOR
+    if File.symlink?(current)
+      return resolved_path(File.join(File.expand_path(File.readlink(current), File.dirname(current)), *rest), hops + 1)
+    end
+    return File.join(File.realpath(current), *rest) if File.exist?(current)
+
+    rest.unshift(File.basename(current))
+    current = File.dirname(current)
+  end
+  File.join(current, *rest)
+end
+
+# True when path is dir or below it, comparing whole path parts, so that
+# infra/terraform-cache is not inside infra/terraform.
+def inside?(path, dir)
+  parts = path.split(File::SEPARATOR)
+  base = dir.split(File::SEPARATOR)
+  parts.first(base.size) == base
+end
+
+# Exits 1 before any tool runs when a root's data directory resolves into
+# infra/terraform (design.md D2, security review S5).
+def data_directory_checks
+  terraform_dir = resolved_path(TERRAFORM_DIR)
+  inside = ROOTS.keys.select { |name| inside?(resolved_path(File.join(DATA_DIR, name)), terraform_dir) }
+  inside.each { |name| warn "tf-check: #{name} data directory is inside infra/terraform" }
+  exit 1 unless inside.empty?
+end
 
 # Rego builtins no policy may use. They can reach the network or the
 # environment, or write values to the log. The scan reads text, not Rego, so a
@@ -90,12 +148,13 @@ def policy_checks
   abort 'tf-check: policy verify failed' unless verified
 end
 
+data_directory_checks
 policy_checks
 
 ROOTS.each do |name, var_files|
   checks(File.join(TERRAFORM_DIR, name), var_files).each do |check, commands|
     puts "tf-check: #{name} #{check}"
-    next if commands.all? { |command| system(NO_AWS, *command) }
+    next if commands.all? { |command| system(tool_env(name, command), *command) }
 
     warn "tf-check: #{name} #{check} failed"
     exit 1

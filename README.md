@@ -178,7 +178,8 @@ Lambda-container credential plumbing in the way.
 # flags come after the image name). The suite creates and tears down its own
 # table per run, so no manual table setup is needed here.
 docker run --rm -d --name ddb-local -p 8000:8000 \
-  amazon/dynamodb-local -jar DynamoDBLocal.jar -inMemory -sharedDb
+  public.ecr.aws/aws-dynamodb-local/aws-dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 \
+  -jar DynamoDBLocal.jar -inMemory -sharedDb
 
 DYNAMODB_ENDPOINT=http://localhost:8000 bundle exec rspec spec/integration
 ```
@@ -380,17 +381,25 @@ push CI (it needs a live endpoint) — run it manually or in a post-deploy step.
 `Init Duration` from CloudWatch Logs and reports min/mean/max/p95 — a different
 figure from the client-observed cold start above (it is just the runtime init
 phase). It is a **reporter, not a gate**: it prints and never fails. Needs AWS
-credentials and a deployed environment; defaults to the `greeter-dev` profile
-and `eu-west-2`. Run it from the repo root with the function's name, or without
-one to take it from the Terraform root's `function_name` output (which reads the
-state of the backend the root was initialised with):
+credentials and a deployed environment; it uses region `eu-west-2` unless
+`AWS_REGION` says otherwise. There is no default profile: `--profile` is passed
+only when `AWS_PROFILE` is set and not empty. Otherwise the AWS CLI uses its own
+credential order (environment variables, the default profile, an instance
+role), which can be an account other than the one you mean, and the report says
+`profile: default credentials`. Set `AWS_PROFILE` to choose the account. Run it
+from the repo root with the function's name, or without one to take it from the
+Terraform root's `function_name` output (which reads the state of the backend
+the root was initialised with):
 
 ```bash
-AWS_PROFILE=greeter-dev AWS_REGION=eu-west-2 \
+AWS_PROFILE=your-profile AWS_REGION=eu-west-2 \
   bundle exec ruby perf/cloudwatch_init_duration.rb [FUNCTION_NAME]
 ```
 
 A missing or invalid name prints a usage line and exits 2 before any AWS call.
+An `AWS_PROFILE` or `AWS_REGION` that starts with `-` or holds a control
+character prints a fixed message, not the value, and exits 2 as well. An empty
+`AWS_PROFILE` counts as unset.
 
 If no cold starts occurred in the window (the function stayed warm), it says so
 and exits cleanly — trigger one by deploying, then re-run.
@@ -438,7 +447,8 @@ Backend is chosen by `GREETER_BACKEND`:
   #    the table you create below and the one the app looks for end up in
   #    different namespaces and every request returns 503.
   docker run --rm -d --name ddb-local -p 8000:8000 \
-    amazon/dynamodb-local -jar DynamoDBLocal.jar -inMemory -sharedDb
+    public.ecr.aws/aws-dynamodb-local/aws-dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 \
+    -jar DynamoDBLocal.jar -inMemory -sharedDb
 
   # 2. Create the table (partition key PK, sort key SK, on-demand billing).
   #    Any credentials work against DynamoDB Local; these are placeholders.

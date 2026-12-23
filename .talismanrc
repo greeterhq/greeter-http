@@ -2,7 +2,7 @@ fileignoreconfig:
 - filename: spec/workflows/ci_dynamodb_local_spec.rb
   checksum: 1a204d901bdde31bb77a3904e335c572c6827d95afd0bce9920fd0be4be94261
 - filename: openspec/changes/ci-and-local-tooling/tasks.md
-  checksum: 5172423c1e6dd5c1f83cd8305e0aef44d35c3527dd87520ce498ab5c44cc0a01
+  checksum: 07a9cfffd4c21ee69fe77a8751d592427983b8b3f20532f719d4113d0a92d550
 - filename: openspec/changes/ci-and-local-tooling/proposal.md
   checksum: e1421a2ae8fe32912b0fae6d9384168ee536b4b5676e4c0b71598199be72c685
 - filename: openspec/changes/ci-and-local-tooling/specs/dependency-scanning/spec.md
@@ -248,7 +248,7 @@ fileignoreconfig:
 - filename: openspec/specs/shared-iam-roles/spec.md
   checksum: 61ff5d31449e2564f561fedb4b0fbbd87576fcc0e472a18f9a636374571dfc3d
 - filename: infra/terraform/shared/policies/README.md
-  checksum: 519faee200e46ce1087ec27a4f0567ad462007047cfd99b3209b762f1e40d736
+  checksum: bbfbc027ad735c68f7b363394ef24ef5b8aa0988ef826e304ed2c7d905583f69
 - filename: infra/terraform/shared/variables.tf
   checksum: 86dfd1b6ba002b4d00858966f85d299e439a3ed7fcb3f73c84999c27b73efe1c
 - filename: infra/terraform/shared/policies/cd-deploy-prod.json
@@ -320,7 +320,7 @@ fileignoreconfig:
 - filename: bin/data-snapshot
   checksum: a1fbf9078b4f3a8e7804834fed6b59fc574f8505524ae273984b7a78da9d7497
 - filename: bin/tf-check
-  checksum: 828a0573dbcac026fc13966a83d7a492ff9b72509746c73306bdebc1230696e1
+  checksum: efec72d2aa303e9e695736c2adc20ad67a1340cbd369c6a02dc1c67f0a7ca329
 - filename: docs/adr/0004-terraform-replaces-sam.md
   checksum: fee1699aed0bbf41600105f3b549af879c5f259a7471db69dea4d2baad03570b
 - filename: bin/data-compare
@@ -406,7 +406,7 @@ fileignoreconfig:
 - filename: .github/workflows/cd.yml
   checksum: bd5288e5713d25b55731243c895f78ab0d65ff85148ef4865cca23c02c1f4e3d
 - filename: .github/workflows/ci.yml
-  checksum: 23db9eeb52aa49029966725bf8280535cb2f72d64cd5c37a39853cad447d6090
+  checksum: 775322a7185e30689cf66992c14dd25d48b577e16d1f356995069c524b00ad24
 - filename: .github/workflows/slo-report.yml
   checksum: a9602183c8039d540d6e83004423e80e64ef2146d1ec44a622171f73b5511925
 - filename: .github/workflows/smoke-prod.yml
@@ -470,7 +470,7 @@ fileignoreconfig:
 - filename: Gemfile.lock
   checksum: fd50f014980f7661080861fb865126247b6b1518092f2bdbe3414f23c9df8bdb
 - filename: README.md
-  checksum: a399615b97ad13a0c4551c65347b5819e7e030a13c680aa2fef1a9e54b4f441c
+  checksum: e5c8be63bf94fcab282bd362f4bb9e2ffad9d337f689ad1b0c2db6091b40bcda
 - filename: bin/cold-start-gate
   checksum: 0b5d54770f77ff7cdbc21be6f555fc4a46bb07d9ce55e4e24d81deb113e17e9a
 - filename: bin/slo-export
