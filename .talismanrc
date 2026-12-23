@@ -1,4 +1,16 @@
 fileignoreconfig:
+- filename: openspec/changes/plan-policy-follow-ups/specs/drift-detection/spec.md
+  checksum: 005dd7a127787c43aeb7f967d324e2fe0213e6ac4c98dfbaf7914df0a9163c64
+- filename: openspec/changes/plan-policy-follow-ups/tasks.md
+  checksum: 97f63a29fac2bfb4343b2eccf89a3f6083eba5733f4aef934764e74a129c4b4d
+- filename: openspec/changes/plan-policy-follow-ups/specs/plan-on-pull-request/spec.md
+  checksum: 234e1b5e6583d071d8414dc420cc2b0813bb03a5ee1886512bbea970161b9a74
+- filename: openspec/changes/plan-policy-follow-ups/specs/plan-policies/spec.md
+  checksum: ceecaff4f76d77d41dc74ee1aa43fe8184f40e9eac76f7cb18f81202084f709b
+- filename: openspec/changes/plan-policy-follow-ups/design.md
+  checksum: 82e3181147b725ce50e0f96e9de49472ce3bc5b1822e09e0cf8fe2ea584796b7
+- filename: openspec/changes/plan-policy-follow-ups/proposal.md
+  checksum: 29544dd33d846a7f98a3fc4613146b41234ad11b7c91f8ff0facb814f201281d
 - filename: openspec/changes/dynamodb-local-second-registry/tasks.md
   checksum: 2a4e92fab6972783adbf9c1a9c7a1f38b95fa607d30de769bedfeba3e4337523
 - filename: openspec/changes/dynamodb-local-second-registry/design.md
