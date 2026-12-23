@@ -6,14 +6,14 @@ require 'spec_helper'
 # plan-on-pull-request), requirement "The runbook explains a policy denial".
 #
 # Reads docs/runbooks/adopt-terraform.md as text. The section "Policy on pull
-# request" says how to read a denial, how to fix each of the nine rules, and
+# request" says how to read a denial, how to fix each of the ten rules, and
 # that the policies come from the base commit.
 RSpec.describe 'policy-on-pull-request runbook' do
   let(:runbook_path) { File.expand_path('../../docs/runbooks/adopt-terraform.md', __dir__) }
   let(:rule_ids) do
     %w[dynamodb-deletion-protection dynamodb-point-in-time-recovery dynamodb-sse-enabled kms-key-rotation
        log-group-retention log-group-kms-key iam-wildcard-resource iam-not-action-or-resource
-       iam-admin-managed-policy]
+       iam-admin-managed-policy iam-broad-resource]
   end
 
   def runbook
@@ -45,7 +45,7 @@ RSpec.describe 'policy-on-pull-request runbook' do
     expect(text).to match(/local plan|plan (?:that )?the user runs/i)
   end
 
-  it 'gives each of the nine rule ids one sentence on the fix, and names the allowlist for iam-wildcard-resource',
+  it 'gives each of the ten rule ids one sentence on the fix, and names the allowlist for iam-wildcard-resource',
      requirement: 'the-runbook-explains-a-policy-denial',
      scenario: 'every-rule-has-a-fix' do
     text = section('Policy on pull request')

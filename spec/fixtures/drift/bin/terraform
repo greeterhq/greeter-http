@@ -5,14 +5,19 @@
 #   FAKE_ROOT_REF or FAKE_TABLE_NAME for release_tag, root_ref and table_name.
 # - `terraform [-chdir=DIR] plan ...` writes plan text and exits FAKE_PLAN_EXIT:
 #   0 no changes; 2 one in-place update with FAKE_MARKER in an attribute line;
-#   1 an Error: line with detail lines on stdout and on stderr.
+#   1 an Error: line with detail lines on stdout and on stderr. With
+#   `-out=FILE` it first creates FILE (an empty plan file).
+# - `terraform [-chdir=DIR] show -json FILE` prints FAKE_SHOW_OUT on stdout and
+#   FAKE_SHOW_ERR on stderr and exits FAKE_SHOW_EXIT (default 0).
 # Every other command fails.
 echo "terraform $*" >> "$FAKE_TOOL_LOG"
 command=""
 name=""
+out_file=""
 for arg in "$@"; do
   case "$arg" in
     -chdir=*) ;;
+    -out=*) out_file="${arg#-out=}" ;;
     *)
       if [ -z "$command" ]; then
         command="$arg"
@@ -33,7 +38,16 @@ if [ "$command" = "output" ]; then
   exit 1
 fi
 
+if [ "$command" = "show" ]; then
+  printf '%s' "$FAKE_SHOW_OUT"
+  printf '%s' "$FAKE_SHOW_ERR" >&2
+  exit "${FAKE_SHOW_EXIT:-0}"
+fi
+
 if [ "$command" = "plan" ]; then
+  if [ -n "$out_file" ]; then
+    : > "$out_file"
+  fi
   case "$FAKE_PLAN_EXIT" in
     0)
       echo "No changes. Your infrastructure matches the configuration."

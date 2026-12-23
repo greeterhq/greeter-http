@@ -4,8 +4,9 @@ import data.main
 import rego.v1
 
 # Unit tests of policy/plan/iam.rego: iam-wildcard-resource,
-# iam-not-action-or-resource and iam-admin-managed-policy (plan-policies design
-# D4). The first two rules read five carriers of an identity policy.
+# iam-not-action-or-resource, iam-admin-managed-policy and iam-broad-resource
+# (plan-policies design D4; plan-policy-follow-ups design D1 for the last).
+# The rules that read statements read five carriers of an identity policy.
 
 address := "module.t.aws_iam_x.this"
 
@@ -156,6 +157,288 @@ test_each_of_five_other_actions_is_denied_on_a_wildcard if {
 		every kind in kinds {
 			main.deny == {message("iam-wildcard-resource")} with input as plan_of(kind, doc([allow(action, "*")]))
 		}
+	}
+}
+
+# --- iam-broad-resource ----------------------------------------------------------
+# Scenarios of the requirement "A broad Resource is denied for an action off the
+# allowlist" (openspec/changes/plan-policy-follow-ups/specs/plan-policies).
+
+broad_message := message("iam-broad-resource")
+
+broad_resources := [
+	"**",
+	"?",
+	"arn:*",
+	"arn:aws:*",
+	"arn:aws:dynamodb:eu-west-2:*",
+	"arn:aws:*:eu-west-2:111111111111:table/example",
+	"arn:aws:dyna*:eu-west-2:111111111111:table/example",
+	"arn:aws:s3:::*",
+	"arn:aws:s3:::*/x",
+	"arn:aws:sns:eu-west-2:111111111111:*",
+	"arn:aws:sqs:eu-west-2:111111111111:*",
+	"arn:aws:execute-api:eu-west-2:111111111111:*",
+	"arn:aws:dynamodb:eu-west-2:111111111111:table/*",
+	"arn:aws:lambda:eu-west-2:111111111111:function*",
+	"arn:aws:logs:eu-west-2:111111111111:log-group:*",
+	"arn:aws:logs:eu-west-2:111111111111:log-group:/*",
+	"arn:aws:kms:eu-west-2:111111111111:key/*",
+	"arn:aws:iam::111111111111:role/*",
+	"arn:aws:apigateway:eu-west-2::/apis/*",
+]
+
+named_resources := [
+	"arn:aws:s3:::example-bucket",
+	"arn:aws:s3:::example-bucket/*",
+	"arn:aws:s3:::greeter-*",
+	"arn:aws:logs:eu-west-2:111111111111:log-group:/aws/lambda/cwsyn-*",
+	"arn:aws:dynamodb:eu-west-2:111111111111:table/example",
+	"arn:aws:dynamodb:eu-west-2:111111111111:table/example/index/*",
+	"arn:aws:apigateway:eu-west-2::/apis/abc123/*",
+	"arn:aws:sns:eu-west-2:111111111111:topic:*",
+	"arn:aws:kms:eu-west-2:111111111111:key/example",
+	"arn:aws:sqs:eu-west-2:111111111111:example-*",
+	"arn:aws:execute-api:eu-west-2:111111111111:abc123/*",
+]
+
+denied_with(kind, policy) := denied if denied := main.deny with input as plan_of(kind, policy)
+
+test_a_broad_resource_is_denied_for_an_action_off_the_allowlist_on_every_carrier if {
+	every resource in broad_resources {
+		every kind in kinds {
+			main.deny == {broad_message} with input as plan_of(kind, doc([allow("s3:GetObject", resource)]))
+		}
+	}
+}
+
+test_a_broad_resource_in_a_list_is_denied if {
+	every resource in broad_resources {
+		every kind in kinds {
+			policy := doc([allow("s3:GetObject", [resource, "arn:aws:s3:::example-bucket"])])
+			main.deny == {broad_message} with input as plan_of(kind, policy)
+		}
+	}
+}
+
+test_one_action_off_the_allowlist_in_a_list_makes_a_broad_resource_a_denial if {
+	every resource in broad_resources {
+		every kind in kinds {
+			policy := doc([allow(["xray:PutSpans", "s3:GetObject"], resource)])
+			main.deny == {broad_message} with input as plan_of(kind, policy)
+		}
+	}
+}
+
+test_an_effect_that_is_not_exactly_deny_counts_as_an_allow_for_a_broad_resource if {
+	every effect in ["allow", "Alow"] {
+		every kind in kinds {
+			policy := doc([{"Effect": effect, "Action": "s3:GetObject", "Resource": "arn:aws:s3:::*"}])
+			main.deny == {broad_message} with input as plan_of(kind, policy)
+		}
+	}
+}
+
+test_a_missing_effect_counts_as_an_allow_for_a_broad_resource if {
+	every kind in kinds {
+		policy := doc([{"Action": "s3:GetObject", "Resource": "arn:aws:s3:::*"}])
+		main.deny == {broad_message} with input as plan_of(kind, policy)
+	}
+}
+
+test_a_statement_that_is_one_object_is_read_for_a_broad_resource if {
+	every kind in kinds {
+		policy := json.marshal({"Version": "2012-10-17", "Statement": allow("s3:GetObject", "arn:aws:s3:::*")})
+		main.deny == {broad_message} with input as plan_of(kind, policy)
+	}
+}
+
+test_a_deny_statement_on_a_broad_resource_passes if {
+	every kind in kinds {
+		policy := doc([{"Effect": "Deny", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::*"}])
+		count(main.deny) == 0 with input as plan_of(kind, policy)
+	}
+}
+
+test_a_named_resource_is_not_a_broad_resource if {
+	every resource in named_resources {
+		every kind in kinds {
+			denied := denied_with(kind, doc([allow("s3:GetObject", resource)]))
+			not denied[broad_message]
+		}
+	}
+}
+
+test_a_named_resource_passes_every_rule if {
+	every resource in named_resources {
+		count(main.deny) == 0 with input as plan_of("role_policy", doc([allow("s3:GetObject", resource)]))
+	}
+}
+
+test_resource_star_gives_only_the_wildcard_denial if {
+	every kind in kinds {
+		main.deny == {message("iam-wildcard-resource")} with input as plan_of(kind, doc([allow("s3:GetObject", "*")]))
+	}
+}
+
+test_a_wildcard_only_in_the_partition_region_or_account_of_a_named_resource_passes if {
+	every resource in [
+		"arn:aws:dynamodb:*:*:table/example",
+		"arn:aws:dynamodb:eu-west-2:*:table/example",
+		"arn:*:s3:::example-bucket",
+	] {
+		every kind in kinds {
+			count(main.deny) == 0 with input as plan_of(kind, doc([allow("s3:GetObject", resource)]))
+		}
+	}
+}
+
+test_an_allowlisted_action_on_a_broad_resource_passes if {
+	every kind in kinds {
+		count(main.deny) == 0 with input as plan_of(kind, doc([allow("xray:PutSpans", "arn:*")]))
+	}
+}
+
+test_the_five_allowlisted_actions_in_one_list_on_a_broad_resource_pass if {
+	actions := ["xray:PutTraceSegments", "xray:PutSpans", "xray:PutSpansForIndexing", "s3:ListAllMyBuckets", "cloudwatch:PutMetricData"]
+	every kind in kinds {
+		count(main.deny) == 0 with input as plan_of(kind, doc([allow(actions, "arn:*")]))
+	}
+}
+
+test_a_notaction_statement_on_a_broad_resource_gives_no_broad_denial if {
+	every kind in kinds {
+		policy := doc([{"Effect": "Allow", "NotAction": "iam:*", "Resource": "arn:*"}])
+		denied := denied_with(kind, policy)
+		not denied[broad_message]
+	}
+}
+
+test_an_action_that_is_a_number_on_a_broad_resource_gives_no_denial if {
+	every kind in kinds {
+		count(main.deny) == 0 with input as plan_of(kind, doc([allow(5, "arn:*")]))
+	}
+}
+
+test_a_broad_resource_next_to_star_gives_both_denials if {
+	every kind in kinds {
+		policy := doc([allow("s3:GetObject", ["*", "arn:*"])])
+		main.deny == {message("iam-wildcard-resource"), broad_message} with input as plan_of(kind, policy)
+	}
+}
+
+test_many_broad_statements_and_arns_give_one_message if {
+	every kind in kinds {
+		policy := doc([
+			allow("s3:GetObject", "arn:*"),
+			allow("kms:Decrypt", "arn:aws:s3:::*"),
+			allow("s3:GetObject", ["arn:*", "**", "arn:aws:s3:::*"]),
+		])
+		main.deny == {broad_message} with input as plan_of(kind, policy)
+	}
+}
+
+test_the_broad_message_holds_no_resource_and_no_action if {
+	policy := doc([allow("s3:GetObject", ["arn:*", "**", "arn:aws:s3:::*"])])
+	denied := denied_with("role_policy", policy)
+	denied == {broad_message}
+	every text in denied {
+		not contains(text, "arn:")
+		not contains(text, "s3:")
+	}
+}
+
+# The function policy and the canary policy of greeter-infra-modules at
+# 2ea83eaebbbd528d61875803761bb2b8db5983e8.
+function_statements := [
+	allow(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], "arn:aws:dynamodb:eu-west-2:111111111111:table/example"),
+	allow("kms:Decrypt", "arn:aws:kms:eu-west-2:111111111111:key/example"),
+	allow(["xray:PutTraceSegments", "xray:PutSpans", "xray:PutSpansForIndexing"], "*"),
+]
+
+canary_statements := [
+	allow(["s3:PutObject", "s3:GetObject", "s3:GetBucketLocation"], ["arn:aws:s3:::example-bucket", "arn:aws:s3:::example-bucket/*"]),
+	allow(["s3:ListAllMyBuckets", "cloudwatch:PutMetricData"], "*"),
+	allow(
+		["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+		"arn:aws:logs:eu-west-2:111111111111:log-group:/aws/lambda/cwsyn-*",
+	),
+	allow(["kms:GenerateDataKey", "kms:Decrypt"], "arn:aws:kms:eu-west-2:111111111111:key/example"),
+]
+
+test_the_policies_of_the_pinned_modules_pass if {
+	plan := {"resource_changes": [
+		carried("role_policy", "module.api.aws_iam_role_policy.function", doc(function_statements), {}, ["no-op"]),
+		carried("role_policy", "module.observability.aws_iam_role_policy.canary", doc(canary_statements), {}, ["no-op"]),
+	]}
+	count(main.deny) == 0 with input as plan
+}
+
+# --- iam-broad-resource: only a known document is judged -------------------------
+
+broad_statement := allow("s3:GetObject", "arn:aws:s3:::*")
+
+test_an_unknown_policy_with_a_broad_resource_gives_no_denial if {
+	every kind in kinds {
+		plan := {"resource_changes": [carried(kind, address, null, unknown_policy(kind), ["create"])]}
+		count(main.deny) == 0 with input as plan
+	}
+}
+
+test_a_policy_that_is_not_json_gives_no_broad_denial if {
+	every kind in kinds {
+		count(main.deny) == 0 with input as plan_of(kind, "{not json \"Resource\": \"arn:*\"")
+	}
+}
+
+test_a_resource_that_is_a_number_gives_no_denial if {
+	every kind in kinds {
+		count(main.deny) == 0 with input as plan_of(kind, doc([allow("s3:GetObject", 5)]))
+	}
+}
+
+test_a_resource_list_of_a_null_and_a_number_gives_no_denial if {
+	every kind in kinds {
+		count(main.deny) == 0 with input as plan_of(kind, doc([allow("s3:GetObject", [null, 5])]))
+	}
+}
+
+test_a_broad_resource_in_a_trust_policy_is_not_read if {
+	role := resource_change(
+		"aws_iam_role",
+		"module.t.aws_iam_role.trust",
+		{"name": "r", "assume_role_policy": doc([broad_statement]), "inline_policy": []},
+		{},
+		["no-op"],
+	)
+	count(main.deny) == 0 with input as {"resource_changes": [role]}
+}
+
+test_a_broad_resource_in_a_key_policy_is_not_read if {
+	key := resource_change(
+		"aws_kms_key",
+		"module.t.aws_kms_key.this",
+		{"enable_key_rotation": true, "policy": doc([broad_statement])},
+		{},
+		["no-op"],
+	)
+	count(main.deny) == 0 with input as {"resource_changes": [key]}
+}
+
+test_a_deleted_policy_with_a_broad_resource_is_not_checked if {
+	plan := {"resource_changes": [{
+		"address": address,
+		"mode": "managed",
+		"type": "aws_iam_role_policy",
+		"change": {"actions": ["delete"], "before": {"policy": doc([broad_statement])}, "after": null, "after_unknown": {}},
+	}]}
+	count(main.deny) == 0 with input as plan
+}
+
+test_created_updated_and_replaced_policies_with_a_broad_resource_are_checked if {
+	every actions in [["create"], ["update"], ["delete", "create"]] {
+		plan := {"resource_changes": [carried("role_policy", address, doc([broad_statement]), {}, actions)]}
+		main.deny == {broad_message} with input as plan
 	}
 }
 

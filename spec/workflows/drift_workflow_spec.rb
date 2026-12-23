@@ -2,19 +2,25 @@
 
 require 'spec_helper'
 require 'fileutils'
+require 'json'
 require 'open3'
 require 'tmpdir'
 require 'yaml'
 
-# Red tests for the detect-drift change (capability: drift-detection).
+# Red tests for the detect-drift change (capability: drift-detection) and for
+# plan-policy-follow-ups (the plan file and the policy check).
 #
-# Parses .github/workflows/drift.yml (design.md D3) and runs four of its steps:
-# the role ARN check, the output check, the plan and the protection check.
-# Each run is sealed as in cd_terraform_deploy_spec.rb: unsetenv_others, PATH
-# the #!/bin/sh stubs of spec/fixtures/drift/bin then /usr/bin:/bin only, a
-# temporary HOME, and only the step's own env with its `${{ }}` values
-# replaced. Steps are found by what they run, not by id. Nothing reaches AWS
-# or GitHub.
+# Parses .github/workflows/drift.yml (design.md D3) and runs five of its steps:
+# the role ARN check, the output check, the plan, the policy check and the
+# protection check. Each run is sealed as in cd_terraform_deploy_spec.rb:
+# unsetenv_others, PATH the #!/bin/sh stubs of spec/fixtures/drift/bin then
+# /usr/bin:/bin only, a temporary HOME, and only the step's own env with its
+# `${{ }}` values replaced. Steps are found by what they run, not by id. The
+# policy step is run with HOME, the workspace and RUNNER_TEMP in separate
+# directories, a decoy conftest first on PATH and the stub of
+# spec/fixtures/policy_step/bin/conftest at $RUNNER_TEMP/conftest/conftest, as
+# spec/support/policy_step_runner.rb does for plan.yml. Nothing reaches AWS or
+# GitHub.
 RSpec.describe 'Drift workflow' do
   let(:repo_root) { File.expand_path('../..', __dir__) }
   let(:path) { File.join(repo_root, '.github', 'workflows', 'drift.yml') }
@@ -106,7 +112,7 @@ RSpec.describe 'Drift workflow' do
   def collect(dir, environment)
     read = ->(name) { File.exist?(File.join(dir, name)) ? File.read(File.join(dir, name)) : '' }
     { log: read.call('tools.log'), github_output: read.call('github_output'), summary: read.call('summary.md'),
-      plan_file: read.call("tmp/drift-#{environment}.txt") }
+      plan_file: read.call("tmp/drift-#{environment}.txt"), workspace: dir }
   end
 
   def release_checkout_index
@@ -118,6 +124,114 @@ RSpec.describe 'Drift workflow' do
   # The text between the first pair of ``` lines of a summary, or nil.
   def fenced(summary)
     summary[/^```[^\n]*\n(.*?)^```\s*$/m, 1]
+  end
+
+  # --- the policy step (plan-policy-follow-ups) ---------------------------------
+
+  def policy_name = 'Check the drift plan against the policies'
+
+  def policy_index = index_of("is named \"#{policy_name}\"") { |step| step['name'] == policy_name }
+
+  def install_index = index_of('runs bin/install-conftest') { |step| step['run'].to_s.strip == 'bin/install-conftest' }
+
+  def policy_condition = "!cancelled() && steps.plan.outputs.planned == 'true'"
+
+  def plan_seed = "seed plan text\n"
+
+  def policy_failure(environment = 'stage')
+    "::error::the policy check of the drift plan of #{environment} failed; the job summary says why\n"
+  end
+
+  # The JSON conftest prints for `--output json`, with one failure per message.
+  def conftest_json(*messages, filename: 'drift-stage.json')
+    JSON.generate([{ 'filename' => filename, 'namespace' => 'main', 'successes' => 0,
+                     'failures' => messages.map { |msg| { 'msg' => msg } } }])
+  end
+
+  # The one fenced `text` block of a summary as [fence, lines], or nil when the
+  # summary is anything else.
+  def summary_block(summary)
+    match = summary.strip.match(/\A(`{3,})text\n(.*)\n\1\z/m)
+    match && [match[1], match[2].lines.map(&:chomp)]
+  end
+
+  def policy_summary_lines(result)
+    block = summary_block(result[:summary])
+    expect(block).not_to be_nil, "the summary is not one fenced text block: #{result[:summary].inspect}"
+    block.last
+  end
+
+  # Runs the policy step sealed. Options: environment, conftest (nil for no
+  # conftest file, or { exit:, stdout:, stderr: } for the stub), show ({ out:,
+  # err:, exit: } for `terraform show`) and env (more variables for the step).
+  def policy_run(**options)
+    environment = options.fetch(:environment, 'stage')
+    step = steps.fetch(policy_index)
+    conftest = options.fetch(:conftest, { exit: 0 })
+    Dir.mktmpdir do |root|
+      dirs = policy_dirs(root, environment)
+      install_conftest_stub(dirs, conftest) if conftest
+      env = policy_env(step, dirs, environment, options.fetch(:show, {})).merge(options.fetch(:env, {}))
+      out, status = Open3.capture2e(env, '/bin/bash', '-e', '-o', 'pipefail', '-c', step['run'].to_s,
+                                    chdir: dirs[:workspace], unsetenv_others: true)
+      collect_policy(dirs, environment).merge(exit: status.exitstatus, output: out.dup.force_encoding('UTF-8'))
+    end
+  end
+
+  def policy_dirs(root, environment)
+    dirs = %i[workspace home runner_temp decoy].to_h { |name| [name, File.join(root, name.to_s)] }
+    dirs.each_value { |dir| FileUtils.mkdir_p(dir) }
+    workspace = dirs[:workspace]
+    %w[tmp policy/plan release/policy/plan release/infra/terraform/greeter-http].each do |name|
+      FileUtils.mkdir_p(File.join(workspace, name))
+    end
+    { 'github_output' => '', 'summary.md' => '', "tmp/drift-#{environment}.tfplan" => '',
+      "tmp/drift-#{environment}.txt" => plan_seed }.each { |name, text| File.write(File.join(workspace, name), text) }
+    decoy = File.join(dirs[:decoy], 'conftest')
+    File.write(decoy, "#!/bin/sh\necho decoy >> '#{File.join(root, 'decoy.log')}'\nexit 0\n")
+    File.chmod(0o755, decoy)
+    dirs.merge(decoy_log: File.join(root, 'decoy.log'))
+  end
+
+  def install_conftest_stub(dirs, answer)
+    dir = File.join(dirs[:runner_temp], 'conftest')
+    FileUtils.mkdir_p(dir)
+    FileUtils.cp(File.join(repo_root, 'spec', 'fixtures', 'policy_step', 'bin', 'conftest'), File.join(dir, 'conftest'))
+    File.chmod(0o755, File.join(dir, 'conftest'))
+    { exit: 0, stdout: '', stderr: '' }.merge(answer).each do |key, value|
+      File.write(File.join(dir, "stub.#{key}"), value.to_s)
+    end
+  end
+
+  def policy_env(step, dirs, environment, show)
+    step_env(step, dirs[:workspace], { environment: environment })
+      .merge('HOME' => dirs[:home], 'RUNNER_TEMP' => dirs[:runner_temp],
+             'PATH' => "#{dirs[:decoy]}:#{fake_bin}:/usr/bin:/bin",
+             'FAKE_SHOW_OUT' => show.fetch(:out, '{"resource_changes":[]}'), 'FAKE_SHOW_ERR' => show.fetch(:err, ''),
+             'FAKE_SHOW_EXIT' => show.fetch(:exit, 0).to_s)
+  end
+
+  # Everything the examples read, taken before the temporary directories go.
+  def collect_policy(dirs, environment)
+    read = ->(path) { File.exist?(path) ? File.read(path, encoding: 'UTF-8') : nil }
+    workspace = ->(name) { read.call(File.join(dirs[:workspace], name)) }
+    base = "tmp/drift-#{environment}"
+    files = { show_json: '.json', plan_text: '.txt', policy_json: '-policy.json', policy_err: '-policy.err' }
+            .transform_values { |suffix| workspace.call("#{base}#{suffix}") }
+    others = { summary: workspace.call('summary.md').to_s, github_output: workspace.call('github_output').to_s,
+               log: workspace.call('tools.log').to_s, decoy_ran: File.exist?(dirs[:decoy_log]),
+               workspace: dirs[:workspace], step_home: dirs[:home] }
+    files.merge(others).merge(collect_conftest_stub(dirs, read))
+  end
+
+  # What the stub conftest recorded; nil values when it did not run.
+  def collect_conftest_stub(dirs, read)
+    stub = ->(name) { read.call(File.join(dirs[:runner_temp], 'conftest', "stub.#{name}")) }
+    home = stub.call('home')
+    { conftest_args: stub.call('args')&.lines&.map(&:chomp),
+      conftest_env: stub.call('env')&.lines&.to_h { |line| line.chomp.split('=', 2) },
+      conftest_home: home, conftest_home_listing: stub.call('home_listing'),
+      conftest_home_removed: home ? !File.exist?(home) : nil }
   end
 
   describe 'requirement: a nightly workflow plans each environment with the drift role' do
@@ -299,6 +413,193 @@ RSpec.describe 'Drift workflow' do
 
       expect(guard).to include('!cancelled()', "steps.#{outputs_id}.outcome == 'success'")
       expect(guard).not_to include('always()')
+    end
+  end
+
+  describe 'requirement: the plan step writes the plan file and reports that it planned' do
+    it 'writes the plan with -out to tmp/drift-<env>.tfplan, and nowhere else',
+       requirement: 'the-plan-step-writes-the-plan-file-and-reports-that-it-planned',
+       scenario: 'the-plan-is-written-to-a-file-in-tmp' do
+      %w[0 2 1].each do |code|
+        result = run_step(plan_index, fakes: { 'FAKE_PLAN_EXIT' => code, 'FAKE_MARKER' => marker })
+        call = result[:log].lines.find { |line| line.match?(/\bplan\b/) }
+        expect(call).not_to be_nil, "exit #{code}: terraform plan was not called"
+        arguments = call.split
+
+        expect(arguments).to include("-out=#{result[:workspace]}/tmp/drift-stage.tfplan"), "exit #{code}: #{call}"
+        expect(arguments).to include("-chdir=release/#{service_root}", '-lock=false', '-detailed-exitcode')
+        expect(arguments.grep(/-out/).size).to eq(1), "exit #{code}: -out appears more than once"
+      end
+    end
+
+    it 'writes planned=true for the plan exit codes 0 and 2, and not for 1',
+       requirement: 'the-plan-step-writes-the-plan-file-and-reports-that-it-planned',
+       scenario: 'a-finished-plan-is-marked-as-planned' do
+      expected = { '0' => [0, true], '2' => [1, true], '1' => [1, false] }
+      expected.each do |code, (exit_code, planned)|
+        result = run_step(plan_index, fakes: { 'FAKE_PLAN_EXIT' => code, 'FAKE_MARKER' => marker })
+        lines = result[:github_output].lines.map(&:chomp)
+
+        expect(result[:exit]).to eq(exit_code), "exit #{code}: #{result[:output]}"
+        expect(lines.include?('planned=true')).to eq(planned), "exit #{code}: GITHUB_OUTPUT holds #{lines}"
+        expect(lines.grep(/\Aplanned=/)).to eq([]) unless planned
+      end
+    end
+  end
+
+  describe 'requirement: the drift plan is checked against the policies' do
+    let(:kms_denial) { 'log-group-kms-key: module.api.aws_cloudwatch_log_group.access' }
+    let(:retention_denial) { 'log-group-retention: module.api.aws_cloudwatch_log_group.access' }
+    let(:deletion_denial) { 'dynamodb-deletion-protection: module.counter.aws_dynamodb_table.this' }
+    let(:show_root) { "-chdir=release/#{service_root}" }
+
+    it 'installs conftest with bin/install-conftest of main, after Terraform and before the credentials',
+       requirement: 'the-drift-plan-is-checked-against-the-policies',
+       scenario: 'conftest-is-installed-from-main-before-the-credentials' do
+      index = install_index
+      step = steps[index]
+
+      expect(step.keys & %w[env working-directory]).to eq([])
+      expect(index).to be > uses_index('sets up Terraform', 'hashicorp/setup-terraform')
+      expect(index).to be < role_check_index
+      expect(index).to be < credentials_index
+      before = steps.first(credentials_index).flat_map { |earlier| [earlier['run'], earlier['working-directory']] }
+      expect(before.compact.grep(%r{release/})).to eq([])
+    end
+
+    it 'runs the policy step after the plan and before the protection check, also after drift',
+       requirement: 'the-drift-plan-is-checked-against-the-policies',
+       scenario: 'the-policy-step-runs-after-drift-and-only-when-a-plan-was-written' do
+      index = policy_index
+
+      expect(index).to be > plan_index
+      expect(index).to be < protection_index
+      expect(steps.count { |step| step['name'] == policy_name }).to eq(1)
+      expect(condition(steps[index]['if'])).to eq(policy_condition)
+      expect(steps[index]).not_to have_key('continue-on-error')
+      expect(steps[plan_index]).not_to have_key('continue-on-error')
+    end
+
+    it 'names bash as the shell of the policy step, so that it runs with pipefail as the sealed tests do' do
+      expect(steps[policy_index]['shell']).to eq('bash')
+    end
+
+    it 'summarises a clean plan as policy: pass and prints nothing',
+       requirement: 'the-drift-plan-is-checked-against-the-policies',
+       scenario: 'a-clean-plan-is-summarised-as-policy-pass' do
+      show = { out: '{"resource_changes":[]}', err: "show-warning\n" }
+      result = policy_run(conftest: { exit: 0 }, show: show)
+      workspace = result[:workspace]
+
+      expect(result[:exit]).to eq(0), result[:output]
+      expect(result[:output]).to eq('')
+      expect(result[:log]).to include("terraform #{show_root} show -json #{workspace}/tmp/drift-stage.tfplan\n")
+      expect(result[:show_json]).to eq(show[:out])
+      expect(result[:plan_text]).to eq("#{plan_seed}show-warning\n")
+      expect(policy_summary_lines(result)).to eq(['policy: pass'])
+    end
+
+    it 'fails on a denial, lists each accepted message once and sorted, and logs one fixed line',
+       requirement: 'the-drift-plan-is-checked-against-the-policies',
+       scenario: 'a-denial-fails-the-job-and-is-listed-without-values' do
+      messages = [kms_denial, deletion_denial, kms_denial, '::error::forged',
+                  "iam-wildcard-resource: module.a.aws_iam_policy.b\n#{retention_denial}",
+                  "log-group-kms-key: #{'a' * 282}"]
+      expect(messages.last.length).to eq(301)
+      result = policy_run(conftest: { exit: 1, stdout: conftest_json(*messages) })
+
+      expect(result[:exit]).to eq(1), result[:output]
+      expect(result[:output]).to eq(policy_failure)
+      expect(policy_summary_lines(result)).to eq(["policy: #{deletion_denial}", "policy: #{kms_denial}"])
+    end
+
+    it 'summarises an error as policy: error, fails, and skips conftest when terraform show failed',
+       requirement: 'the-drift-plan-is-checked-against-the-policies',
+       scenario: 'an-error-fails-the-job-and-is-summarised-as-policy-error' do
+      cases = {
+        'terraform show exits 1' => { conftest: { exit: 0 }, show: { exit: 1 } },
+        'no conftest file' => { conftest: nil },
+        'conftest exits 2 with no JSON' => { conftest: { exit: 2 } },
+        'conftest exits 2 with a denial' => { conftest: { exit: 2, stdout: conftest_json(deletion_denial) } },
+        'conftest exits 1 with output that is not JSON' => { conftest: { exit: 1, stdout: 'not json' } },
+        'conftest exits 1 with no failure' => { conftest: { exit: 1, stdout: '[{"filename":"x","successes":1}]' } },
+        'conftest exits 1 with a message that does not match' => { conftest: { exit: 1,
+                                                                               stdout: conftest_json('Bad: x') } }
+      }
+      cases.each do |name, options|
+        result = policy_run(**options)
+
+        expect(result[:exit]).to eq(1), "#{name}: #{result[:output]}"
+        expect(result[:output]).to eq(policy_failure), name
+        expect(policy_summary_lines(result)).to eq(['policy: error']), name
+        expect(result[:conftest_args]).to be_nil, "#{name}: conftest was called" if name == 'terraform show exits 1'
+      end
+    end
+
+    it 'runs conftest by its path, with the policies of main, and with only PATH, HOME and XDG_DATA_HOME',
+       requirement: 'the-drift-plan-is-checked-against-the-policies',
+       scenario: 'conftest-runs-by-its-path-with-the-policies-of-main-and-a-bare-environment' do
+      outer = { 'AWS_ACCESS_KEY_ID' => 'fake-key', 'AWS_SECRET_ACCESS_KEY' => 'fake-secret',
+                'AWS_SESSION_TOKEN' => 'fake-session', 'GITHUB_TOKEN' => 'fake-token' }
+      result = policy_run(conftest: { exit: 0 }, env: outer)
+      workspace = result[:workspace]
+      logged = result[:conftest_env]
+
+      expect(logged).not_to be_nil, "conftest did not run: #{result[:output]}"
+      expect(result[:decoy_ran]).to be(false)
+      expect(result[:conftest_args]).to eq(['test', '--policy', "#{workspace}/policy/plan", '--output', 'json',
+                                            "#{workspace}/tmp/drift-stage.json"])
+      expect(logged.keys - %w[PWD SHLVL _]).to contain_exactly('PATH', 'HOME', 'XDG_DATA_HOME')
+      expect(logged.keys & outer.keys).to eq([])
+      expect(logged['HOME']).to eq(logged['XDG_DATA_HOME'])
+      expect(logged['HOME']).not_to eq(result[:step_home])
+      expect(result[:conftest_home_listing]).to eq('')
+      expect(result[:conftest_home_removed]).to be(true)
+      body = steps[policy_index]['run'].to_s.gsub(/\\\n\s*/, ' ')
+      expect(body).to match(%r{env -i [^\n]*"?\$\{?RUNNER_TEMP\}?/conftest/conftest})
+    end
+
+    it 'puts no plan value in the log, the summary or an artifact',
+       requirement: 'the-drift-plan-is-checked-against-the-policies',
+       scenario: 'no-plan-value-reaches-the-log-the-summary-or-an-artifact' do
+      value = 'PLAN-VALUE-MARKER-3X8'
+      show = { out: %({"value":"#{value}"}), err: "#{value}\n" }
+      runs = {
+        'a pass' => { exit: 0, stdout: value, stderr: "#{value}\n" },
+        'a denial' => { exit: 1, stdout: conftest_json(deletion_denial, filename: value), stderr: "#{value}\n" },
+        'an error' => { exit: 2, stdout: value, stderr: "#{value}\n" }
+      }
+      runs.each do |name, conftest|
+        result = policy_run(conftest: conftest, show: show)
+
+        [result[:output], result[:summary], result[:github_output]].each do |stream|
+          expect(stream).not_to include(value), "#{name}: a stream holds the marker"
+        end
+        files = result.values_at(:show_json, :plan_text, :policy_json, :policy_err)
+        expect(files.map { |text| text.to_s.include?(value) }).to eq([true] * 4), "#{name}: a file lacks the marker"
+      end
+      uses = steps.filter_map { |step| step['uses'] }
+      expect(uses.grep(%r{\Aactions/(?:upload-artifact|cache)@})).to eq([])
+    end
+
+    it 'fences a summary with more backticks than the longest run inside it',
+       requirement: 'the-drift-plan-is-checked-against-the-policies',
+       scenario: 'a-backtick-run-in-an-address-does-not-close-the-summary-fence' do
+      address = 'module.api.aws_cloudwatch_log_group.this["a```b"]'
+      message = "log-group-retention: #{address}"
+      result = policy_run(conftest: { exit: 1, stdout: conftest_json(message) })
+      fence, lines = summary_block(result[:summary]) || [nil, nil]
+
+      expect(fence).not_to be_nil, "the summary is not one fenced text block: #{result[:summary].inspect}"
+      expect(fence.length).to be > 3
+      expect(lines).to eq(["policy: #{message}"])
+    end
+
+    it 'runs the deletion protection check after a failed policy step',
+       requirement: 'the-drift-plan-is-checked-against-the-policies',
+       scenario: 'the-deletion-protection-check-runs-after-a-failed-policy-step' do
+      expect(protection_index).to be > policy_index
+      expect(condition(steps[protection_index]['if'])).to eq("!cancelled() && steps.outputs.outcome == 'success'")
     end
   end
 end

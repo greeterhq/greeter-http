@@ -75,4 +75,51 @@ RSpec.describe 'detect-drift runbook' do
     expect(text).to match(/next CD deploy/i)
     expect(text).to match(/any other[^.]*real drift/i)
   end
+
+  # plan-policy-follow-ups: the entry of "When drift is reported" that explains
+  # a `policy:` line of the nightly run.
+  def policy_entry
+    text = subsection(section('Turn on drift detection'), 'When drift is reported')
+    entry = text.split(/\n\s*\n|\n(?=[-*] )|\n(?=\d+\. )/).find do |part|
+      part.include?('Check the drift plan against the policies')
+    end
+    expect(entry).not_to be_nil, 'the subsection has no entry for a policy failure'
+    entry.gsub(/\s+/, ' ')
+  end
+
+  it 'says why a nightly run can fail on a policy before a release, and that this is intended',
+     requirement: 'the-runbook-explains-a-policy-failure-of-a-drift-run',
+     scenario: 'the-subsection-says-why-a-run-can-fail-before-a-release' do
+    entry = policy_entry
+
+    expect(entry).to include('`policy: <rule-id>: <address>`', '`policy: error`')
+    expect(entry).to match(/job summary/i)
+    expect(entry).to match(/policies come from `main`/i)
+    expect(entry).to match(/configuration[^.]*applied release/i)
+    expect(entry).to match(/stricter policy[^.]*(?:fail|can fail)[^.]*nightly run[^.]*before the next release/i)
+    expect(entry).to match(/intended/i)
+  end
+
+  it 'says what to do about a policy line, and what to do about policy: error',
+     requirement: 'the-runbook-explains-a-policy-failure-of-a-drift-run',
+     scenario: 'the-subsection-says-what-to-do-about-a-policy-line' do
+    entry = policy_entry
+
+    expect(entry).to match(/read the job summary/i)
+    expect(entry).to include('Policy on pull request')
+    expect(entry).to match(/pull request[^.]*(?:apply|release)/i)
+    expect(entry).to match(/never apply[^.]*locally/i)
+    expect(entry).to match(/`policy: error`[^.]*run `drift\.yml` again by hand once[^.]*(?:tell|maintainer)/i)
+    expect(entry).to match(/maintainer[^.]*repeats/i)
+  end
+
+  it 'holds no email address, secret, token or account id in the entry',
+     requirement: 'the-runbook-explains-a-policy-failure-of-a-drift-run',
+     scenario: 'the-entry-holds-no-email-address-secret-or-token' do
+    entry = policy_entry
+
+    expect(entry).not_to include('@')
+    expect(entry).not_to match(/ghp_|github_pat_|AKIA/)
+    expect(entry).not_to match(/\b\d{12}\b/)
+  end
 end

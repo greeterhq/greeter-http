@@ -14,19 +14,19 @@ failure (a missing `iam-broad-resource` message, a missing step, a missing
 runbook text), not a syntax error or a NameError. Each OpenSpec scenario below
 has exactly one example, tagged with its requirement and scenario slugs.
 
-- [ ] 1.1 `policy/plan/iam_test.rego`: add `test_` rules for the scenarios of
+- [x] 1.1 `policy/plan/iam_test.rego`: add `test_` rules for the scenarios of
   the ADDED requirement in `plan-policies` (broad Resources on the five
   carriers and as lists, odd `Effect`, named Resources, the accepted limits,
   allowlisted actions and `NotAction`, one message, the modules' policies, wrong
   types and unknown policies), and change the header comment. Verify:
   `conftest verify --policy policy/plan` fails only on the new rules, with the
   `deny` set lacking `iam-broad-resource: <address>`.
-- [ ] 1.2 `spec/support/policy_plan.rb`: add `iam-broad-resource` to `RULE_IDS`
+- [x] 1.2 `spec/support/policy_plan.rb`: add `iam-broad-resource` to `RULE_IDS`
   (ten), add a statement with Resource `arn:*` and Action `s3:GetObject` to the
   broken policy of `every_rule_broken`, and change "nine" to "ten" in its
   comment. Verify: the example `gives every policy a unit test file, names ten
   rule ids and verifies` fails because the ids differ.
-- [ ] 1.3 `spec/policy/plan_policy_spec.rb`: change "nine" to "ten" in the
+- [x] 1.3 `spec/policy/plan_policy_spec.rb`: change "nine" to "ten" in the
   headings and titles; add one example per ADDED scenario of `plan-policies`
   (slugs under the requirement `a-broad-resource-is-denied-for-an-action-off-the-allowlist`),
   including the pinned modules' statements and the wrong-type and unknown cases;
@@ -34,12 +34,12 @@ has exactly one example, tagged with its requirement and scenario slugs.
   `arn:*MARKER_BROAD` to the broken policy and its `iam-broad-resource` message
   to the expected list. Verify: with `GREETER_TERRAFORM_TESTS=1`, the new and
   changed examples fail on messages, and the others pass.
-- [ ] 1.4 `spec/fixtures/drift/bin/terraform`: answer `plan` with `-out=<file>`
+- [x] 1.4 `spec/fixtures/drift/bin/terraform`: answer `plan` with `-out=<file>`
   by creating the file, and `show -json <file>` by printing `FAKE_SHOW_OUT` on
   stdout and `FAKE_SHOW_ERR` on stderr and exiting `FAKE_SHOW_EXIT` (default 0);
   update its header comment. Verify: `bundle exec rspec spec/workflows/drift_workflow_spec.rb`
   still passes its existing examples.
-- [ ] 1.5 `spec/workflows/drift_workflow_spec.rb`: add a sealed runner for the
+- [x] 1.5 `spec/workflows/drift_workflow_spec.rb`: add a sealed runner for the
   policy step (separate `HOME`, workspace and `RUNNER_TEMP`; a decoy `conftest`
   first on `PATH`; the stub `spec/fixtures/policy_step/bin/conftest` copied to
   `$RUNNER_TEMP/conftest/conftest`), and one example per ADDED scenario of
@@ -48,15 +48,15 @@ has exactly one example, tagged with its requirement and scenario slugs.
   drift plan is checked against the policies"). Verify: the new examples fail
   because the steps, the `-out` argument and `planned=true` do not exist, and
   the existing examples pass.
-- [ ] 1.6 `spec/docs/policy_on_pull_request_runbook_spec.rb`: add
+- [x] 1.6 `spec/docs/policy_on_pull_request_runbook_spec.rb`: add
   `iam-broad-resource` to `rule_ids`, change "nine" to "ten" in its comments and
   title. Verify: the example `gives each of the ten rule ids one sentence on the
   fix` fails because the runbook does not name `iam-broad-resource`.
-- [ ] 1.7 `spec/docs/detect_drift_docs_spec.rb`: add the three examples of the
+- [x] 1.7 `spec/docs/detect_drift_docs_spec.rb`: add the three examples of the
   requirement `the-runbook-explains-a-policy-failure-of-a-drift-run`. Verify:
   they fail because the subsection "When drift is reported" has no entry for a
   policy failure.
-- [ ] 1.8 Run the full spec files above and write the red reason of each new
+- [x] 1.8 Run the full spec files above and write the red reason of each new
   example in `/tmp/red-plan-policy-follow-ups.txt`. Verify: no example is red
   for a syntax error or a NameError.
 

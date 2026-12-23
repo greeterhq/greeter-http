@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: spec/docs/detect_drift_docs_spec.rb
+  checksum: aa1ee1fc5f76ccce59589b31b751fc88219e72f3fbe6cbdb0d3f4fb260a37111
 - filename: openspec/changes/plan-policy-follow-ups/specs/drift-detection/spec.md
   checksum: 005dd7a127787c43aeb7f967d324e2fe0213e6ac4c98dfbaf7914df0a9163c64
 - filename: openspec/changes/plan-policy-follow-ups/tasks.md
@@ -118,9 +120,9 @@ fileignoreconfig:
 - filename: bin/install-conftest
   checksum: c6e0d7402defe07ffd4931c14e51969a8fae07d1c840933ff888e06435eaae52
 - filename: spec/policy/plan_policy_spec.rb
-  checksum: 501276dc2dd716f00f2e07fceb5c37dc4de8575214d060357dbe71583222f34a
+  checksum: 17632eae52d56d3f56f1bae0134364a0fd173908fafa2eba3ccb931bc3b68a6d
 - filename: policy/plan/iam_test.rego
-  checksum: 49ce1300eddd147084455257c1500a67547ba0921ee624948cd70b4e9745e734
+  checksum: c72144cece7affd35208c9e3f48e9edb324dfe5e88ff21b0292b8ddb45733a98
 - filename: spec/support/policy_plan.rb
   checksum: 0a31cf1198a2ca9819ec01e56cb523ae53d51952cb0fd52b619dd6972bffc3ff
 - filename: spec/bin/tf_check_policy_spec.rb
@@ -230,7 +232,7 @@ fileignoreconfig:
 - filename: infra/terraform/shared/tests/fixtures/drift-passrole.json
   checksum: 6624ef1929c71dc31c722f79281b5a7702fb529876c5b965fe470d8141876db2
 - filename: spec/workflows/drift_workflow_spec.rb
-  checksum: 39d276c4d0945d1bf2a4b5ed78f67aa60fd51d009204f08a901360965a7ad84a
+  checksum: ced9489302466f485fdb37dbee0ff19094b99c7046a0ac962067ba6ebc3ed989
 - filename: openspec/changes/detect-drift/design.md
   checksum: 2073de4c0a0eb2f1e4823b403d7c140021db448693c5d872b4bb79e245ea1b76
 - filename: openspec/changes/detect-drift/tasks.md
