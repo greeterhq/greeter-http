@@ -751,7 +751,7 @@ fileignoreconfig:
 - filename: spec/workflows/security_ci_spec.rb
   checksum: 292123b2520bb3075765199f84b82f94d0f946f78c5f7f1558119f62ca440d3f
 - filename: openspec/specs/dependency-scanning/spec.md
-  checksum: 7f4f111fbeeb4eae68f1ec8cc8fbd0944bca517cf4ce1bd7086e5c2371f0afdf
+  checksum: 7e800c0d38d885846097fad9bbba42770d46496aa9d905dfbd35ca92b80a92fa
 - filename: openspec/changes/add-security-headers/specs/security-headers/spec.md
   checksum: 282a3e2c415de7e290a00f93cc3b4ef3125eeaa2d2f0b89cfe728cdcfbbf6cf3
 - filename: openspec/changes/add-security-headers/tasks.md
