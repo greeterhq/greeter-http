@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: openspec/specs/drift-detection/spec.md
+  checksum: e34efc2f22362bbd36dae1d9186cb6417b1e49bed1cd5e81e891096775a33164
 - filename: spec/docs/detect_drift_docs_spec.rb
   checksum: aa1ee1fc5f76ccce59589b31b751fc88219e72f3fbe6cbdb0d3f4fb260a37111
 - filename: openspec/changes/plan-policy-follow-ups/specs/drift-detection/spec.md
@@ -112,7 +114,7 @@ fileignoreconfig:
 - filename: openspec/changes/policy-on-pull-request/tasks.md
   checksum: 4e840b00086c7d49aefcc43dc65c279aeab9bc6dd3523466e14bd89cd79782d9
 - filename: openspec/specs/plan-policies/spec.md
-  checksum: d5b1ba525aade6cd518f54cf39875bb152597ccf715c17e065e4481d3e1d6b06
+  checksum: e87706388c3cb5492d58a23567c9f4d609ee0e72918eed3925c6738204644c2e
 - filename: policy/plan/log_group.rego
   checksum: 563c7b85d3475153f69d344ac73bece9f9a60c68dbe45287fa8e9d7bc66731e7
 - filename: policy/plan/kms.rego
@@ -176,7 +178,7 @@ fileignoreconfig:
 - filename: openspec/changes/cost-on-pull-request/specs/cost-on-pull-request/spec.md
   checksum: a67886539a2b2430918d9f4f9948b70e0ee108763e84d04b5dcb91535e81cb98
 - filename: openspec/specs/plan-on-pull-request/spec.md
-  checksum: ae6facf51b36a7a140a9c8347e49d1bbafe2d5155e8133fb73cc86326425fd14
+  checksum: 3aaec53b07bbc7ed2fe8223427428386712b3e83e3bdcb839e03379fe77a0f83
 - filename: .github/workflows/plan.yml
   checksum: d4cdabfc6248a0ec79f21340315833615e12e09e36c2203139ff1c38f736a206
 - filename: spec/workflows/plan_workflow_steps_spec.rb

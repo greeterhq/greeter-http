@@ -386,7 +386,7 @@ only files under `policy/` SHALL pass both plan checks without a plan.
 
 `docs/runbooks/adopt-terraform.md` SHALL have a section "Policy on pull
 request" that explains how to read a denial line `policy: <rule-id>: <address>`,
-how to fix each of the nine rules, and that the policies come from `main`, so
+how to fix each of the ten rules, and that the policies come from `main`, so
 a pull request's own change to `policy/` applies only after it merges.
 
 #### Scenario: The section says how to read a denial
@@ -396,7 +396,7 @@ a pull request's own change to `policy/` applies only after it merges.
 
 #### Scenario: Every rule has a fix
 
-- **WHEN** the section is read for each of the nine rule ids `dynamodb-deletion-protection`, `dynamodb-point-in-time-recovery`, `dynamodb-sse-enabled`, `kms-key-rotation`, `log-group-retention`, `log-group-kms-key`, `iam-wildcard-resource`, `iam-not-action-or-resource` and `iam-admin-managed-policy`
+- **WHEN** the section is read for each of the ten rule ids `dynamodb-deletion-protection`, `dynamodb-point-in-time-recovery`, `dynamodb-sse-enabled`, `kms-key-rotation`, `log-group-retention`, `log-group-kms-key`, `iam-wildcard-resource`, `iam-not-action-or-resource`, `iam-admin-managed-policy` and `iam-broad-resource`
 - **THEN** each rule id appears in the section with one sentence that says what to change to fix it, and the section names `iam-wildcard-resource` with the allowlist in `policy/plan/iam.rego` as the place to read the allowed actions
 
 #### Scenario: The section says the policies come from main
