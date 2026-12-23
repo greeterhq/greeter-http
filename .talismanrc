@@ -278,13 +278,13 @@ fileignoreconfig:
 - filename: openspec/specs/shared-iam-roles/spec.md
   checksum: 61ff5d31449e2564f561fedb4b0fbbd87576fcc0e472a18f9a636374571dfc3d
 - filename: infra/terraform/shared/policies/README.md
-  checksum: bbfbc027ad735c68f7b363394ef24ef5b8aa0988ef826e304ed2c7d905583f69
+  checksum: ed4af90327b4f29275aa6d358dc2f46f07ea5ba863d0eb65c0546b620c3d713d
 - filename: infra/terraform/shared/variables.tf
   checksum: 86dfd1b6ba002b4d00858966f85d299e439a3ed7fcb3f73c84999c27b73efe1c
 - filename: infra/terraform/shared/policies/cd-deploy-prod.json
-  checksum: 463238da9a6aad627b45e9ec78f8ac19991c0ef806ad3a1b9383e8c2a9714260
+  checksum: cdef3f11f5cf13e440404e760a9e4ec35ac3fa7ffa19c4f3eef38e6e69181e09
 - filename: infra/terraform/shared/policies/cd-deploy-stage.json
-  checksum: bd0c5eb80a72195cfa7c749ff06bc4afbbecced2582957a6e69d3b21709acdb0
+  checksum: d3df5e1bd36b00c32c9e1115f73cb1486795060fafe5280003fd4ba94b6650eb
 - filename: infra/terraform/shared/backend/shared.hcl
   checksum: 9efa88618f419397271d7a55894c72d8df8e004da42aea85a9b5181f81b71c81
 - filename: infra/terraform/shared/shared.tfvars
@@ -334,7 +334,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: f3eb178ed7704f241d483d4bd3aa665f71557c592e348494ef596d22796edce5
+  checksum: 5d55cf275da225ca18d9285f3a3396d7163598270fc8980c8a20bb3d5366288b
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars

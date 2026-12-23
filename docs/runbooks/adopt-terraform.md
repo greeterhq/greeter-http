@@ -313,13 +313,22 @@ no longer accepts a stage token.
 
 ## Apply a change to the CD policies
 
-Applies a change to `policies/cd-deploy-stage.json` or `cd-deploy-prod.json`,
-such as change `read-composite-alarms`, which gives each CD role
-`cloudwatch:DescribeAlarms` on `alarm:*` so CD can refresh the composite
-alarms. You apply the shared root yourself, from `main`; CD never does. There is
-no tool gate for this plan: `bin/tf-plan-check --shared` accepts only the
-adoption plan, so you review the plan by eye. `TFS` is as in "Adopt the shared
-roles", and every file is under `tmp/`.
+Applies a change to `policies/cd-deploy-stage.json` or `cd-deploy-prod.json`.
+The current example is change `tag-permissions`, which gives each CD role the
+statements `TagOwnResources`, `TagApiPatch` and `TagApi`, so that it can write
+the tags `Service` and `Environment` on its own environment's resources. The
+change `default-tags`, which sets the provider's `default_tags`, needs that. An
+earlier example is change `read-composite-alarms`, which gave each CD role
+`cloudwatch:DescribeAlarms` on `alarm:*` so CD could refresh the composite
+alarms. You apply the shared root yourself, from `main`; CD never does, and
+merging the pull request starts no apply run, because no path that triggers
+`apply.yml` changes. There is no tool gate for this plan:
+`bin/tf-plan-check --shared` accepts only the adoption plan, so you review the
+plan by eye. `TFS` is as in "Adopt the shared roles", and every file is under
+`tmp/`.
+
+Do not merge `default-tags` before this apply has succeeded (step 3): its first
+apply would fail with `AccessDenied` on the first tag call.
 
 1. Plan from main: after the change has merged, check out `main`, then
    `TFS init -reconfigure -backend-config=backend/shared.hcl` and
@@ -332,10 +341,14 @@ roles", and every file is under `tmp/`.
 2. Review the plan by eye: `TFS show "$PWD/tmp/shared.tfplan"`.
    Check: the only changes are the `policy` of
    `module.cd_stage_role.aws_iam_role_policy.this` and of
-   `module.cd_prod_role.aws_iam_role_policy.this`, and each diff only removes
-   `cloudwatch:DescribeAlarms` from `CloudWatchAlarms` and adds the statement
+   `module.cd_prod_role.aws_iam_role_policy.this`, and each diff only adds what
+   the change added. For `tag-permissions` each diff only adds the three
+   statements `TagOwnResources`, `TagApiPatch` and `TagApi`, with no statement
+   removed or changed, and no resource of the other environment, no `*` and no
+   untag action in them. (For `read-composite-alarms` the diff instead removed
+   `cloudwatch:DescribeAlarms` from `CloudWatchAlarms` and added the statement
    `CloudWatchDescribeAlarms` with `cloudwatch:DescribeAlarms` on
-   `arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*`. No role, trust policy or
+   `arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*`.) No role, trust policy or
    SLO resource changes.
    If it fails: do not apply. Remove the plan file (step 5) and find out why
    the plan differs from the merged policy files.
@@ -343,15 +356,18 @@ roles", and every file is under `tmp/`.
 3. Apply the reviewed plan: `TFS apply "$PWD/tmp/shared.tfplan"`, then
    `TFS plan -var-file=shared.tfvars` again.
    Check: the apply reports 0 added, 2 changed, 0 destroyed, and the second
-   plan shows no changes.
-   If it fails: read the error; nothing else has changed. To roll back, revert
-   the change on `main` and go through steps 1 to 3 again.
+   plan shows no changes. After this step succeeds, `default-tags` may merge.
+   If it fails: read the error; nothing else has changed, and `default-tags`
+   must stay unmerged. To roll back, revert the change on `main` and go through
+   steps 1 to 3 again.
 
-4. Re-run the failed jobs of the v0.5.33 CD run:
+4. Only for `read-composite-alarms`; for any other change, including
+   `tag-permissions`, skip this step and go to step 5. Re-run the failed jobs of
+   the v0.5.33 CD run:
    `gh run rerun 50374859632 --failed --repo greeterhq/greeter-http`.
    Check: in the re-run, "Terraform plan (stage)" of `deploy-stage` refreshes
    both composite alarms (`fast_burn_page` and `slow_burn_ticket`) and the plan
-   gate passes.
+   gate passes. When you skip the step, there is nothing to check.
    If it fails: nothing was applied. If the plan fails with another
    `AccessDenied`, find the denied event in CloudTrail and fix the policy as
    `policies/README.md` says ("If a deploy fails with AccessDenied"), then go

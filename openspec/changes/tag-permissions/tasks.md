@@ -66,7 +66,7 @@ scenarios have no tagged example until then.
 
 ## 2. The CD policies
 
-- [ ] 2.1 In `infra/terraform/shared/policies/cd-deploy-stage.json` and
+- [x] 2.1 In `infra/terraform/shared/policies/cd-deploy-stage.json` and
   `cd-deploy-prod.json`, add the statements `TagOwnResources`, `TagApiPatch` and
   `TagApi` of design.md D1 to D4 after `CanaryRead`, with the ARNs of each
   file's inventory. Change no other statement. Verify `bundle exec rspec
@@ -75,7 +75,7 @@ scenarios have no tagged example until then.
 
 ## 3. Policy README
 
-- [ ] 3.1 In `infra/terraform/shared/policies/README.md`: add the rows
+- [x] 3.1 In `infra/terraform/shared/policies/README.md`: add the rows
   `TagOwnResources`, `TagApiPatch` and `TagApi` to the Sid table of "The CD
   deploy policies", with the conditions and why `apigateway:PATCH` needs the
   `Null` condition (design.md D4, S2). Correct the sentences that say the role
@@ -88,7 +88,7 @@ scenarios have no tagged example until then.
 
 ## 4. Runbook
 
-- [ ] 4.1 In `docs/runbooks/adopt-terraform.md`, "Apply a change to the CD
+- [x] 4.1 In `docs/runbooks/adopt-terraform.md`, "Apply a change to the CD
   policies": make the introduction and steps 1 to 3 correct for any CD policy
   change, with `tag-permissions` as the current example (step 2 names the three
   added statements and the unchanged `0 to add, 2 to change, 0 to destroy`;
@@ -100,12 +100,12 @@ scenarios have no tagged example until then.
 
 ## 5. Verify and docs
 
-- [ ] 5.1 Run `bundle exec rspec` with `GREETER_BASE_URL` and `DYNAMODB_ENDPOINT`
+- [x] 5.1 Run `bundle exec rspec` with `GREETER_BASE_URL` and `DYNAMODB_ENDPOINT`
   unset and verify 0 failures.
-- [ ] 5.2 Run `bundle exec rubocop` and verify no offenses.
-- [ ] 5.3 Run `terraform fmt -check -recursive infra/terraform/shared` and
+- [x] 5.2 Run `bundle exec rubocop` and verify no offenses.
+- [x] 5.3 Run `terraform fmt -check -recursive infra/terraform/shared` and
   verify exit 0.
-- [ ] 5.4 Run `openspec validate tag-permissions --strict --no-interactive` and
+- [x] 5.4 Run `openspec validate tag-permissions --strict --no-interactive` and
   `openspec validate --all --strict`, and verify both pass.
 
 After the merge (the user, not the agent): apply the shared root from `main`

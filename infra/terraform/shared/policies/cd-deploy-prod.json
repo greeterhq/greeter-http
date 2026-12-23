@@ -281,6 +281,97 @@
       "Resource": [
         "arn:aws:synthetics:eu-west-2:757721680185:canary:greeter-http-prod"
       ]
+    },
+    {
+      "Sid": "TagOwnResources",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:TagResource",
+        "iam:TagRole",
+        "kms:TagResource",
+        "dynamodb:TagResource",
+        "logs:TagResource",
+        "sns:TagResource",
+        "cloudwatch:TagResource",
+        "synthetics:TagResource",
+        "s3:TagResource"
+      ],
+      "Resource": [
+        "arn:aws:lambda:eu-west-2:757721680185:function:greeter-http-prod-GreeterFunction-Uplk6xGT3iiH",
+        "arn:aws:iam::757721680185:role/greeter-http-prod-GreeterFunctionRole-GVo2ITsadOWG",
+        "arn:aws:iam::757721680185:role/greeter-http-prod-CanaryRole-tdg3M0QQPhC1",
+        "arn:aws:kms:eu-west-2:757721680185:key/0bcfd03b-fc20-4683-b52c-0d5981e7b296",
+        "arn:aws:dynamodb:eu-west-2:757721680185:table/greeter-http-prod-GreetingsTable-1UG4GQFCBKEED",
+        "arn:aws:logs:eu-west-2:757721680185:log-group:/aws/lambda/greeter-http-prod-GreeterFunction-Uplk6xGT3iiH",
+        "arn:aws:logs:eu-west-2:757721680185:log-group:/aws/apigateway/greeter-http-prod-access",
+        "arn:aws:sns:eu-west-2:757721680185:greeter-http-prod-PagingTopic-2Ep2r5BZOrWH",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-CanarySuccessAlarm-1DPhumhqZm5b",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurn1hAlarm-3XpjlWXKHIJt",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurn5mAlarm-uno5ARnfS22I",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-Http5xxAlarm-HUiYDfFasT4m",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-HttpLatencyP95Alarm-CwXju4Yi0h4E",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurn30mAlarm-uc39K1g9E33W",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurn6hAlarm-cE7kArmly5Ha",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-FastBurnPageAlarm-6WsXZ810JFG2",
+        "arn:aws:cloudwatch:eu-west-2:757721680185:alarm:greeter-http-prod-SlowBurnTicketAlarm-UWcbAqFfMu16",
+        "arn:aws:s3:::greeter-http-prod-canaryartifactsbucket-zfutxzcru1t1",
+        "arn:aws:synthetics:eu-west-2:757721680185:canary:greeter-http-prod"
+      ],
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": [
+            "Service",
+            "Environment"
+          ]
+        },
+        "Null": {
+          "aws:TagKeys": "false"
+        }
+      }
+    },
+    {
+      "Sid": "TagApiPatch",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:PATCH"
+      ],
+      "Resource": [
+        "arn:aws:apigateway:eu-west-2::/apis/dhsuw1brrc",
+        "arn:aws:apigateway:eu-west-2::/apis/dhsuw1brrc/stages/$default"
+      ],
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": [
+            "Service",
+            "Environment"
+          ]
+        },
+        "Null": {
+          "aws:TagKeys": "false"
+        }
+      }
+    },
+    {
+      "Sid": "TagApi",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:POST"
+      ],
+      "Resource": [
+        "arn:aws:apigateway:eu-west-2::/tags/arn:aws:apigateway:eu-west-2::/apis/dhsuw1brrc",
+        "arn:aws:apigateway:eu-west-2::/tags/arn:aws:apigateway:eu-west-2::/apis/dhsuw1brrc/stages/$default"
+      ],
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": [
+            "Service",
+            "Environment"
+          ]
+        },
+        "Null": {
+          "aws:TagKeys": "false"
+        }
+      }
     }
   ]
 }
