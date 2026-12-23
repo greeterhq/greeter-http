@@ -1,6 +1,6 @@
 fileignoreconfig:
 - filename: openspec/changes/dynamodb-local-second-registry/tasks.md
-  checksum: 7906cdfcdaa0184fcccd050d0af48977ec10607f864561a7ad6a1e348615edd4
+  checksum: 2a4e92fab6972783adbf9c1a9c7a1f38b95fa607d30de769bedfeba3e4337523
 - filename: openspec/changes/dynamodb-local-second-registry/design.md
   checksum: 7cdcb5a292a51f82fcde88baf20e493e115ce5545d3536a96f0ee06f311b9901
 - filename: openspec/changes/dynamodb-local-second-registry/proposal.md
@@ -8,7 +8,7 @@ fileignoreconfig:
 - filename: openspec/changes/dynamodb-local-second-registry/specs/dependency-scanning/spec.md
   checksum: 69638282466c3efc574ae718b73edc870cf942a4a9802a9a55de6e0180e643d6
 - filename: spec/workflows/ci_dynamodb_local_spec.rb
-  checksum: 1a204d901bdde31bb77a3904e335c572c6827d95afd0bce9920fd0be4be94261
+  checksum: d1fe655535eb7352d4121181ee55ffcfee05c6d4aedad59601169f7d2c3365bb
 - filename: openspec/changes/ci-and-local-tooling/tasks.md
   checksum: 07a9cfffd4c21ee69fe77a8751d592427983b8b3f20532f719d4113d0a92d550
 - filename: openspec/changes/ci-and-local-tooling/proposal.md
