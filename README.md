@@ -184,6 +184,8 @@ docker run --rm -d --name ddb-local -p 8000:8000 \
 DYNAMODB_ENDPOINT=http://localhost:8000 bundle exec rspec spec/integration
 ```
 
+CI uses the same digest from Docker Hub when public ECR refuses the download.
+
 ### Traceability files
 
 Every RSpec example and Cucumber scenario tagged `@requirement-<slug>` is

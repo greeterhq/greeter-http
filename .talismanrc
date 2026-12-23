@@ -1,6 +1,14 @@
 fileignoreconfig:
+- filename: openspec/changes/dynamodb-local-second-registry/tasks.md
+  checksum: 2a4e92fab6972783adbf9c1a9c7a1f38b95fa607d30de769bedfeba3e4337523
+- filename: openspec/changes/dynamodb-local-second-registry/design.md
+  checksum: 7cdcb5a292a51f82fcde88baf20e493e115ce5545d3536a96f0ee06f311b9901
+- filename: openspec/changes/dynamodb-local-second-registry/proposal.md
+  checksum: 3e2b5cd0cf37f4e29d522e5a6f3f1f04780c4a4d8ae37e2cf9c5f48134976f68
+- filename: openspec/changes/dynamodb-local-second-registry/specs/dependency-scanning/spec.md
+  checksum: 69638282466c3efc574ae718b73edc870cf942a4a9802a9a55de6e0180e643d6
 - filename: spec/workflows/ci_dynamodb_local_spec.rb
-  checksum: 1a204d901bdde31bb77a3904e335c572c6827d95afd0bce9920fd0be4be94261
+  checksum: d1fe655535eb7352d4121181ee55ffcfee05c6d4aedad59601169f7d2c3365bb
 - filename: openspec/changes/ci-and-local-tooling/tasks.md
   checksum: 07a9cfffd4c21ee69fe77a8751d592427983b8b3f20532f719d4113d0a92d550
 - filename: openspec/changes/ci-and-local-tooling/proposal.md
@@ -406,7 +414,7 @@ fileignoreconfig:
 - filename: .github/workflows/cd.yml
   checksum: bd5288e5713d25b55731243c895f78ab0d65ff85148ef4865cca23c02c1f4e3d
 - filename: .github/workflows/ci.yml
-  checksum: 775322a7185e30689cf66992c14dd25d48b577e16d1f356995069c524b00ad24
+  checksum: aafae5cacb288484cefc1da7c54cdfe7941b4c2d6cd9dd5f2f0ec7ffcb920063
 - filename: .github/workflows/slo-report.yml
   checksum: a9602183c8039d540d6e83004423e80e64ef2146d1ec44a622171f73b5511925
 - filename: .github/workflows/smoke-prod.yml
@@ -743,7 +751,7 @@ fileignoreconfig:
 - filename: spec/workflows/security_ci_spec.rb
   checksum: 292123b2520bb3075765199f84b82f94d0f946f78c5f7f1558119f62ca440d3f
 - filename: openspec/specs/dependency-scanning/spec.md
-  checksum: 7f4f111fbeeb4eae68f1ec8cc8fbd0944bca517cf4ce1bd7086e5c2371f0afdf
+  checksum: 7e800c0d38d885846097fad9bbba42770d46496aa9d905dfbd35ca92b80a92fa
 - filename: openspec/changes/add-security-headers/specs/security-headers/spec.md
   checksum: 282a3e2c415de7e290a00f93cc3b4ef3125eeaa2d2f0b89cfe728cdcfbbf6cf3
 - filename: openspec/changes/add-security-headers/tasks.md
