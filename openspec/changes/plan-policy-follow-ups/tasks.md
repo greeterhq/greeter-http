@@ -62,32 +62,32 @@ has exactly one example, tagged with its requirement and scenario slugs.
 
 ## 2. The rule
 
-- [ ] 2.1 `policy/plan/iam.rego`: add `iam-broad-resource` and its helpers
+- [x] 2.1 `policy/plan/iam.rego`: add `iam-broad-resource` and its helpers
   after `iam-wildcard-resource` as design.md D1 says, using `statement_pairs`,
   `allows`, `allowlist` and `plan.message`, with a comment that names the shapes
   (a) to (d) and points to design.md. The allowlist and the other rules do not
   change. Verify: `conftest verify --policy policy/plan` passes, all rules of
   `iam_test.rego` green.
-- [ ] 2.2 Run `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/policy/plan_policy_spec.rb`.
+- [x] 2.2 Run `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/policy/plan_policy_spec.rb`.
   Verify: every example passes, including the ten-id example and the marker
   example.
 
 ## 3. The workflow
 
-- [ ] 3.1 `.github/workflows/drift.yml`: add the step `Install conftest`
+- [x] 3.1 `.github/workflows/drift.yml`: add the step `Install conftest`
   (`bin/install-conftest`) directly after `setup-terraform`. Verify: the
   scenario "Conftest is installed from main before the credentials" passes.
-- [ ] 3.2 `.github/workflows/drift.yml`: add `-out` to the plan command and
+- [x] 3.2 `.github/workflows/drift.yml`: add `-out` to the plan command and
   write `planned=true` for exit 0 and 2 before the `case`; keep the `case`
   as it is. Verify: the two scenarios of the plan file requirement pass, and the
   existing plan examples pass.
-- [ ] 3.3 `.github/workflows/drift.yml`: add the step `Check the drift plan
+- [x] 3.3 `.github/workflows/drift.yml`: add the step `Check the drift plan
   against the policies` after the plan step, with `shell: bash`, as design.md D3
   says, copying the
   conftest call, the `jq` filter and `fence_for` from the gate step of
   `plan.yml` (not editing `plan.yml`). Verify: the eight scenarios of "The drift
   plan is checked against the policies" other than the install scenario pass.
-- [ ] 3.4 `.github/workflows/drift.yml`: update the header comment (what fails
+- [x] 3.4 `.github/workflows/drift.yml`: update the header comment (what fails
   the run, where the plan goes, where the policies come from). Verify:
   `bundle exec rspec spec/workflows/drift_workflow_spec.rb` passes, and
   `git diff --stat` shows `plan.yml`, `apply.yml`, `cd.yml` and
@@ -95,28 +95,28 @@ has exactly one example, tagged with its requirement and scenario slugs.
 
 ## 4. The runbook
 
-- [ ] 4.1 `docs/runbooks/adopt-terraform.md`, section "Policy on pull request":
+- [x] 4.1 `docs/runbooks/adopt-terraform.md`, section "Policy on pull request":
   change "nine" to "ten" and add the bullet for `iam-broad-resource` (one
   sentence: name the service and the resource in the statement, or ask in a
   policy pull request to add an action with no resource type to the allowlist).
   Verify: `bundle exec rspec spec/docs/policy_on_pull_request_runbook_spec.rb`
   passes.
-- [ ] 4.2 `docs/runbooks/adopt-terraform.md`, subsection "When drift is
+- [x] 4.2 `docs/runbooks/adopt-terraform.md`, subsection "When drift is
   reported": add the entry of design.md D5. Verify:
   `bundle exec rspec spec/docs/detect_drift_docs_spec.rb` passes.
 
 ## 5. Verify and docs
 
-- [ ] 5.1 `bundle exec rspec` (all of it, including `GREETER_TERRAFORM_TESTS=1`
+- [x] 5.1 `bundle exec rspec` (all of it, including `GREETER_TERRAFORM_TESTS=1`
   for the terraform examples). Verify: 0 failures.
-- [ ] 5.2 `bundle exec cucumber`. Verify: 0 failures.
-- [ ] 5.3 `bundle exec rubocop`. Verify: no offenses.
-- [ ] 5.4 `bin/tf-check`. Verify: exit 0.
-- [ ] 5.5 `bin/check-action-pins .github/workflows/*.yml`. Verify: exit 0 (no
+- [x] 5.2 `bundle exec cucumber`. Verify: 0 failures.
+- [x] 5.3 `bundle exec rubocop`. Verify: no offenses.
+- [x] 5.4 `bin/tf-check`. Verify: exit 0.
+- [x] 5.5 `bin/check-action-pins .github/workflows/*.yml`. Verify: exit 0 (no
   action is added).
-- [ ] 5.6 `openspec validate --all --strict --no-interactive`. Verify: every
+- [x] 5.6 `openspec validate --all --strict --no-interactive`. Verify: every
   item valid, no requirement text over 500 characters.
-- [ ] 5.7 `git status` and `git diff --stat`. Verify: only the files of this
+- [x] 5.7 `git status` and `git diff --stat`. Verify: only the files of this
   change changed, and the guard line of `bin/agent-stop-check`, if any, is
   reported to the user and not undone.
 
