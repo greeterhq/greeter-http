@@ -15,7 +15,7 @@ Files: `spec/support/cd_deploy_policy_check.rb` and
 adds this change's spec delta and the commit of these red tests, because the new
 scenarios have no tagged example until then.
 
-- [ ] 1.1 In `spec/support/cd_deploy_policy_check.rb` (design.md D1 to D4, D7):
+- [x] 1.1 In `spec/support/cd_deploy_policy_check.rb` (design.md D1 to D4, D7):
   add `TAG_ACTIONS`, `TAG_KEYS` and the conditions. Add a method
   `tag_scope(environment, policy = policy(environment))` that returns problems
   for: a statement `TagOwnResources`, `TagApiPatch` or `TagApi` that is missing,
@@ -33,7 +33,7 @@ scenarios have no tagged example until then.
   Extend `WRITES` with the nine tag actions, `apigateway:PATCH` and
   `apigateway:POST`, and `allowed_resources` with the stage ARN and the two
   `/tags/` ARNs, so `lambda_updates` and `foreign_names` accept exactly these.
-- [ ] 1.2 In `spec/infra/cd_deploy_policy_spec.rb`, add one tagged example per
+- [x] 1.2 In `spec/infra/cd_deploy_policy_spec.rb`, add one tagged example per
   new scenario, on both real files, each `expect(problems(...)).to eq([])`, in this order with
   `tag_scope`, `tag_conditions`, `untag` and `size`:
   `every-taggable-resource-of-the-environment-can-be-tagged`,
@@ -50,13 +50,13 @@ scenarios have no tagged example until then.
   missing, the `Null` condition missing, a third tag key, an untag action
   (`lambda:UntagResource`) and `s3:PutBucketTagging`. Add one example that the
   expected content itself has no problem.
-- [ ] 1.3 In `spec/support/slo_iam_check.rb`: let `other_cloudwatch` accept the
+- [x] 1.3 In `spec/support/slo_iam_check.rb`: let `other_cloudwatch` accept the
   Sid `TagOwnResources` only for exactly the action `cloudwatch:TagResource` and
   report any other `cloudwatch:` action in it. In `spec/infra/slo_iam_spec.rb`
   keep every example and add one untagged failure example: `other_cloudwatch`
   accepts a `TagOwnResources` statement with `cloudwatch:TagResource`, and reports
   `cloudwatch:PutMetricAlarm` in it and `cloudwatch:TagResource` in any other Sid.
-- [ ] 1.4 Run `bundle exec rubocop spec/` (no offenses) and `bundle exec rspec
+- [x] 1.4 Run `bundle exec rubocop spec/` (no offenses) and `bundle exec rspec
   spec/infra`. Verify that exactly two examples fail, the tagged examples of
   `every-taggable-resource-of-the-environment-can-be-tagged` and
   `tag-writes-are-limited-to-the-two-tag-keys`, each with an expectation failure

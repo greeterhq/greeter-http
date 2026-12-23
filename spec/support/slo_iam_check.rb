@@ -22,6 +22,10 @@ module SloIamCheck # rubocop:disable Metrics/ModuleLength
   DESCRIBE_ALARMS_ACTIONS = %w[cloudwatch:DescribeAlarms].freeze
   DESCRIBE_ALARMS_RESOURCE = 'arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*'
   DASHBOARD_ACTIONS = %w[cloudwatch:GetDashboard].freeze
+  # tag-permissions design.md D1: the one cloudwatch: action outside the SLO
+  # statements, in the statement that tags the environment's resources.
+  TAG_SID = 'TagOwnResources'
+  TAG_ACTION = 'cloudwatch:TagResource'
   FORBIDDEN_KEYS = %w[Condition NotAction NotResource NotPrincipal].freeze
 
   module_function
@@ -99,13 +103,19 @@ module SloIamCheck # rubocop:disable Metrics/ModuleLength
   def describe_alarms(policy, environment) = cd_statement(policy, environment, 'CloudWatchDescribeAlarms')
   def dashboard(policy, environment) = cd_statement(policy, environment, 'CloudWatchSloDashboard')
 
-  # No statement but the two SLO statements names a cloudwatch: action.
+  # No statement but the three SLO statements names a cloudwatch: action, except
+  # TagOwnResources (tag-permissions design.md D1), and only for exactly
+  # cloudwatch:TagResource: any other cloudwatch: action in it is a problem.
   def other_cloudwatch(policy, environment)
     Array(policy['Statement']).reject { |s| SLO_SIDS.include?(s['Sid']) }.flat_map do |s|
-      Array(s['Action']).grep(/\Acloudwatch:/).map do |action|
+      Array(s['Action']).grep(/\Acloudwatch:/).reject { |action| tag_action?(s, action) }.map do |action|
         "#{cd_file(environment)}: #{s['Sid'].inspect} has the CloudWatch action #{action}"
       end
     end
+  end
+
+  def tag_action?(statement, action)
+    statement['Sid'] == TAG_SID && action == TAG_ACTION
   end
 
   def permissions(policy)
