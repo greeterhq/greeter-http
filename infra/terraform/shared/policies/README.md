@@ -28,10 +28,13 @@ until that change is archived.
 
 Each CD role can run a Terraform deploy of `infra/terraform/greeter-http` in its
 own environment and nothing more: read and refresh every resource of that
-environment, update its Lambda function's code and configuration, and read and
-write its own state. It cannot create, change or delete any other resource.
-Alarms, the dashboard, the canary and the table are changed by the user from
-main.
+environment, update its Lambda function's code and configuration, write the
+tags `Service` and `Environment` on its own environment's resources, and read
+and write its own state. It cannot create or delete any resource, and it
+changes no other attribute of one. Every other change to the alarms, the
+dashboard, the canary, the table and the other resources is made by the user
+from main. The role cannot remove a tag either (no untag action): the user
+does that from main.
 
 One role per environment means a token for the `stage` environment can reach
 no prod resource, with one read-only exception: `CloudWatchDescribeAlarms`
@@ -63,6 +66,9 @@ Every named ARN comes from `infra/terraform/inventory/greeter-http-<env>.json`.
 | `CloudWatchSloDashboard` | Read the environment's SLO dashboard. |
 | `CanaryBucketRead` | `s3:ListBucket` (the provider's existence check) and the bucket reads of the canary artifacts bucket, each named. |
 | `CanaryRead` | Refresh the canary. |
+| `TagOwnResources` | The nine tag actions `lambda:TagResource`, `iam:TagRole`, `kms:TagResource`, `dynamodb:TagResource`, `logs:TagResource`, `sns:TagResource`, `cloudwatch:TagResource`, `synthetics:TagResource` and `s3:TagResource`, on the 19 ARNs of the environment's taggable resources: the function, its two IAM roles, the KMS key, the table, the two log groups (without `:*`), the topic, the nine alarms, the canary bucket (without `/*`) and the canary. Conditions: `ForAllValues:StringEquals` on `aws:TagKeys` with exactly `Service` and `Environment`, and `Null` on `aws:TagKeys` with the string `"false"`. No wildcard, no untag action and no `s3:PutBucketTagging`, which replaces all tags and has no tag key condition. The dashboard, layer, inline policies, integration, route, Lambda permission and bucket sub-resources take no tags, so they get no permission (change `tag-permissions`, design.md D1 and D6). |
+| `TagApiPatch` | `apigateway:PATCH` on the environment's API ARN and its `$default` stage ARN, with the same two conditions as `TagOwnResources`. A tag request on an HTTP API needs `apigateway:PATCH` on the API or stage as well as `apigateway:POST` on its `/tags/` ARN. The `Null` condition is what keeps this statement to tagging: `ForAllValues:StringEquals` is also true for a request that has no tag keys, so without `Null` the same action would also allow `UpdateApi` and `UpdateStage`, which change the API settings (design.md D4 and S2). |
+| `TagApi` | `apigateway:POST` on `arn:aws:apigateway:eu-west-2::/tags/` followed by the API ARN and by the `$default` stage ARN, each as it is and not URL-encoded, with the same two conditions. The permission test passed with this form and denied the URL-encoded one (design.md D3). |
 
 The state bucket uses SSE-S3 (AES256), so no KMS permission is needed for
 state.
@@ -203,9 +209,9 @@ checks cover them instead:
 |---|---|
 | The variable validations of `cd_prod_policy_file` and `cd_stage_policy_file` in `variables.tf`, on every plan | The path starts with `policies/` or `tests/fixtures/` and has no `..`; T4 (`Resource "*"` only for `logs:DescribeLogGroups`); T5 (`iam:PassRole` on the environment's function role only, to Lambda); no wildcard action, no `NotAction`, no `NotResource`. |
 | The variable validations of `drift_policy_file`, on every plan | The path rule, T4, no wildcard action, `NotAction` or `NotResource`, and only `Get`, `List` and `Describe` actions plus `apigateway:GET` and `kms:Decrypt`. The plan role reads the same file, so they cover both roles. |
-| `spec/infra/cd_deploy_policy_spec.rb` | Every ARN of the two CD policies against the inventories, the state access, and no wildcard action, `NotAction` or `NotResource`. No action name starts with `Create`, `Delete`, `Remove`, `Detach`, `Put`, `Schedule` or `Disable`, except `s3:PutObject`, `s3:DeleteObject` and `kms:CreateGrant`. |
+| `spec/infra/cd_deploy_policy_spec.rb` | Every ARN of the two CD policies against the inventories, the state access, and no wildcard action, `NotAction` or `NotResource`. No action name starts with `Create`, `Delete`, `Remove`, `Detach`, `Put`, `Schedule` or `Disable`, except `s3:PutObject`, `s3:DeleteObject` and `kms:CreateGrant`. It also checks the three tag statements: their exact actions and ARNs, both conditions with only the two tag keys, no other statement that allows a tag action, `apigateway:PATCH` or `apigateway:POST`, no untag action, no `s3:PutBucketTagging`, and that each file has fewer than 10,240 characters without whitespace (the IAM limit of an inline role policy). |
 | `spec/infra/drift_policy_spec.rb` | The drift policy's reads against both inventories, its exact statements, the read-only state access, and no write (`kms:Decrypt` only on both keys through Lambda). |
-| `spec/infra/slo_iam_spec.rb` | The CloudWatch statements of the CD policies, and `slo-report.json` as exactly one statement, Allow `cloudwatch:GetMetricData` on `*`, equal to the live policy. |
+| `spec/infra/slo_iam_spec.rb` | The CloudWatch statements of the CD policies, which accept `cloudwatch:TagResource` only in `TagOwnResources`, and `slo-report.json` as exactly one statement, Allow `cloudwatch:GetMetricData` on `*`, equal to the live policy. |
 | `spec/infra/plan_role_spec.rb` | The plan role takes its policy from `var.drift_policy_file`, and no copy exists. |
 | `spec/infra/terraform_shared_tests_spec.rb` | Runs the files in `tests/` that make each validation fail on a bad fixture. It runs only with `GREETER_TERRAFORM_TESTS=1`, which the CI "Terraform" job sets. |
 

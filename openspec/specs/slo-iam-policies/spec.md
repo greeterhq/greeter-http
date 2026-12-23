@@ -75,7 +75,8 @@ only `cloudwatch:ListTagsForResource` on exactly its environment's alarm ARNs,
 `cloudwatch:DescribeAlarms` only on
 `arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*`, and
 `cloudwatch:GetDashboard` on exactly its dashboard ARN. No CD role SHALL create,
-change or delete an alarm or dashboard.
+change or delete an alarm or dashboard, except `cloudwatch:TagResource` in
+`TagOwnResources`.
 
 #### Scenario: The alarm statement is exact
 
@@ -90,4 +91,4 @@ change or delete an alarm or dashboard.
 #### Scenario: No other CloudWatch action is allowed
 
 - **WHEN** each CD policy file is parsed
-- **THEN** no statement other than `CloudWatchAlarms`, `CloudWatchDescribeAlarms` and `CloudWatchSloDashboard` names a `cloudwatch:` action, and none of the three has a `Condition`, `NotAction` or `NotResource`
+- **THEN** no statement other than `CloudWatchAlarms`, `CloudWatchDescribeAlarms`, `CloudWatchSloDashboard` and `TagOwnResources` names a `cloudwatch:` action, the only `cloudwatch:` action in `TagOwnResources` is `cloudwatch:TagResource`, and none of the first three has a `Condition`, `NotAction` or `NotResource`

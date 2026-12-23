@@ -52,7 +52,7 @@ RSpec.describe 'SLO IAM policies' do
       expect(problems).to eq([])
     end
 
-    it 'names no cloudwatch: action outside those two statements',
+    it 'names no cloudwatch: action outside the three SLO statements, but cloudwatch:TagResource in TagOwnResources',
        requirement: 'each-cd-role-can-only-read-its-own-environment-s-slo-resources',
        scenario: 'no-other-cloudwatch-action-is-allowed' do
       problems = environments.flat_map do |env|
@@ -103,6 +103,23 @@ RSpec.describe 'SLO IAM policies' do
         expect(SloIamCheck.describe_alarms(golden, env)).to eq([])
         expect(SloIamCheck.dashboard(golden, env)).to eq([])
         expect(SloIamCheck.other_cloudwatch(golden, env)).to eq([])
+      end
+    end
+
+    it 'accepts only cloudwatch:TagResource in TagOwnResources, naming the file, the Sid and the action otherwise' do
+      environments.each do |env|
+        file = SloIamCheck.cd_file(env)
+        tagging = lambda do |sid, actions|
+          policy = copy(SloIamCheck.golden_cd_policy(env))
+          policy['Statement'] << { 'Sid' => sid, 'Effect' => 'Allow', 'Action' => actions, 'Resource' => ['*'] }
+          SloIamCheck.other_cloudwatch(policy, env)
+        end
+
+        expect(tagging.call('TagOwnResources', %w[cloudwatch:TagResource lambda:TagResource])).to eq([])
+        expect(tagging.call('TagOwnResources', %w[cloudwatch:TagResource cloudwatch:PutMetricAlarm]))
+          .to contain_exactly(a_string_including(file, 'TagOwnResources', 'cloudwatch:PutMetricAlarm'))
+        expect(tagging.call('LambdaRead', %w[cloudwatch:TagResource]))
+          .to contain_exactly(a_string_including(file, 'LambdaRead', 'cloudwatch:TagResource'))
       end
     end
 
