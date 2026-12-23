@@ -27,19 +27,19 @@ Only `spec/workflows/ci_dynamodb_local_spec.rb` changes in this group. Nothing u
 
 Make the group 1 examples pass. No file under `spec/` or `features/` changes in this group. When an example looks wrong, stop and say so.
 
-- [ ] 2.1 In `.github/workflows/ci.yml`, replace the `run` text of the step "Start DynamoDB Local (-sharedDb)" with the script of design.md D2 and D3: two downloads, each `timeout 120 docker pull --quiet <reference>`, the `::warning::` lines, the `::error::` line and `exit 1`, one `docker run ... "$image" -jar DynamoDBLocal.jar -inMemory -sharedDb`, and the existing wait loop unchanged. No new action, script file, login, secret or permission. Every `dynamodb-local` in the file stays inside one of the two references (D6).
-- [ ] 2.2 Run `bundle exec rspec spec/workflows/ci_dynamodb_local_spec.rb`, with the output sent to a file under `/tmp`, and read that file. All four examples pass.
+- [x] 2.1 In `.github/workflows/ci.yml`, replace the `run` text of the step "Start DynamoDB Local (-sharedDb)" with the script of design.md D2 and D3: two downloads, each `timeout 120 docker pull --quiet <reference>`, the `::warning::` lines, the `::error::` line and `exit 1`, one `docker run ... "$image" -jar DynamoDBLocal.jar -inMemory -sharedDb`, and the existing wait loop unchanged. No new action, script file, login, secret or permission. Every `dynamodb-local` in the file stays inside one of the two references (D6).
+- [x] 2.2 Run `bundle exec rspec spec/workflows/ci_dynamodb_local_spec.rb`, with the output sent to a file under `/tmp`, and read that file. All four examples pass.
 
 ## 3. Documentation
 
-- [ ] 3.1 In `README.md`, in "Optional: integration specs against DynamoDB Local", add one sentence after the `docker run` block, as in design.md D5: CI uses the same digest from Docker Hub when public ECR refuses the download. It must not contain `dynamodb-local`. Change nothing else in the README, and leave both commands as they are.
-- [ ] 3.2 Run `bundle exec rspec spec/workflows/ci_dynamodb_local_spec.rb`, with the output sent to a file under `/tmp`, and read that file. All four examples still pass.
+- [x] 3.1 In `README.md`, in "Optional: integration specs against DynamoDB Local", add one sentence after the `docker run` block, as in design.md D5: CI uses the same digest from Docker Hub when public ECR refuses the download. It must not contain `dynamodb-local`. Change nothing else in the README, and leave both commands as they are.
+- [x] 3.2 Run `bundle exec rspec spec/workflows/ci_dynamodb_local_spec.rb`, with the output sent to a file under `/tmp`, and read that file. All four examples still pass.
 
 ## 4. Verification
 
-- [ ] 4.1 Run `bundle exec rspec`, with the output sent to a file under `/tmp`, and read only the summary lines of that file. Do not read the full-suite hook output.
-- [ ] 4.2 Run `bundle exec rubocop spec/workflows/ci_dynamodb_local_spec.rb`, with the output sent to a file under `/tmp`, and read that file. No offence.
-- [ ] 4.3 Run `bundle exec cucumber`, with the output sent to a file under `/tmp`, and read the summary. This change adds no feature and is expected to leave the result as it was.
-- [ ] 4.4 Run `openspec validate dynamodb-local-second-registry --strict --no-interactive`, with the output sent to a file under `/tmp`, and read that file. It passes.
-- [ ] 4.5 Run `git status --short` and `git diff --stat`, with the output sent to a file under `/tmp`, and verify that only `.github/workflows/ci.yml`, `README.md`, `spec/workflows/ci_dynamodb_local_spec.rb` and the files of this change differ.
-- [ ] 4.6 No task of this change commits, pushes, archives (`openspec archive`) or reaches AWS, and none runs `aws`, `sam`, `gh`, or `terraform init`, `plan`, `apply` or `import`. The user commits and archives after review. The first real proof of the step is the next CI run on main, which only the user can watch.
+- [x] 4.1 Run `bundle exec rspec`, with the output sent to a file under `/tmp`, and read only the summary lines of that file. Do not read the full-suite hook output.
+- [x] 4.2 Run `bundle exec rubocop spec/workflows/ci_dynamodb_local_spec.rb`, with the output sent to a file under `/tmp`, and read that file. No offence.
+- [x] 4.3 Run `bundle exec cucumber`, with the output sent to a file under `/tmp`, and read the summary. This change adds no feature and is expected to leave the result as it was.
+- [x] 4.4 Run `openspec validate dynamodb-local-second-registry --strict --no-interactive`, with the output sent to a file under `/tmp`, and read that file. It passes.
+- [x] 4.5 Run `git status --short` and `git diff --stat`, with the output sent to a file under `/tmp`, and verify that only `.github/workflows/ci.yml`, `README.md`, `spec/workflows/ci_dynamodb_local_spec.rb` and the files of this change differ.
+- [x] 4.6 No task of this change commits, pushes, archives (`openspec archive`) or reaches AWS, and none runs `aws`, `sam`, `gh`, or `terraform init`, `plan`, `apply` or `import`. The user commits and archives after review. The first real proof of the step is the next CI run on main, which only the user can watch.

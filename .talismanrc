@@ -414,7 +414,7 @@ fileignoreconfig:
 - filename: .github/workflows/cd.yml
   checksum: bd5288e5713d25b55731243c895f78ab0d65ff85148ef4865cca23c02c1f4e3d
 - filename: .github/workflows/ci.yml
-  checksum: 775322a7185e30689cf66992c14dd25d48b577e16d1f356995069c524b00ad24
+  checksum: aafae5cacb288484cefc1da7c54cdfe7941b4c2d6cd9dd5f2f0ec7ffcb920063
 - filename: .github/workflows/slo-report.yml
   checksum: a9602183c8039d540d6e83004423e80e64ef2146d1ec44a622171f73b5511925
 - filename: .github/workflows/smoke-prod.yml
