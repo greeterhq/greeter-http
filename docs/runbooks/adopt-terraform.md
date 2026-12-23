@@ -462,6 +462,16 @@ A failing run names the cause in its job summary or its `::error::` line.
   `filename`, because the stored path is the one on the GitHub runner. Only that
   change is expected. Any other changed attribute is real, and nothing is
   applied locally to clear it.
+- **A policy check failed.** The step
+  `Check the drift plan against the policies` shows `policy: <rule-id>: <address>`
+  lines, or `policy: error`, in the job summary. The policies come from `main`,
+  while the configuration comes from the applied release, so a stricter policy
+  on `main` can fail the nightly run before the next release. This is intended.
+  Read the job summary, look up the fix of the rule id in the section "Policy on
+  pull request", fix the configuration through a pull request and the normal
+  apply or release, and never apply locally. For `policy: error`, run
+  `drift.yml` again by hand once, and tell the maintainer of this repository
+  when it repeats: the check could not run, or it left no valid result.
 - **Deletion protection off.** Run the same
   `aws dynamodb update-table --table-name <table> --deletion-protection-enabled`
   command for that environment's table, then run `drift.yml` by hand
@@ -843,7 +853,7 @@ first test of step 2. Set the secret (step 1) first, then re-run the check.
 
 ## Policy on pull request
 
-Turns on the nine plan policies of `policy/plan/` in the two plan checks of
+Turns on the ten plan policies of `policy/plan/` in the two plan checks of
 `.github/workflows/plan.yml` (change `policy-on-pull-request`). After the
 plan, each plan job checks the plan JSON of its environment with conftest and
 fails the job when a policy denies a resource. Nothing here needs a setting or
@@ -892,6 +902,10 @@ that a module has no input for it. The module inputs below were read at tag
   action has no resource type, add the action to the allowlist in
   `policy/plan/iam.rego` in a policy pull request with the reason, and read the
   allowed actions there.
+- `iam-broad-resource`: name the service and the resource in the statement
+  instead of a wildcard such as `arn:aws:s3:::*`, or, when the action takes no
+  resource type, ask in a policy pull request for the allowlist in
+  `policy/plan/iam.rego` to grow.
 - `iam-not-action-or-resource`: replace `NotAction` or `NotResource` in the
   Allow statement with an explicit `Action` and `Resource`; the modules
   `lambda-http-api` and `observability` build their statements inside the module

@@ -33,6 +33,7 @@ module PolicyPlan # rubocop:disable Metrics/ModuleLength
   RULE_IDS = %w[
     dynamodb-deletion-protection dynamodb-point-in-time-recovery dynamodb-sse-enabled kms-key-rotation
     log-group-retention log-group-kms-key iam-wildcard-resource iam-not-action-or-resource iam-admin-managed-policy
+    iam-broad-resource
   ].freeze
   TABLE = 'module.counter.aws_dynamodb_table.this'
   KEY = 'module.kms_key.aws_kms_key.this'
@@ -105,10 +106,10 @@ module PolicyPlan # rubocop:disable Metrics/ModuleLength
     end
   end
 
-  # A plan in which every one of the nine rules is broken once, for the
+  # A plan in which every one of the ten rules is broken once, for the
   # addresses given, so a run names every rule id.
   def every_rule_broken(log_group_address: LOG_GROUP)
-    broken_policy = document([allow('s3:GetObject', '*'),
+    broken_policy = document([allow('s3:GetObject', '*'), allow('s3:GetObject', 'arn:*'),
                               { 'Effect' => 'Allow', 'NotAction' => 'iam:*', 'Resource' => 'arn:aws:s3:::example' }])
     plan(
       table({ 'deletion_protection_enabled' => false, 'point_in_time_recovery' => [], 'server_side_encryption' => [] }),

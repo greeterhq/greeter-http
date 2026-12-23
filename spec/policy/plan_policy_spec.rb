@@ -46,9 +46,9 @@ RSpec.describe 'Plan policies in policy/plan', :terraform do
 
   def allowed_xray = %w[xray:PutTraceSegments xray:PutSpans xray:PutSpansForIndexing]
 
-  # --- plan-policies: the nine rules ------------------------------------------
+  # --- plan-policies: the ten rules -------------------------------------------
 
-  it 'gives every policy a unit test file, names nine rule ids and verifies',
+  it 'gives every policy a unit test file, names ten rule ids and verifies',
      requirement: 'plan-policies-in-policy-plan-deny-unsafe-table-key-log-group-and-iam-settings',
      scenario: 'every-policy-has-a-unit-test-file' do
     sources = Dir[File.join(pplan::POLICY_DIR, '**', '*.rego')].grep_v(/_test\.rego\z/)
@@ -211,6 +211,178 @@ address: 'module.t.aws_iam_role_policy_attachment.basic')
     expect_run(run(changes.first), 0, [], 'a delete alone')
   end
 
+  # --- plan-policies: iam-broad-resource --------------------------------------
+
+  def broad_resources
+    %w[
+      ** ? arn:* arn:aws:*
+      arn:aws:*:eu-west-2:111111111111:table/example arn:aws:dyna*:eu-west-2:111111111111:table/example
+      arn:aws:s3:::* arn:aws:s3:::*/x
+      arn:aws:sns:eu-west-2:111111111111:* arn:aws:sqs:eu-west-2:111111111111:*
+      arn:aws:execute-api:eu-west-2:111111111111:* arn:aws:dynamodb:eu-west-2:111111111111:table/*
+      arn:aws:lambda:eu-west-2:111111111111:function* arn:aws:logs:eu-west-2:111111111111:log-group:*
+      arn:aws:logs:eu-west-2:111111111111:log-group:/* arn:aws:kms:eu-west-2:111111111111:key/*
+      arn:aws:iam::111111111111:role/* arn:aws:apigateway:eu-west-2::/apis/*
+    ]
+  end
+
+  def named_resources
+    %w[
+      * arn:aws:s3:::example-bucket arn:aws:s3:::example-bucket/* arn:aws:s3:::greeter-*
+      arn:aws:logs:eu-west-2:111111111111:log-group:/aws/lambda/cwsyn-*
+      arn:aws:dynamodb:eu-west-2:111111111111:table/example
+      arn:aws:dynamodb:eu-west-2:111111111111:table/example/index/*
+      arn:aws:apigateway:eu-west-2::/apis/abc123/* arn:aws:sns:eu-west-2:111111111111:topic:*
+      arn:aws:kms:eu-west-2:111111111111:key/example
+    ]
+  end
+
+  # The statements of the function policy and the canary policy of
+  # greeter-infra-modules at 2ea83eaebbbd528d61875803761bb2b8db5983e8.
+  def function_statements
+    [pplan.allow(%w[dynamodb:GetItem dynamodb:PutItem dynamodb:UpdateItem],
+                 'arn:aws:dynamodb:eu-west-2:111111111111:table/example'),
+     pplan.allow('kms:Decrypt', pplan::KEY_ARN),
+     pplan.allow(allowed_xray, '*')]
+  end
+
+  def canary_statements
+    [pplan.allow(%w[s3:PutObject s3:GetObject s3:GetBucketLocation],
+                 %w[arn:aws:s3:::example-bucket arn:aws:s3:::example-bucket/*]),
+     pplan.allow(%w[s3:ListAllMyBuckets cloudwatch:PutMetricData], '*'),
+     pplan.allow(%w[logs:CreateLogGroup logs:CreateLogStream logs:PutLogEvents],
+                 'arn:aws:logs:eu-west-2:111111111111:log-group:/aws/lambda/cwsyn-*'),
+     pplan.allow(%w[kms:GenerateDataKey kms:Decrypt], pplan::KEY_ARN)]
+  end
+
+  def broad_message(address) = message('iam-broad-resource', address)
+
+  it 'denies a broad Resource for an action off the allowlist, on all five carriers',
+     requirement: 'a-broad-resource-is-denied-for-an-action-off-the-allowlist',
+     scenario: 'a-broad-resource-is-denied-for-an-action-off-the-allowlist' do
+    single = broad_resources.map do |resource|
+      [resource, pplan.document([pplan.allow('s3:GetObject', resource)]), :deny]
+    end
+    listed = broad_resources.map do |resource|
+      resources = [resource, 'arn:aws:s3:::example-bucket']
+      ["#{resource} in a list", pplan.document([pplan.allow('s3:GetObject', resources)]), :deny]
+    end
+    with_list = broad_resources.map do |resource|
+      ["#{resource} with an action list", pplan.document([pplan.allow(%w[xray:PutSpans s3:GetObject], resource)]),
+       :deny]
+    end
+    expect_cases_on_every_carrier(single + listed + with_list, 'iam-broad-resource')
+  end
+
+  it 'counts a statement as an Allow for a broad Resource unless its Effect is exactly Deny',
+     requirement: 'a-broad-resource-is-denied-for-an-action-off-the-allowlist',
+     scenario: 'a-statement-counts-as-an-allow-unless-its-effect-is-exactly-deny' do
+    odd_effect = lambda { |effect|
+      pplan.document([{ 'Effect' => effect, 'Action' => 's3:GetObject', 'Resource' => 'arn:aws:s3:::*' }.compact])
+    }
+    one_object = JSON.generate('Version' => '2012-10-17', 'Statement' => pplan.allow('s3:GetObject', 'arn:aws:s3:::*'))
+    cases = [
+      ['Effect allow in lower case', odd_effect.call('allow'), :deny],
+      ['Effect Alow', odd_effect.call('Alow'), :deny],
+      ['no Effect', odd_effect.call(nil), :deny],
+      ['a Deny statement', odd_effect.call('Deny'), :pass],
+      ['a statement that is one object', one_object, :deny]
+    ]
+    expect_cases_on_every_carrier(cases, 'iam-broad-resource')
+  end
+
+  it 'passes a named Resource, and leaves Resource star to iam-wildcard-resource',
+     requirement: 'a-broad-resource-is-denied-for-an-action-off-the-allowlist',
+     scenario: 'a-named-resource-passes' do
+    changes = named_resources.each_with_index.map do |resource, i|
+      pplan.carrier(:role_policy, carrier_address(:role_policy, i),
+                    pplan.document([pplan.allow('s3:GetObject', resource)]))
+    end
+    result = run(*changes)
+
+    expect(result.messages.grep(/\Aiam-broad-resource:/)).to eq([]), "a named Resource was denied: #{result.messages}"
+    expect_run(result, 1, [message('iam-wildcard-resource', carrier_address(:role_policy, 0))], 'Resource star')
+  end
+
+  it 'passes a wildcard only in the partition, region or account of a named resource',
+     requirement: 'a-broad-resource-is-denied-for-an-action-off-the-allowlist',
+     scenario: 'a-wildcard-only-in-the-partition-region-or-account-of-a-named-resource-passes' do
+    resources = %w[arn:aws:dynamodb:*:*:table/example arn:aws:dynamodb:eu-west-2:*:table/example
+                   arn:*:s3:::example-bucket]
+    changes = resources.each_with_index.map do |resource, i|
+      pplan.carrier(:role_policy, carrier_address(:role_policy, i),
+                    pplan.document([pplan.allow('s3:GetObject', resource)]))
+    end
+    expect_run(run(*changes), 0, [])
+  end
+
+  it 'denies a broad Resource only for an action off the allowlist',
+     requirement: 'a-broad-resource-is-denied-for-an-action-off-the-allowlist',
+     scenario: 'only-an-action-off-the-allowlist-makes-a-broad-resource-a-denial' do
+    listed = %w[xray:PutTraceSegments xray:PutSpans xray:PutSpansForIndexing s3:ListAllMyBuckets
+                cloudwatch:PutMetricData]
+    quiet = {
+      'xray:PutSpans' => pplan.document([pplan.allow('xray:PutSpans', 'arn:*')]),
+      'the five allowlisted actions' => pplan.document([pplan.allow(listed, 'arn:*')]),
+      'NotAction and no Action' => pplan.document([{ 'Effect' => 'Allow', 'NotAction' => 'iam:*',
+                                                     'Resource' => 'arn:*' }]),
+      'an Action that is a number' => pplan.document([pplan.allow(5, 'arn:*')])
+    }
+    quiet.each do |label, policy|
+      result = run(pplan.carrier(:role_policy, carrier_address(:role_policy, 0), policy))
+      expect(result.messages.grep(/\Aiam-broad-resource:/)).to eq([]), "#{label}: #{result.messages}"
+    end
+
+    both = pplan.document([pplan.allow('s3:GetObject', %w[* arn:*])])
+    address = carrier_address(:role_policy, 0)
+    expect_run(run(pplan.carrier(:role_policy, address, both)), 1,
+               [message('iam-wildcard-resource', address), broad_message(address)], 'star and arn:*')
+  end
+
+  it 'gives one message for one resource, whatever the number of broad statements and ARNs',
+     requirement: 'a-broad-resource-is-denied-for-an-action-off-the-allowlist',
+     scenario: 'one-resource-gives-one-message' do
+    policy = pplan.document([pplan.allow('s3:GetObject', 'arn:*'), pplan.allow('kms:Decrypt', 'arn:aws:s3:::*'),
+                             pplan.allow('s3:GetObject', ['arn:*', '**', 'arn:aws:s3:::*'])])
+    address = carrier_address(:role_policy, 0)
+    result = run(pplan.carrier(:role_policy, address, policy))
+
+    expect_run(result, 1, [broad_message(address)])
+    expect(result.messages.join).not_to match(/arn:|s3:|kms:/), 'the message holds a Resource or an Action'
+  end
+
+  it 'passes the function policy and the canary policy of the pinned modules',
+     requirement: 'a-broad-resource-is-denied-for-an-action-off-the-allowlist',
+     scenario: 'the-policies-of-the-pinned-modules-pass' do
+    changes = [
+      pplan.carrier(:role_policy, 'module.api.aws_iam_role_policy.function', pplan.document(function_statements)),
+      pplan.carrier(:role_policy, 'module.observability.aws_iam_role_policy.canary', pplan.document(canary_statements))
+    ]
+    expect_run(run(*changes), 0, [])
+  end
+
+  it 'judges only a known identity policy document, with no error for a value of the wrong type',
+     requirement: 'a-broad-resource-is-denied-for-an-action-off-the-allowlist',
+     scenario: 'only-a-known-document-is-judged' do
+    broad = pplan.document([pplan.allow('s3:GetObject', 'arn:aws:s3:::*')])
+    role = pplan.change('module.t.aws_iam_role.trust', 'aws_iam_role',
+                        { 'name' => 'r', 'assume_role_policy' => broad, 'inline_policy' => [] })
+    key = pplan.key({ 'enable_key_rotation' => true, 'policy' => broad })
+    carry = lambda { |i, policy, **options|
+      pplan.carrier(:role_policy, carrier_address(:role_policy, i), policy, **options)
+    }
+    changes = [
+      carry.call(0, nil, unknown: true, actions: ['create']), carry.call(1, '{"Resource": "arn:*"'),
+      carry.call(2, pplan.document([pplan.allow('s3:GetObject', 5)])),
+      carry.call(3, pplan.document([pplan.allow('s3:GetObject', [nil, 5])])),
+      role, key, carry.call(4, broad, actions: ['delete'])
+    ]
+    result = run(*changes)
+
+    expect_run(result, 0, [])
+    expect(result.stderr.strip).to eq(''), "conftest reported an error: #{result.stderr.strip}"
+  end
+
   # --- plan-policies: admin managed policies ----------------------------------
 
   it 'denies each admin managed policy on each attachment type',
@@ -297,6 +469,7 @@ address: 'module.t.aws_iam_role_policy_attachment.basic')
     odd_printed = 'module.api.aws_cloudwatch_log_group.this["a?b??"]'
     marked_group = pplan.good_log_group.merge('retention_in_days' => 0, 'tags' => { 'Name' => 'MARKER_TAG' })
     policy = pplan.document([pplan.allow('s3:GetObject', '*').merge('Sid' => 'MARKER_SID'),
+                             pplan.allow('s3:GetObject', 'arn:*MARKER_BROAD'),
                              { 'Effect' => 'Allow', 'NotAction' => 'iam:*', 'Resource' => 'arn:aws:s3:::MARKER_ARN' }])
     broken_table = { 'deletion_protection_enabled' => false, 'point_in_time_recovery' => [],
                      'server_side_encryption' => [] }
@@ -310,6 +483,7 @@ address: 'module.t.aws_iam_role_policy_attachment.basic')
     table_ids = %w[dynamodb-deletion-protection dynamodb-point-in-time-recovery dynamodb-sse-enabled]
     expected = [message('log-group-retention', keyed), message('log-group-retention', odd_printed),
                 message('kms-key-rotation', pplan::KEY), message('iam-wildcard-resource', broken_policy),
+                message('iam-broad-resource', broken_policy),
                 message('iam-not-action-or-resource', broken_policy),
                 message('iam-admin-managed-policy', 'module.t.aws_iam_role_policy_attachment.admin')] +
                table_ids.map { |rule| message(rule, pplan::TABLE) }

@@ -14,6 +14,8 @@
 #
 # What fails the run:
 #   - the plan finds a change (exit 2) or fails (exit 1);
+#   - a plan policy denies a resource, or the policy check could not run or left
+#     no valid result (the step "Check the drift plan against the policies");
 #   - the table's DeletionProtectionEnabled is not True;
 #   - a value read from state is malformed, or root_ref is not on main;
 #   - vars.AWS_DRIFT_ROLE_ARN is not set.
@@ -22,7 +24,16 @@
 # tmp/drift-<env>.txt on the runner, never to the log or an artifact, because
 # a plan holds attribute values. The job summary gets the changed resource
 # addresses and the Plan: line in a fenced block; on a plan error the log gets
-# only the lines that start with "Error:".
+# only the lines that start with "Error:". The plan is also written to
+# tmp/drift-<env>.tfplan, and the policy step writes tmp/drift-<env>.json (the
+# plan JSON), tmp/drift-<env>-policy.json and tmp/drift-<env>-policy.err
+# (conftest stdout and stderr) and tmp/drift-<env>-policy.txt (the policy:
+# lines). The policy step prints one fixed line on a failure, and its summary
+# block holds only policy: lines.
+#
+# Where conftest and the policies come from: bin/install-conftest and
+# policy/plan of the main checkout, never of release/. A stricter policy on
+# main can therefore fail the run before the next release.
 #
 # AUTH: GitHub OIDC -> the read-only drift role, greeter-http-drift
 # (infra/terraform/shared/policies/drift.json and its README). Its trust policy
@@ -84,6 +95,12 @@ jobs:
         with:
           terraform_version: 1.17.3
           terraform_wrapper: false
+
+      # bin/install-conftest of the main checkout (the workspace root), never of
+      # release/, before any AWS credential exists. The binary lands at
+      # $RUNNER_TEMP/conftest/conftest.
+      - name: Install conftest
+        run: bin/install-conftest
 
       - name: Check the drift role is configured
         env:
@@ -170,7 +187,11 @@ jobs:
             -var-file="${ENVIRONMENT}.tfvars" \
             -var "lambda_zip=${GITHUB_WORKSPACE}/tmp/lambda-release.zip" \
             -var "release_tag=${TAG}" \
-            -var "root_ref=${REF}" > "${file}" 2>&1 || code=$?
+            -var "root_ref=${REF}" \
+            -out="${GITHUB_WORKSPACE}/tmp/drift-${ENVIRONMENT}.tfplan" > "${file}" 2>&1 || code=$?
+          if [ "${code}" -eq 0 ] || [ "${code}" -eq 2 ]; then
+            echo "planned=true" >> "$GITHUB_OUTPUT"
+          fi
           case "${code}" in
             0)
               printf '### Drift (%s)\n\nNo drift: the plan has no changes.\n' "${ENVIRONMENT}" >> "$GITHUB_STEP_SUMMARY"
@@ -192,6 +213,66 @@ jobs:
               exit 1
               ;;
           esac
+
+      # plan-policy-follow-ups design.md D3. Runs after drift too, once the plan
+      # file exists. terraform show writes the plan JSON to tmp/. conftest, from
+      # the main checkout, checks it with the policies of the main checkout, under
+      # env -i with only PATH, HOME and XDG_DATA_HOME (HOME and XDG_DATA_HOME one
+      # new empty directory). Every stream goes only to tmp/. The summary gets
+      # only "policy:" lines; the log gets one fixed line on a denial or an error.
+      - name: Check the drift plan against the policies
+        if: ${{ !cancelled() && steps.plan.outputs.planned == 'true' }}
+        shell: bash
+        env:
+          ENVIRONMENT: ${{ matrix.environment }}
+        run: |
+          fence_for() {
+            local longest
+            longest="$( { grep -oE '`+' "$1" || true; } | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')"
+            local count=$(( longest >= 3 ? longest + 1 : 3 ))
+            printf '%*s' "${count}" '' | tr ' ' '`'
+          }
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          text="${GITHUB_WORKSPACE}/tmp/drift-${ENVIRONMENT}.txt"
+          plan="${GITHUB_WORKSPACE}/tmp/drift-${ENVIRONMENT}.tfplan"
+          plan_json="${GITHUB_WORKSPACE}/tmp/drift-${ENVIRONMENT}.json"
+          json="${GITHUB_WORKSPACE}/tmp/drift-${ENVIRONMENT}-policy.json"
+          err="${GITHUB_WORKSPACE}/tmp/drift-${ENVIRONMENT}-policy.err"
+          result="${GITHUB_WORKSPACE}/tmp/drift-${ENVIRONMENT}-policy.txt"
+          line="policy: error"
+          show=0
+          terraform -chdir=release/infra/terraform/greeter-http show -json "${plan}" \
+            > "${plan_json}" 2>> "${text}" || show=$?
+          if [ "${show}" -eq 0 ]; then
+            home="$(mktemp -d)"
+            code=0
+            env -i PATH=/usr/bin:/bin HOME="${home}" XDG_DATA_HOME="${home}" "${RUNNER_TEMP}/conftest/conftest" \
+              test --policy "${GITHUB_WORKSPACE}/policy/plan" --output json "${plan_json}" \
+              > "${json}" 2> "${err}" || code=$?
+            rm -rf "${home}"
+            if [ "${code}" -eq 0 ]; then
+              line="policy: pass"
+            elif [ "${code}" -eq 1 ]; then
+              # Keep a message only when the whole string is at most 300 printable
+              # ASCII characters shaped "<rule-id>: <address>"; a message with a
+              # newline is dropped whole.
+              kept=""
+              if kept="$(/usr/bin/jq -r '.[]?.failures[]?.msg | select(type == "string" and length <= 300 and test("\\A[a-z][a-z0-9-]*: [ -~]+\\z"))' "${json}" 2> /dev/null | LC_ALL=C sort -u)" && [ -n "${kept}" ]; then
+                line="$(printf '%s\n' "${kept}" | sed 's/^/policy: /')"
+              fi
+            fi
+          fi
+          printf '%s\n' "${line}" > "${result}"
+          {
+            fence="$(fence_for "${result}")"
+            printf '%stext\n' "${fence}"
+            cat "${result}"
+            printf '%s\n' "${fence}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${line}" != "policy: pass" ]; then
+            echo "::error::the policy check of the drift plan of ${ENVIRONMENT} failed; the job summary says why"
+            exit 1
+          fi
 
       # Runs after drift too, but not when the state could not be read.
       - name: Check deletion protection

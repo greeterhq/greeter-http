@@ -1,4 +1,20 @@
 fileignoreconfig:
+- filename: openspec/specs/drift-detection/spec.md
+  checksum: e34efc2f22362bbd36dae1d9186cb6417b1e49bed1cd5e81e891096775a33164
+- filename: spec/docs/detect_drift_docs_spec.rb
+  checksum: aa1ee1fc5f76ccce59589b31b751fc88219e72f3fbe6cbdb0d3f4fb260a37111
+- filename: openspec/changes/plan-policy-follow-ups/specs/drift-detection/spec.md
+  checksum: 005dd7a127787c43aeb7f967d324e2fe0213e6ac4c98dfbaf7914df0a9163c64
+- filename: openspec/changes/plan-policy-follow-ups/tasks.md
+  checksum: 97f63a29fac2bfb4343b2eccf89a3f6083eba5733f4aef934764e74a129c4b4d
+- filename: openspec/changes/plan-policy-follow-ups/specs/plan-on-pull-request/spec.md
+  checksum: 234e1b5e6583d071d8414dc420cc2b0813bb03a5ee1886512bbea970161b9a74
+- filename: openspec/changes/plan-policy-follow-ups/specs/plan-policies/spec.md
+  checksum: ceecaff4f76d77d41dc74ee1aa43fe8184f40e9eac76f7cb18f81202084f709b
+- filename: openspec/changes/plan-policy-follow-ups/design.md
+  checksum: 82e3181147b725ce50e0f96e9de49472ce3bc5b1822e09e0cf8fe2ea584796b7
+- filename: openspec/changes/plan-policy-follow-ups/proposal.md
+  checksum: 29544dd33d846a7f98a3fc4613146b41234ad11b7c91f8ff0facb814f201281d
 - filename: openspec/changes/dynamodb-local-second-registry/tasks.md
   checksum: 2a4e92fab6972783adbf9c1a9c7a1f38b95fa607d30de769bedfeba3e4337523
 - filename: openspec/changes/dynamodb-local-second-registry/design.md
@@ -98,7 +114,7 @@ fileignoreconfig:
 - filename: openspec/changes/policy-on-pull-request/tasks.md
   checksum: 4e840b00086c7d49aefcc43dc65c279aeab9bc6dd3523466e14bd89cd79782d9
 - filename: openspec/specs/plan-policies/spec.md
-  checksum: d5b1ba525aade6cd518f54cf39875bb152597ccf715c17e065e4481d3e1d6b06
+  checksum: e87706388c3cb5492d58a23567c9f4d609ee0e72918eed3925c6738204644c2e
 - filename: policy/plan/log_group.rego
   checksum: 563c7b85d3475153f69d344ac73bece9f9a60c68dbe45287fa8e9d7bc66731e7
 - filename: policy/plan/kms.rego
@@ -106,9 +122,9 @@ fileignoreconfig:
 - filename: bin/install-conftest
   checksum: c6e0d7402defe07ffd4931c14e51969a8fae07d1c840933ff888e06435eaae52
 - filename: spec/policy/plan_policy_spec.rb
-  checksum: 501276dc2dd716f00f2e07fceb5c37dc4de8575214d060357dbe71583222f34a
+  checksum: 17632eae52d56d3f56f1bae0134364a0fd173908fafa2eba3ccb931bc3b68a6d
 - filename: policy/plan/iam_test.rego
-  checksum: 49ce1300eddd147084455257c1500a67547ba0921ee624948cd70b4e9745e734
+  checksum: c72144cece7affd35208c9e3f48e9edb324dfe5e88ff21b0292b8ddb45733a98
 - filename: spec/support/policy_plan.rb
   checksum: 0a31cf1198a2ca9819ec01e56cb523ae53d51952cb0fd52b619dd6972bffc3ff
 - filename: spec/bin/tf_check_policy_spec.rb
@@ -162,7 +178,7 @@ fileignoreconfig:
 - filename: openspec/changes/cost-on-pull-request/specs/cost-on-pull-request/spec.md
   checksum: a67886539a2b2430918d9f4f9948b70e0ee108763e84d04b5dcb91535e81cb98
 - filename: openspec/specs/plan-on-pull-request/spec.md
-  checksum: ae6facf51b36a7a140a9c8347e49d1bbafe2d5155e8133fb73cc86326425fd14
+  checksum: 3aaec53b07bbc7ed2fe8223427428386712b3e83e3bdcb839e03379fe77a0f83
 - filename: .github/workflows/plan.yml
   checksum: d4cdabfc6248a0ec79f21340315833615e12e09e36c2203139ff1c38f736a206
 - filename: spec/workflows/plan_workflow_steps_spec.rb
@@ -218,7 +234,7 @@ fileignoreconfig:
 - filename: infra/terraform/shared/tests/fixtures/drift-passrole.json
   checksum: 6624ef1929c71dc31c722f79281b5a7702fb529876c5b965fe470d8141876db2
 - filename: spec/workflows/drift_workflow_spec.rb
-  checksum: 39d276c4d0945d1bf2a4b5ed78f67aa60fd51d009204f08a901360965a7ad84a
+  checksum: ced9489302466f485fdb37dbee0ff19094b99c7046a0ac962067ba6ebc3ed989
 - filename: openspec/changes/detect-drift/design.md
   checksum: 2073de4c0a0eb2f1e4823b403d7c140021db448693c5d872b4bb79e245ea1b76
 - filename: openspec/changes/detect-drift/tasks.md

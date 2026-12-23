@@ -18,7 +18,7 @@ SHALL NOT be checked.
 #### Scenario: Every policy has a unit test file
 
 - **WHEN** the files under `policy/plan/` are listed, and `conftest verify --policy policy/plan` runs
-- **THEN** every `.rego` file whose name does not end in `_test.rego` has a file `<name>_test.rego` in the same directory that holds at least one rule named `test_<something>`, the rule ids in the policies are exactly the nine `dynamodb-deletion-protection`, `dynamodb-point-in-time-recovery`, `dynamodb-sse-enabled`, `kms-key-rotation`, `log-group-retention`, `log-group-kms-key`, `iam-wildcard-resource`, `iam-not-action-or-resource` and `iam-admin-managed-policy`, and the verify run exits 0
+- **THEN** every `.rego` file whose name does not end in `_test.rego` has a file `<name>_test.rego` in the same directory that holds at least one rule named `test_<something>`, the rule ids in the policies are exactly the ten `dynamodb-deletion-protection`, `dynamodb-point-in-time-recovery`, `dynamodb-sse-enabled`, `kms-key-rotation`, `log-group-retention`, `log-group-kms-key`, `iam-wildcard-resource`, `iam-not-action-or-resource`, `iam-admin-managed-policy` and `iam-broad-resource`, and the verify run exits 0
 
 #### Scenario: A table with all three protections passes
 
@@ -147,3 +147,52 @@ On macOS it SHALL only check that `conftest` is on `PATH`.
 
 - **WHEN** the script runs with a stubbed `uname` that reports Linux and `aarch64`, with one that reports another system, and, on Linux x86_64, with `RUNNER_TEMP` or `GITHUB_PATH` unset
 - **THEN** the first two runs exit 1 with stderr exactly `bin/install-conftest: only Linux x86_64 and macOS are supported`, the others exit 1 with stderr exactly `bin/install-conftest: RUNNER_TEMP and GITHUB_PATH must be set`, and `curl` is not called in any run
+
+### Requirement: A broad Resource is denied for an action off the allowlist
+
+`policy/plan/` SHALL deny, with the rule id `iam-broad-resource`, an Allow
+statement of an identity policy, read from the five carriers of
+`iam-wildcard-resource`, that has a broad Resource string and an Action off the
+allowlist of five actions. A Resource is broad when a wildcard (`*` or `?`)
+replaces its service, the start of its resource part, or most of its ARN.
+Exactly `*` is not broad here. One resource SHALL give one message.
+
+#### Scenario: A broad Resource is denied for an action off the allowlist
+
+- **WHEN** a plan holds an Allow statement with Action `s3:GetObject`, and in separate runs the Resource `**`, `?`, `arn:*`, `arn:aws:*`, `arn:aws:*:eu-west-2:111111111111:table/example`, `arn:aws:dyna*:eu-west-2:111111111111:table/example`, `arn:aws:s3:::*`, `arn:aws:s3:::*/x`, `arn:aws:sns:eu-west-2:111111111111:*`, `arn:aws:sqs:eu-west-2:111111111111:*`, `arn:aws:execute-api:eu-west-2:111111111111:*`, `arn:aws:dynamodb:eu-west-2:111111111111:table/*`, `arn:aws:lambda:eu-west-2:111111111111:function*`, `arn:aws:logs:eu-west-2:111111111111:log-group:*`, `arn:aws:logs:eu-west-2:111111111111:log-group:/*`, `arn:aws:kms:eu-west-2:111111111111:key/*`, `arn:aws:iam::111111111111:role/*` and `arn:aws:apigateway:eu-west-2::/apis/*`, with the policy held by `aws_iam_role_policy`, by `aws_iam_policy`, by `aws_iam_user_policy`, by `aws_iam_group_policy` and as `inline_policy` of `aws_iam_role`, in other runs with the Resource as a list of one broad and one named ARN, and with the Action as the list `["xray:PutSpans", "s3:GetObject"]`
+- **THEN** each run exits 1 with exactly one failure, `iam-broad-resource: <address of the resource that holds the policy>`
+
+#### Scenario: A statement counts as an Allow unless its Effect is exactly Deny
+
+- **WHEN** a plan holds a statement with Action `s3:GetObject` and Resource `arn:aws:s3:::*` with `Effect` `allow` in lower case, in other runs with `Effect` `Alow` and with no `Effect`, in another with `Effect` `Deny`, and one whose `Statement` is one object and not a list
+- **THEN** the runs with the three odd `Effect` values and the one-object run exit 1 with exactly `iam-broad-resource: <address>`, and the Deny run exits 0 with no failure
+
+#### Scenario: A named Resource passes
+
+- **WHEN** a plan holds an Allow statement with Action `s3:GetObject` and, in separate runs, the Resource `*`, `arn:aws:s3:::example-bucket`, `arn:aws:s3:::example-bucket/*`, `arn:aws:s3:::greeter-*`, `arn:aws:logs:eu-west-2:111111111111:log-group:/aws/lambda/cwsyn-*`, `arn:aws:dynamodb:eu-west-2:111111111111:table/example`, `arn:aws:dynamodb:eu-west-2:111111111111:table/example/index/*`, `arn:aws:apigateway:eu-west-2::/apis/abc123/*`, `arn:aws:sns:eu-west-2:111111111111:topic:*` and `arn:aws:kms:eu-west-2:111111111111:key/example`
+- **THEN** no run has the failure `iam-broad-resource`, and the run with `*` has exactly the failure `iam-wildcard-resource: <address>`
+
+#### Scenario: A wildcard only in the partition, region or account of a named resource passes
+
+- **WHEN** a plan holds an Allow statement with Action `s3:GetObject` and, in separate runs, the Resource `arn:aws:dynamodb:*:*:table/example`, `arn:aws:dynamodb:eu-west-2:*:table/example` and `arn:*:s3:::example-bucket`
+- **THEN** every run exits 0 with no failure, which is an accepted limit of the rule
+
+#### Scenario: Only an action off the allowlist makes a broad Resource a denial
+
+- **WHEN** a plan holds a statement with Resource `arn:*` and, in separate runs, the Action `xray:PutSpans`, each of the five allowlisted actions in one list, a statement with `NotAction` and no `Action`, a statement with an `Action` that is a number, and the Resource `["*", "arn:*"]` with the Action `s3:GetObject`
+- **THEN** the first four runs have no `iam-broad-resource` failure, and the last run exits 1 with exactly the two failures `iam-wildcard-resource: <address>` and `iam-broad-resource: <address>`
+
+#### Scenario: One resource gives one message
+
+- **WHEN** a plan holds one policy with two statements that each have a broad Resource and an Action off the allowlist, and one statement whose Resource is the list `["arn:*", "**", "arn:aws:s3:::*"]`
+- **THEN** the run exits 1 with exactly one failure, `iam-broad-resource: <address>`, whose text holds no Resource and no Action
+
+#### Scenario: The policies of the pinned modules pass
+
+- **WHEN** a plan holds, as `aws_iam_role_policy` documents, the statements of the function policy and of the canary policy of `greeter-infra-modules` at commit `2ea83eaebbbd528d61875803761bb2b8db5983e8`: `dynamodb:GetItem`, `dynamodb:PutItem` and `dynamodb:UpdateItem` on `arn:aws:dynamodb:eu-west-2:111111111111:table/example`, `kms:Decrypt` on `arn:aws:kms:eu-west-2:111111111111:key/example`, the three X-Ray actions on `*`, `s3:PutObject`, `s3:GetObject` and `s3:GetBucketLocation` on `arn:aws:s3:::example-bucket` and `arn:aws:s3:::example-bucket/*`, `s3:ListAllMyBuckets` and `cloudwatch:PutMetricData` on `*`, `logs:CreateLogGroup`, `logs:CreateLogStream` and `logs:PutLogEvents` on `arn:aws:logs:eu-west-2:111111111111:log-group:/aws/lambda/cwsyn-*`, and `kms:GenerateDataKey` and `kms:Decrypt` on the key ARN
+- **THEN** the run exits 0 with no failure
+
+#### Scenario: Only a known document is judged
+
+- **WHEN** a plan holds a broad Resource with `s3:GetObject` in an `aws_iam_role_policy` whose `policy` is unknown after apply, in one whose `policy` is not JSON, in one whose `Resource` is a number, in one whose Resource list is `[null, 5]`, in an `aws_iam_role` whose `assume_role_policy` holds it, in an `aws_kms_key` whose `policy` holds it, and in one with the actions `["delete"]` and `after` `null`
+- **THEN** every run exits 0 with no failure and no error
