@@ -1,4 +1,10 @@
 fileignoreconfig:
+- filename: openspec/changes/tag-permissions/design.md
+  checksum: abbe1eb705f63f51d08c8c215342c89d9332be45b53d52517e3a5d7e37671ae9
+- filename: openspec/changes/tag-permissions/specs/shared-iam-roles/spec.md
+  checksum: 232753981b46dd51697e86b824b08e6e4c7085d191e0c6b1c48a32438f584ed6
+- filename: openspec/changes/tag-permissions/tasks.md
+  checksum: 328a0b99c91eba1288fad81dfbe11602b59e08f10e1799e0bf447c0371e306c5
 - filename: openspec/specs/drift-detection/spec.md
   checksum: e34efc2f22362bbd36dae1d9186cb6417b1e49bed1cd5e81e891096775a33164
 - filename: spec/docs/detect_drift_docs_spec.rb
