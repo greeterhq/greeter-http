@@ -1,4 +1,14 @@
 fileignoreconfig:
+- filename: spec/workflows/ci_dynamodb_local_spec.rb
+  checksum: 1a204d901bdde31bb77a3904e335c572c6827d95afd0bce9920fd0be4be94261
+- filename: openspec/changes/ci-and-local-tooling/tasks.md
+  checksum: 07a9cfffd4c21ee69fe77a8751d592427983b8b3f20532f719d4113d0a92d550
+- filename: openspec/changes/ci-and-local-tooling/proposal.md
+  checksum: e1421a2ae8fe32912b0fae6d9384168ee536b4b5676e4c0b71598199be72c685
+- filename: openspec/changes/ci-and-local-tooling/specs/dependency-scanning/spec.md
+  checksum: 281966f599cba8c1c8359eb271662e9b3d9f5f47e9960bcc8896617aafeabeb6
+- filename: openspec/changes/ci-and-local-tooling/design.md
+  checksum: bac33cbcd63fc6dd94d7a089e21ea7b0904dbce3d2d59cb80e199c66ed239e48
 - filename: openspec/specs/agent-test-guard/spec.md
   checksum: b897976346b78eb2ddb8a61d34a86bb2220e2ebed9dd3f1e261d00f3e5e40539
 - filename: bin/agent-stop-check
@@ -166,7 +176,7 @@ fileignoreconfig:
 - filename: spec/tooling/sam_tooling_mentions_spec.rb
   checksum: d8563287299c5f6da2b327e4b2fc9cd452984079dcc575cf74fb1bc0cfd239ec
 - filename: spec/perf/cloudwatch_init_duration_spec.rb
-  checksum: db7936288e820528376e9188f5a3de0dc1bfa707d4ce33ebb80834f17b2716b1
+  checksum: 610def05614bcd232f53a4a7b6710124bd6e93550dec919412a914d26cd1b014
 - filename: spec/docs/remove_sam_docs_spec.rb
   checksum: b4953678f322735cb71b66318f364c134a6547812574773b302341f3b1aaa5f1
 - filename: openspec/changes/remove-sam/design.md
@@ -238,7 +248,7 @@ fileignoreconfig:
 - filename: openspec/specs/shared-iam-roles/spec.md
   checksum: 61ff5d31449e2564f561fedb4b0fbbd87576fcc0e472a18f9a636374571dfc3d
 - filename: infra/terraform/shared/policies/README.md
-  checksum: 519faee200e46ce1087ec27a4f0567ad462007047cfd99b3209b762f1e40d736
+  checksum: bbfbc027ad735c68f7b363394ef24ef5b8aa0988ef826e304ed2c7d905583f69
 - filename: infra/terraform/shared/variables.tf
   checksum: 86dfd1b6ba002b4d00858966f85d299e439a3ed7fcb3f73c84999c27b73efe1c
 - filename: infra/terraform/shared/policies/cd-deploy-prod.json
@@ -310,7 +320,7 @@ fileignoreconfig:
 - filename: bin/data-snapshot
   checksum: a1fbf9078b4f3a8e7804834fed6b59fc574f8505524ae273984b7a78da9d7497
 - filename: bin/tf-check
-  checksum: 828a0573dbcac026fc13966a83d7a492ff9b72509746c73306bdebc1230696e1
+  checksum: efec72d2aa303e9e695736c2adc20ad67a1340cbd369c6a02dc1c67f0a7ca329
 - filename: docs/adr/0004-terraform-replaces-sam.md
   checksum: fee1699aed0bbf41600105f3b549af879c5f259a7471db69dea4d2baad03570b
 - filename: bin/data-compare
@@ -330,7 +340,7 @@ fileignoreconfig:
 - filename: spec/workflows/terraform_job_spec.rb
   checksum: 181a23b108cad4e62922c2ffbc48e2c83102102b39c088684c77edd1477611d7
 - filename: spec/fixtures/tf_check/bin/fake-tool
-  checksum: 58dd68958cb394f89098c43ffa4255d89345e18a620cb297122d672d485c058f
+  checksum: c886b6cf8ab69e0640b44fb107b4ff85bedd68a4feb9ceba62514209c1a97f31
 - filename: infra/terraform/greeter-http/tests/function-configuration-matches-the-inventory.tftest.hcl
   checksum: 2c0c9a08f2c2aac554aeb3daa0bb9162eede64a91b20db8b426efdcda9cd93ba
 - filename: infra/terraform/greeter-http/tests/physical-names-match-the-inventory.tftest.hcl
@@ -396,7 +406,7 @@ fileignoreconfig:
 - filename: .github/workflows/cd.yml
   checksum: bd5288e5713d25b55731243c895f78ab0d65ff85148ef4865cca23c02c1f4e3d
 - filename: .github/workflows/ci.yml
-  checksum: 23db9eeb52aa49029966725bf8280535cb2f72d64cd5c37a39853cad447d6090
+  checksum: 775322a7185e30689cf66992c14dd25d48b577e16d1f356995069c524b00ad24
 - filename: .github/workflows/slo-report.yml
   checksum: a9602183c8039d540d6e83004423e80e64ef2146d1ec44a622171f73b5511925
 - filename: .github/workflows/smoke-prod.yml
@@ -460,7 +470,7 @@ fileignoreconfig:
 - filename: Gemfile.lock
   checksum: fd50f014980f7661080861fb865126247b6b1518092f2bdbe3414f23c9df8bdb
 - filename: README.md
-  checksum: a399615b97ad13a0c4551c65347b5819e7e030a13c680aa2fef1a9e54b4f441c
+  checksum: e5c8be63bf94fcab282bd362f4bb9e2ffad9d337f689ad1b0c2db6091b40bcda
 - filename: bin/cold-start-gate
   checksum: 0b5d54770f77ff7cdbc21be6f555fc4a46bb07d9ce55e4e24d81deb113e17e9a
 - filename: bin/slo-export
@@ -733,7 +743,7 @@ fileignoreconfig:
 - filename: spec/workflows/security_ci_spec.rb
   checksum: 292123b2520bb3075765199f84b82f94d0f946f78c5f7f1558119f62ca440d3f
 - filename: openspec/specs/dependency-scanning/spec.md
-  checksum: 8b8f2bfc68bb9d87bd81e991d5846692b7dd827e2d9405c6e16ba2ac6b576128
+  checksum: 7f4f111fbeeb4eae68f1ec8cc8fbd0944bca517cf4ce1bd7086e5c2371f0afdf
 - filename: openspec/changes/add-security-headers/specs/security-headers/spec.md
   checksum: 282a3e2c415de7e290a00f93cc3b4ef3125eeaa2d2f0b89cfe728cdcfbbf6cf3
 - filename: openspec/changes/add-security-headers/tasks.md

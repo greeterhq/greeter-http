@@ -458,6 +458,10 @@ A failing run names the cause in its job summary or its `::error::` line.
   drift run of prod then reports `module.api.aws_lambda_function.this` with
   only `filename` changed. That is expected and clears at the next CD deploy.
   Any other changed attribute is real drift.
+- **A local plan of the service root.** It shows a change of the function's
+  `filename`, because the stored path is the one on the GitHub runner. Only that
+  change is expected. Any other changed attribute is real, and nothing is
+  applied locally to clear it.
 - **Deletion protection off.** Run the same
   `aws dynamodb update-table --table-name <table> --deletion-protection-enabled`
   command for that environment's table, then run `drift.yml` by hand

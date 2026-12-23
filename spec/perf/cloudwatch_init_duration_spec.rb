@@ -30,8 +30,12 @@ RSpec.describe 'perf/cloudwatch_init_duration.rb' do
   end
 
   # FAKE_TF picks the terraform stub's answer: ok (a name), empty, or fail.
+  # Each stub also logs, on a line of its own that `calls` does not match,
+  # whether AWS_PROFILE is set in its environment ("<tool>-env profile=set", or
+  # "<tool>-env profile=" when it is unset).
   def install_stubs
     write_stub('aws', <<~SH)
+      echo "aws-env profile=${AWS_PROFILE+set}" >> "$STUB_LOG"
       echo "aws $*" >> "$STUB_LOG"
       case "$*" in
         *"logs filter-log-events"*) printf '%s' '#{events}' ;;
@@ -39,6 +43,7 @@ RSpec.describe 'perf/cloudwatch_init_duration.rb' do
       esac
     SH
     write_stub('terraform', <<~SH)
+      echo "terraform-env profile=${AWS_PROFILE+set}" >> "$STUB_LOG"
       echo "terraform $*" >> "$STUB_LOG"
       case "$FAKE_TF" in
         ok) printf '%s' 'greeter-http-stage-GreeterFunction-tf' ;;
@@ -48,12 +53,13 @@ RSpec.describe 'perf/cloudwatch_init_duration.rb' do
     SH
   end
 
-  def run_script(*args, fake_tf: 'fail')
+  # env: overrides of the stub environment (a nil value unsets the variable).
+  def run_script(*args, fake_tf: 'fail', env: {})
     install_stubs
-    env = { 'PATH' => "#{stub_dir}:#{ENV.fetch('PATH')}", 'STUB_LOG' => stub_log, 'FAKE_TF' => fake_tf,
-            'AWS_PROFILE' => 'test', 'AWS_REGION' => 'eu-west-2', 'AWS_ACCESS_KEY_ID' => nil,
-            'AWS_SECRET_ACCESS_KEY' => nil, 'AWS_SESSION_TOKEN' => nil, 'STACK' => nil }
-    output, status = Open3.capture2e(env, RbConfig.ruby, script, *args, chdir: repo_root)
+    stub_env = { 'PATH' => "#{stub_dir}:#{ENV.fetch('PATH')}", 'STUB_LOG' => stub_log, 'FAKE_TF' => fake_tf,
+                 'AWS_PROFILE' => 'test', 'AWS_REGION' => 'eu-west-2', 'AWS_ACCESS_KEY_ID' => nil,
+                 'AWS_SECRET_ACCESS_KEY' => nil, 'AWS_SESSION_TOKEN' => nil, 'STACK' => nil }.merge(env)
+    output, status = Open3.capture2e(stub_env, RbConfig.ruby, script, *args, chdir: repo_root)
     [output, status]
   end
 
@@ -61,6 +67,13 @@ RSpec.describe 'perf/cloudwatch_init_duration.rb' do
     return [] unless File.exist?(stub_log)
 
     File.readlines(stub_log, chomp: true).grep(/\A#{tool} /)
+  end
+
+  # The "<tool>-env profile=..." lines of one stub.
+  def env_lines(tool)
+    return [] unless File.exist?(stub_log)
+
+    File.readlines(stub_log, chomp: true).grep(/\A#{tool}-env /)
   end
 
   it 'reads the Init Duration of the function named on the command line', :aggregate_failures do
@@ -110,5 +123,52 @@ RSpec.describe 'perf/cloudwatch_init_duration.rb' do
 
     expect(text).not_to match(/cloudformation/i)
     expect(text).not_to include('sam-app')
+  end
+
+  # ci-and-local-tooling, design.md D4 and security review S10. These verify no
+  # OpenSpec scenario, so they carry no requirement or scenario tag.
+  describe 'the profile' do
+    it 'passes --profile for a set AWS_PROFILE and names it in the header', :aggregate_failures do
+      output, status = run_script('greeter-http-stage-GreeterFunction-abc', env: { 'AWS_PROFILE' => 'your-profile' })
+
+      expect(status.success?).to be(true), output
+      expect(calls('aws').join("\n")).to include('--profile your-profile')
+      expect(output).to include('profile: your-profile')
+    end
+
+    it 'passes no --profile and reports default credentials when AWS_PROFILE is unset', :aggregate_failures do
+      output, status = run_script('greeter-http-stage-GreeterFunction-abc', env: { 'AWS_PROFILE' => nil })
+
+      expect(status.success?).to be(true), output
+      expect(calls('aws')).not_to be_empty
+      expect(calls('aws').join("\n")).not_to include('--profile')
+      expect(output).to include('profile: default credentials')
+    end
+
+    it 'treats an empty AWS_PROFILE as unset, for the aws and the terraform call', :aggregate_failures do
+      output, status = run_script(fake_tf: 'ok', env: { 'AWS_PROFILE' => '' })
+
+      expect(status.success?).to be(true), output
+      expect(calls('terraform').size).to eq(1)
+      expect(calls('aws').size).to eq(1)
+      expect(calls('aws').join("\n")).not_to include('--profile')
+      expect(output).to include('profile: default credentials')
+      expect(env_lines('aws')).to eq(['aws-env profile='])
+      expect(env_lines('terraform')).to eq(['terraform-env profile='])
+    end
+
+    it 'refuses an AWS_PROFILE or AWS_REGION that starts with a dash or holds a control character',
+       :aggregate_failures do
+      message = 'perf/cloudwatch_init_duration.rb: AWS_PROFILE and AWS_REGION must not start with "-" ' \
+                'or hold a control character'
+      [{ 'AWS_PROFILE' => '-x' }, { 'AWS_PROFILE' => "a\nb" }, { 'AWS_REGION' => '-x' }].each do |env|
+        FileUtils.rm_f(stub_log)
+        output, status = run_script('greeter-http-stage-GreeterFunction-abc', env: env)
+
+        expect(status.exitstatus).to eq(2), "#{env}: exit #{status.exitstatus}\n#{output}"
+        expect(output.lines.map(&:chomp)).to include(message), "#{env}: no refusal line\n#{output}"
+        expect(calls('aws')).to be_empty, "#{env}: aws was called"
+      end
+    end
   end
 end

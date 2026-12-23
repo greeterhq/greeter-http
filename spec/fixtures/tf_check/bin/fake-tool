@@ -3,7 +3,8 @@
 
 # Stand-in for terraform, tflint and checkov in spec/bin/tf_check_spec.rb (they
 # are symlinks to this file). Each call appends one JSON line with the tool,
-# its check, its working directory and its arguments to FAKE_TOOL_LOG, and
+# its check, its working directory, its arguments and the TF_DATA_DIR it saw
+# (nil when unset) to FAKE_TOOL_LOG, and
 # exits 1 when its check equals FAKE_TOOL_FAIL and, if FAKE_TOOL_FAIL_ROOT is
 # set, the directory it works on ends with that root's name.
 #
@@ -16,7 +17,8 @@ require 'json'
 tool = File.basename($PROGRAM_NAME)
 check = tool == 'terraform' ? ARGV.find { |arg| !arg.start_with?('-') } : tool
 File.open(ENV.fetch('FAKE_TOOL_LOG'), 'a') do |log|
-  log.puts(JSON.generate('tool' => tool, 'check' => check, 'cwd' => Dir.pwd, 'args' => ARGV))
+  log.puts(JSON.generate('tool' => tool, 'check' => check, 'cwd' => Dir.pwd, 'args' => ARGV,
+                         'tf_data_dir' => ENV.fetch('TF_DATA_DIR', nil)))
 end
 
 chdir = ARGV.find { |arg| arg.start_with?('-chdir=', '--chdir=') }&.split('=', 2)&.last

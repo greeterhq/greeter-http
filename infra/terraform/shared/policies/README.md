@@ -188,3 +188,27 @@ Set the repository variables `AWS_SLO_REPORT_ROLE_ARN`
 - **Session.** One hour at most.
 
 `slo-report.json` equals the live policy, so its import changes nothing.
+
+## How the policy files are checked
+
+checkov does not read a policy that Terraform loads with `file()`. With checkov
+3.4.14, a policy with Action `"*"` on Resource `"*"` loaded with `file()` in an
+`aws_iam_role_policy` resource passed, and the same policy written inline with
+`jsonencode` failed several IAM checks. Every policy file of this root reaches
+its role through `file()` (`policy_json` in `main.tf`), and `bin/tf-check` runs
+checkov on the root only, so do not count on checkov for these files. These
+checks cover them instead:
+
+| Check | What it covers |
+|---|---|
+| The variable validations of `cd_prod_policy_file` and `cd_stage_policy_file` in `variables.tf`, on every plan | The path starts with `policies/` or `tests/fixtures/` and has no `..`; T4 (`Resource "*"` only for `logs:DescribeLogGroups`); T5 (`iam:PassRole` on the environment's function role only, to Lambda); no wildcard action, no `NotAction`, no `NotResource`. |
+| The variable validations of `drift_policy_file`, on every plan | The path rule, T4, no wildcard action, `NotAction` or `NotResource`, and only `Get`, `List` and `Describe` actions plus `apigateway:GET` and `kms:Decrypt`. The plan role reads the same file, so they cover both roles. |
+| `spec/infra/cd_deploy_policy_spec.rb` | Every ARN of the two CD policies against the inventories, the state access, and no wildcard action, `NotAction` or `NotResource`. No action name starts with `Create`, `Delete`, `Remove`, `Detach`, `Put`, `Schedule` or `Disable`, except `s3:PutObject`, `s3:DeleteObject` and `kms:CreateGrant`. |
+| `spec/infra/drift_policy_spec.rb` | The drift policy's reads against both inventories, its exact statements, the read-only state access, and no write (`kms:Decrypt` only on both keys through Lambda). |
+| `spec/infra/slo_iam_spec.rb` | The CloudWatch statements of the CD policies, and `slo-report.json` as exactly one statement, Allow `cloudwatch:GetMetricData` on `*`, equal to the live policy. |
+| `spec/infra/plan_role_spec.rb` | The plan role takes its policy from `var.drift_policy_file`, and no copy exists. |
+| `spec/infra/terraform_shared_tests_spec.rb` | Runs the files in `tests/` that make each validation fail on a bad fixture. It runs only with `GREETER_TERRAFORM_TESTS=1`, which the CI "Terraform" job sets. |
+
+`slo_report_policy_file` has only the path rule. Its `Resource "*"` is outside
+T4, and only `slo_iam_spec.rb` checks that file. None of these checks replaces a
+review of a change to a policy file.
