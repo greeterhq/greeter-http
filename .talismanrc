@@ -1,4 +1,6 @@
 fileignoreconfig:
+- filename: infra/terraform/greeter-http/tests/the-default-tags-are-service-and-environment.tftest.hcl
+  checksum: 949b81ce0bf84e83cb28e9481b7f861122f407426824f0b5bf04b7e61a29a005
 - filename: openspec/changes/default-tags/design.md
   checksum: 3ba5310384914f52c0ba28c5a309cdf275915ea9741bf0610f6982574c4f4ffc
 - filename: openspec/changes/default-tags/tasks.md

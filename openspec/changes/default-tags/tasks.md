@@ -17,7 +17,7 @@ Every existing example keeps its tags. `spec/trace_check_spec.rb` can fail
 between the commit that adds this change's spec delta and the commit of these
 red tests, because the new scenarios have no tagged example until then.
 
-- [ ] 1.1 Write the Terraform test (design.md D3). It declares
+- [x] 1.1 Write the Terraform test (design.md D3). It declares
   `mock_provider "aws"` and `mock_provider "archive"`, the `variables` block and
   every `override_resource` block of `tags-match-the-inventory.tftest.hcl`, and
   one `run` with `command = plan`. The first lines are
@@ -29,12 +29,12 @@ red tests, because the new scenarios have no tagged example until then.
   `var.environment`; `var.stack_name` equals
   `greeter-http-<the Environment value>`; neither key is in `var.function_tags`
   or `var.api_tags`. Every assertion has its own `error_message`.
-- [ ] 1.2 In `spec/infra/terraform_tests_spec.rb`, in the existing `describe`,
+- [x] 1.2 In `spec/infra/terraform_tests_spec.rb`, in the existing `describe`,
   add one example with
   `requirement: 'every-taggable-resource-carries-the-service-and-environment-tags'`
   and `scenario: 'the-default-tags-are-service-and-environment'` that expects
   `failures('the-default-tags-are-service-and-environment')` to eq `{}`.
-- [ ] 1.3 In `spec/infra/terraform_root_spec.rb`, add two tagged examples with
+- [x] 1.3 In `spec/infra/terraform_root_spec.rb`, add two tagged examples with
   `requirement: 'every-taggable-resource-carries-the-service-and-environment-tags'`
   (the `requirement:` and `scenario:` values are string literals next to each
   other, as in the existing examples):
@@ -47,13 +47,13 @@ red tests, because the new scenarios have no tagged example until then.
   Match a block, not the word: both `providers.tf` comments contain
   `default_tags`, so count only lines that open a block
   (`^\s*default_tags\s*\{`).
-- [ ] 1.4 In the same file, add a `describe 'the default tags failure path, on
+- [x] 1.4 In the same file, add a `describe 'the default tags failure path, on
   text copies'` with untagged examples that run the same helper methods on text
   copies and show that each is reported: no `default_tags` block; a hard-coded
   map (`tags = { Service = "greeter-http" }`) instead of `local.default_tags`; a
   second `provider "aws"` block; and, for the shared root, a `default_tags` block
   in a `provider` block. Add one example that the expected text has no problem.
-- [ ] 1.5 Run `bundle exec rubocop spec/` (no offenses) and
+- [x] 1.5 Run `bundle exec rubocop spec/` (no offenses) and
   `bundle exec rspec spec/infra/terraform_root_spec.rb`. Run
   `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/infra/terraform_tests_spec.rb --tag scenario:the-default-tags-are-service-and-environment`
   and check that it reports 1 example, not 0 (`-e` matches descriptions, not

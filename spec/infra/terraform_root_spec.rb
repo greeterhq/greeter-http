@@ -42,6 +42,61 @@ RSpec.describe 'Terraform root infra/terraform/greeter-http' do
     body[/^\s*#{name}\s*=\s*(.+?)\s*$/, 1]
   end
 
+  # The text without comment lines: both providers.tf comments contain the word
+  # default_tags, and only a line that opens a block counts.
+  def without_comments(text)
+    text.lines.grep_v(/\A\s*#/).join
+  end
+
+  # The [opening line, body] of every block opened by a line "<name> ... {", at
+  # any indentation, found in the text without comments.
+  def nested_blocks(text, name)
+    code = without_comments(text)
+    found = []
+    code.scan(/^[ \t]*#{name}(?!\w)[^{\n]*\{/) do
+      opening = Regexp.last_match[0].strip
+      start = Regexp.last_match.end(0)
+      depth = 1
+      index = start
+      while depth.positive? && index < code.length
+        depth += 1 if code[index] == '{'
+        depth -= 1 if code[index] == '}'
+        index += 1
+      end
+      found << [opening, code[start...(index - 1)]]
+    end
+    found
+  end
+
+  # Problems with the default tags of the provider "aws" in the greeter-http
+  # root's text (default-tags design.md D3): one provider "aws" block, one
+  # default_tags block in it, and tags = local.default_tags read from inside
+  # that block.
+  def default_tags_problems(text)
+    providers = nested_blocks(text, 'provider\s+"aws"')
+    default_tags = providers.flat_map { |_opening, body| nested_blocks(body, 'default_tags') }
+    problems = []
+    problems << %(expected exactly one provider "aws" block, found #{providers.size}) unless providers.size == 1
+    unless default_tags.size == 1
+      problems << %(expected exactly one default_tags block in provider "aws", found #{default_tags.size})
+    end
+    default_tags.map(&:last).each do |body|
+      tags = attribute(body, 'tags')
+      unless tags == 'local.default_tags'
+        problems << "tags of default_tags is #{tags.inspect}, expected local.default_tags"
+      end
+    end
+    problems
+  end
+
+  # Problems with default tags in the shared root's text: any provider block
+  # that has a default_tags block.
+  def shared_default_tags_problems(text)
+    nested_blocks(text, 'provider\s+"[^"]+"').filter_map do |opening, body|
+      %(#{opening.delete_suffix('{').strip} has a default_tags block) if nested_blocks(body, 'default_tags').any?
+    end
+  end
+
   # key = value lines of a partial backend config file.
   def hcl_settings(path)
     File.readlines(path).each_with_object({}) do |line, settings|
@@ -176,6 +231,83 @@ RSpec.describe 'Terraform root infra/terraform/greeter-http' do
     end
     expect(attribute(observability.last, 'http_5xx_threshold')).to be_nil,
 'module.observability sets http_5xx_threshold'
+  end
+
+  # Red tests for the default-tags change (capability: terraform-stack). The
+  # helpers take the text as an argument and return the list of problems, so the
+  # tagged examples run them on the real files and the failure path on copies.
+  describe 'default tags' do
+    let(:shared_root) { File.join(repo_root, 'infra', 'terraform', 'shared') }
+    let(:shared_text) { Dir[File.join(shared_root, '*.tf')].map { |path| File.read(path) }.join("\n") }
+    let(:expected_text) do
+      <<~HCL
+        locals {
+          default_tags = {
+            Service     = "greeter-http"
+            Environment = var.environment
+          }
+        }
+
+        provider "aws" {
+          region              = var.region
+          allowed_account_ids = [var.account_id]
+
+          default_tags {
+            tags = local.default_tags
+          }
+        }
+      HCL
+    end
+
+    it 'has one aws provider with one default_tags block that uses local.default_tags',
+       requirement: 'every-taggable-resource-carries-the-service-and-environment-tags',
+       scenario: 'the-provider-applies-the-default-tags' do
+      expect_root_files
+
+      expect(default_tags_problems(tf_text)).to eq([])
+    end
+
+    it 'has no default_tags block in a provider block of the shared root',
+       requirement: 'every-taggable-resource-carries-the-service-and-environment-tags',
+       scenario: 'the-shared-root-sets-no-default-tags' do
+      expect(Dir[File.join(shared_root, '*.tf')]).not_to be_empty, "no .tf files in #{shared_root}"
+
+      expect(shared_default_tags_problems(shared_text)).to eq([])
+    end
+
+    describe 'the default tags failure path, on text copies' do
+      it 'reports nothing for the expected text, and for a comment that names default_tags' do
+        expect(default_tags_problems(expected_text)).to eq([])
+        expect(default_tags_problems("# default_tags { tags = {} }\n#{expected_text}")).to eq([])
+        expect(shared_default_tags_problems("# default_tags {\nprovider \"aws\" {\n  region = \"x\"\n}\n")).to eq([])
+      end
+
+      it 'reports a provider without a default_tags block' do
+        text = expected_text.sub(/\n\s*default_tags \{.*?\n  \}\n/m, "\n")
+
+        expect(default_tags_problems(text))
+          .to eq(['expected exactly one default_tags block in provider "aws", found 0'])
+      end
+
+      it 'reports a hard-coded map instead of local.default_tags' do
+        text = expected_text.sub('tags = local.default_tags', 'tags = { Service = "greeter-http" }')
+
+        expect(default_tags_problems(text))
+          .to eq(['tags of default_tags is "{ Service = \"greeter-http\" }", expected local.default_tags'])
+      end
+
+      it 'reports a second provider "aws" block' do
+        text = "#{expected_text}\nprovider \"aws\" {\n  alias  = \"other\"\n  region = \"us-east-1\"\n}\n"
+
+        expect(default_tags_problems(text)).to eq(['expected exactly one provider "aws" block, found 2'])
+      end
+
+      it 'reports default_tags in a provider block of the shared root' do
+        text = "provider \"aws\" {\n  region = var.region\n\n  default_tags {\n    tags = local.default_tags\n  }\n}\n"
+
+        expect(shared_default_tags_problems(text)).to eq(['provider "aws" has a default_tags block'])
+      end
+    end
   end
 
   describe 'local checks' do
