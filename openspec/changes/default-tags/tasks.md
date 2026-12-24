@@ -73,7 +73,7 @@ red tests, because the new scenarios have no tagged example until then.
 
 ## 2. providers.tf
 
-- [ ] 2.1 In `infra/terraform/greeter-http/providers.tf` make the change of
+- [x] 2.1 In `infra/terraform/greeter-http/providers.tf` make the change of
   design.md D1: the local `default_tags`, the `default_tags` block in the one
   `aws` provider, `region` and `allowed_account_ids` kept, and the comment "No
   default_tags: ..." replaced by one that is true now. Change no other file in
@@ -85,7 +85,7 @@ red tests, because the new scenarios have no tagged example until then.
 
 ## 3. Runbook
 
-- [ ] 3.1 In `docs/runbooks/adopt-terraform.md`, section "Apply on merge",
+- [x] 3.1 In `docs/runbooks/adopt-terraform.md`, section "Apply on merge",
   paragraph "Releases." (it keeps starting with `Releases.` and keeps every
   existing sentence): name tags as another case of an infrastructure change that
   an older release tag lacks. A tag cut before the merge of `default-tags`
@@ -97,7 +97,7 @@ red tests, because the new scenarios have no tagged example until then.
   policies changed and applied first, and removing a key fails at the apply
   because neither CD role has an untag permission, so it needs its own change
   that decides who removes the tag.
-- [ ] 3.2 In "Apply a change to the CD policies", correct the sentences that
+- [x] 3.2 In "Apply a change to the CD policies", correct the sentences that
   hold `default-tags` back, because that apply has succeeded: the sentence in
   the introduction that says `default-tags` needs it, the paragraph "Do not
   merge `default-tags` before this apply has succeeded", "After this step
@@ -107,7 +107,7 @@ red tests, because the new scenarios have no tagged example until then.
   the policy apply, because it fails at its own apply. Remove no command, and keep
   every "Check" and "If it fails" line. Verify `bundle exec rspec spec/docs`
   passes.
-- [ ] 3.3 In "Roll back prod", step 3, after the sentence that explains the
+- [x] 3.3 In "Roll back prod", step 3, after the sentence that explains the
   line `settings change only through apply on merge (runbook)`, add one sentence:
   lines that end `apply from main first (runbook)` have the same cause when the
   root at `<failed>` lacks another infrastructure change that was merged and
@@ -117,15 +117,15 @@ red tests, because the new scenarios have no tagged example until then.
 
 ## 4. Verify and docs
 
-- [ ] 4.1 Run `env -u APPLY_WORKFLOW -u GREETER_BASE_URL -u DYNAMODB_ENDPOINT -u CI_WORKFLOW bundle exec rspec`
+- [x] 4.1 Run `env -u APPLY_WORKFLOW -u GREETER_BASE_URL -u DYNAMODB_ENDPOINT -u CI_WORKFLOW bundle exec rspec`
   and verify 0 failures. An empty `DYNAMODB_ENDPOINT=` is not the same as unset:
   it turns the integration examples on.
-- [ ] 4.2 Run `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` and
+- [x] 4.2 Run `GREETER_TERRAFORM_TESTS=1 bundle exec rspec --tag terraform` and
   verify that the Terraform tests of both roots (`greeter-http`, for stage and
   prod, and `shared`) pass.
-- [ ] 4.3 Run `bundle exec rubocop` and verify no offenses.
-- [ ] 4.4 Run `terraform fmt -check -recursive infra/terraform` and verify exit 0.
-- [ ] 4.5 Run `openspec validate default-tags --strict --no-interactive` and
+- [x] 4.3 Run `bundle exec rubocop` and verify no offenses.
+- [x] 4.4 Run `terraform fmt -check -recursive infra/terraform` and verify exit 0.
+- [x] 4.5 Run `openspec validate default-tags --strict --no-interactive` and
   `openspec validate --all --strict`, and verify both pass.
 
 Before the merge (the user): read the plan comment of the pull request for stage

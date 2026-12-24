@@ -316,8 +316,8 @@ no longer accepts a stage token.
 Applies a change to `policies/cd-deploy-stage.json` or `cd-deploy-prod.json`.
 The current example is change `tag-permissions`, which gives each CD role the
 statements `TagOwnResources`, `TagApiPatch` and `TagApi`, so that it can write
-the tags `Service` and `Environment` on its own environment's resources. The
-change `default-tags`, which sets the provider's `default_tags`, needs that. An
+the tags `Service` and `Environment` on its own environment's resources. A
+Terraform change that writes those resource tags needs that apply first. An
 earlier example is change `read-composite-alarms`, which gave each CD role
 `cloudwatch:DescribeAlarms` on `alarm:*` so CD could refresh the composite
 alarms. You apply the shared root yourself, from `main`; CD never does, and
@@ -327,8 +327,9 @@ merging the pull request starts no apply run, because no path that triggers
 plan by eye. `TFS` is as in "Adopt the shared roles", and every file is under
 `tmp/`.
 
-Do not merge `default-tags` before this apply has succeeded (step 3): its first
-apply would fail with `AccessDenied` on the first tag call.
+A Terraform change that needs a new CD permission must not merge before the
+policy apply has succeeded (step 3), because its own apply would fail with
+`AccessDenied`.
 
 1. Plan from main: after the change has merged, check out `main`, then
    `TFS init -reconfigure -backend-config=backend/shared.hcl` and
@@ -356,9 +357,10 @@ apply would fail with `AccessDenied` on the first tag call.
 3. Apply the reviewed plan: `TFS apply "$PWD/tmp/shared.tfplan"`, then
    `TFS plan -var-file=shared.tfvars` again.
    Check: the apply reports 0 added, 2 changed, 0 destroyed, and the second
-   plan shows no changes. After this step succeeds, `default-tags` may merge.
-   If it fails: read the error; nothing else has changed, and `default-tags`
-   must stay unmerged. To roll back, revert the change on `main` and go through
+   plan shows no changes. After this step succeeds, a Terraform change that needs
+   the new permission may merge.
+   If it fails: read the error; nothing else has changed, and a Terraform change
+   that needs the new permission must stay unmerged. To roll back, revert the change on `main` and go through
    steps 1 to 3 again.
 
 4. Only for `read-composite-alarms`; for any other change, including
@@ -587,7 +589,11 @@ that passed in prod and `<failed>` the tag to roll back. `TFR` below is
    change only the function's code. A line that ends
    `settings change only through apply on merge (runbook)` means the root at
    `<failed>` lacks a function setting that was merged and applied after that
-   release, and the plan would revert it. Do steps 1 to 3 again with the root at
+   release, and the plan would revert it. Lines that end
+   `apply from main first (runbook)` have the same cause when the root at
+   `<failed>` lacks another infrastructure change that was merged and applied
+   after that release (for example the resource tags of `default-tags`, once they
+   are applied), and the same way out. Do steps 1 to 3 again with the root at
    the newest `main` commit whose `apply.yml` run applied to prod, in place of
    `<failed>`. Find that commit and check its prod job:
    `gh run list --repo greeterhq/greeter-http --workflow apply.yml --branch main --status success --limit 1 --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"'`
@@ -1020,10 +1026,23 @@ that ends `settings change only through apply on merge (runbook)`; nothing is
 applied, and the way out is a new tag cut from a commit that holds the merge. A
 tag cut before any other infrastructure merge (an alarm, SNS, logs) still fails
 the gate with `apply from main first (runbook)`, and has the same way out. The
-same happens to `restore-stage` when an apply on merge runs while a release is
+resource tags `Service` and `Environment` are another such change. A release tag
+cut before the merge of `default-tags` (`v0.5.35` or older) has a root without
+them, so its CD plan would remove the resource tags and fails the release gate:
+on the function with the `settings change only through apply on merge (runbook)`
+line, and on the other resources with `apply from main first (runbook)`. Nothing
+is applied, and the way out is a new release tag cut from a commit that holds
+the merge. The same happens to `restore-stage` when an apply on merge runs while a release is
 in its gate, k6 or ZAP jobs: its plan fails its gate with the same line, nothing
 is applied, and stage stays on the failed release with the run red. "Roll back
 prod" gives the way out for a root that lacks an applied setting.
+
+Tag keys. Each CD role may write only the tag keys `Service` and `Environment`
+and has no permission to remove a resource tag. Adding a third tag key needs the
+CD policies changed and applied first (see "Apply a change to the CD policies"),
+or the apply fails with `AccessDenied`. Removing a tag key fails at the apply,
+because neither role can untag, so it needs its own change that decides who
+removes the resource tag.
 
 When CD stops at the CI check. The `resolve` job of `cd.yml` waits up to 15
 minutes for the CI run of the release and stops, with nothing deployed, on one
