@@ -105,7 +105,7 @@ Every module input SHALL equal the live value in the environment's inventory, in
 #### Scenario: Tags match the inventory
 
 - **WHEN** each tfvars file is planned under the mock provider
-- **THEN** the function tags are `lambda:createdBy = SAM`, the API tags are `httpapi:createdBy = SAM`, the shared tags are empty and no provider default tags are set
+- **THEN** the function tags are `lambda:createdBy = SAM`, the API tags are `httpapi:createdBy = SAM` and the shared tags are empty
 
 #### Scenario: No alarm email is subscribed
 
@@ -229,3 +229,22 @@ included, and SHALL name the file and the builtin on stderr.
 
 - **WHEN** `git check-ignore` is asked about `tmp/tf-check/greeter-http/providers/x` and `tmp/tf-check/shared/modules/modules.json`
 - **THEN** it reports both as ignored
+
+### Requirement: Every taggable resource carries the Service and Environment tags
+
+The root SHALL set the tags `Service = "greeter-http"` and `Environment = var.environment` once, as the AWS provider's `default_tags` from the local `default_tags`, so that every taggable resource of greeter-http carries both. `function_tags` and `api_tags` SHALL NOT hold either key. The shared root SHALL set no default tags.
+
+#### Scenario: The default tags are Service and Environment
+
+- **WHEN** each tfvars file is planned under the mock provider
+- **THEN** `local.default_tags` holds exactly `Service = "greeter-http"` and `Environment` equal to the file's environment, and neither key is in `function_tags` or `api_tags`
+
+#### Scenario: The provider applies the default tags
+
+- **WHEN** the root's `.tf` files are read
+- **THEN** there is exactly one `provider "aws"` block, and it has exactly one `default_tags` block, whose `tags` is `local.default_tags`
+
+#### Scenario: The shared root sets no default tags
+
+- **WHEN** the `.tf` files of `infra/terraform/shared` are read
+- **THEN** no `provider` block has a `default_tags` block
