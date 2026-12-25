@@ -88,6 +88,16 @@ RSpec.describe 'Terraform tests of infra/terraform/greeter-http', :terraform do
     end
   end
 
+  # Red test for the default-tags change: a mock provider shows no default_tags,
+  # so the test reads the local the provider takes its tags from.
+  describe 'default tags' do
+    it 'sets exactly Service and Environment in local.default_tags, outside function_tags and api_tags',
+       requirement: 'every-taggable-resource-carries-the-service-and-environment-tags',
+       scenario: 'the-default-tags-are-service-and-environment' do
+      expect(failures('the-default-tags-are-service-and-environment')).to eq({})
+    end
+  end
+
   # Red tests for the retire-template-requirements change: requirements once
   # checked against the SAM template, now checked against this root.
   describe 'requirements moved from the template' do

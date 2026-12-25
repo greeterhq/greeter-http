@@ -1,4 +1,16 @@
 fileignoreconfig:
+- filename: infra/terraform/greeter-http/providers.tf
+  checksum: 74cf6b26191a54858cfe2dfe9b8c43811450413122c0cc327e4bbb59371c15b9
+- filename: infra/terraform/greeter-http/tests/the-default-tags-are-service-and-environment.tftest.hcl
+  checksum: 949b81ce0bf84e83cb28e9481b7f861122f407426824f0b5bf04b7e61a29a005
+- filename: openspec/changes/default-tags/design.md
+  checksum: 3ba5310384914f52c0ba28c5a309cdf275915ea9741bf0610f6982574c4f4ffc
+- filename: openspec/changes/default-tags/tasks.md
+  checksum: a99debf95c96ba294f974af178d1e06de8cf74d966544fc6d547751397ed4be7
+- filename: openspec/changes/default-tags/proposal.md
+  checksum: 69ae79f5073cbc837f665785faf13866edd85990344c33107475d38c0587f1f2
+- filename: openspec/changes/default-tags/specs/terraform-stack/spec.md
+  checksum: bebd37d2324becaa4b3222a3c5e00d8f4eaa31ee2b1b10831efd466c003cf113
 - filename: openspec/changes/tag-permissions/design.md
   checksum: abbe1eb705f63f51d08c8c215342c89d9332be45b53d52517e3a5d7e37671ae9
 - filename: openspec/changes/tag-permissions/specs/shared-iam-roles/spec.md
