@@ -382,6 +382,49 @@ RSpec.describe 'Drift workflow' do
     end
   end
 
+  describe 'requirement: the drift summary fence is longer than any backtick run' do
+    let(:plan_line) { 'Plan: 0 to add, 1 to change, 0 to destroy.' }
+
+    # What a plan that exits 2 prints for one resource, as FAKE_PLAN_TEXT.
+    def plan_text(address)
+      "Terraform will perform the following actions:\n\n  # #{address} will be created\n\n#{plan_line}"
+    end
+
+    def fence_of(count) = '`' * count
+
+    def drift_run(address)
+      run_step(plan_index, fakes: { 'FAKE_PLAN_EXIT' => '2', 'FAKE_PLAN_TEXT' => plan_text(address) })
+    end
+
+    def expected_summary(address, count)
+      "### Drift (stage)\n\n#{fence_of(count)}text\n#{address}\n#{plan_line}\n#{fence_of(count)}\n"
+    end
+
+    it 'fences addresses without backticks with exactly three backticks, as before',
+       requirement: 'the-drift-summary-fence-is-longer-than-any-backtick-run',
+       scenario: 'addresses-without-backticks-get-a-three-backtick-fence' do
+      address = 'module.api.aws_lambda_function.this'
+      result = drift_run(address)
+
+      expect(result[:exit]).to eq(1), result[:output]
+      expect(result[:github_output]).to include('planned=true')
+      expect(result[:summary]).to eq(expected_summary(address, 3))
+    end
+
+    it 'fences an address that holds a run of three backticks with exactly four backticks',
+       requirement: 'the-drift-summary-fence-is-longer-than-any-backtick-run',
+       scenario: 'an-address-with-a-backtick-run-gets-a-longer-fence' do
+      address = 'module.api.aws_cloudwatch_log_group.this["a```b"]'
+      result = drift_run(address)
+      fences = result[:summary].lines.map(&:chomp).select { |line| line.start_with?('```') }
+
+      expect(result[:exit]).to eq(1), result[:output]
+      expect(result[:github_output]).to include('planned=true')
+      expect(fences).to eq(['````text', '````']), "the fence lines are #{fences.inspect}"
+      expect(result[:summary]).to eq(expected_summary(address, 4))
+    end
+  end
+
   describe 'requirement: each table must have deletion protection on' do
     it 'passes when describe-table reports True',
        requirement: 'each-table-must-have-deletion-protection-on',

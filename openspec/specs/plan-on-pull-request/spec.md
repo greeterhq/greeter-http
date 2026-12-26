@@ -386,8 +386,9 @@ only files under `policy/` SHALL pass both plan checks without a plan.
 
 `docs/runbooks/adopt-terraform.md` SHALL have a section "Policy on pull
 request" that explains how to read a denial line `policy: <rule-id>: <address>`,
-how to fix each of the ten rules, and that the policies come from `main`, so
-a pull request's own change to `policy/` applies only after it merges.
+how to fix each of the ten rules, that the policies come from `main`, so
+a pull request's own change to `policy/` applies only after it merges, and what
+`policy: error` means.
 
 #### Scenario: The section says how to read a denial
 
@@ -408,3 +409,8 @@ a pull request's own change to `policy/` applies only after it merges.
 
 - **WHEN** the section is read
 - **THEN** it holds no `@`, no `ghp_`, `github_pat_` or `AKIA` string and no 12-digit account id
+
+#### Scenario: The section says what policy: error means
+
+- **WHEN** the section is read for the sentence about `policy: error`
+- **THEN** the sentence says the check could not run or left no valid result, says to re-run the check once and then tell the maintainer of this repository, and neither it nor the section says that conftest did not run on the runner

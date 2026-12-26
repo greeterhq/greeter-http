@@ -349,11 +349,26 @@ jobs:
       - name: Gate the plan (release mode)
         run: |
           set -o pipefail
+          fence_for() {
+            local longest
+            longest="$( { grep -oE '`+' "$1" || true; } | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')"
+            local count=$(( longest >= 3 ? longest + 1 : 3 ))
+            printf '%*s' "${count}" '' | tr ' ' '`'
+          }
           terraform -chdir=release/infra/terraform/greeter-http show -json "${GITHUB_WORKSPACE}/tmp/stage.tfplan" > "${GITHUB_WORKSPACE}/tmp/plan-stage.json"
-          printf '### Plan gate (stage)\n\n```text\n' >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          text="${GITHUB_WORKSPACE}/tmp/gate-stage.txt"
           gate=0
-          bin/tf-plan-check --release "${GITHUB_WORKSPACE}/tmp/plan-stage.json" | tee -a "$GITHUB_STEP_SUMMARY" || gate=$?
-          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+          bin/tf-plan-check --release "${GITHUB_WORKSPACE}/tmp/plan-stage.json" | tee "${text}" || gate=$?
+          if [ -s "${text}" ] && [ -n "$(tail -c 1 "${text}")" ]; then
+            echo >> "${text}"
+          fi
+          {
+            fence="$(fence_for "${text}")"
+            printf '### Plan gate (stage)\n\n%stext\n' "${fence}"
+            cat "${text}"
+            printf '%s\n' "${fence}"
+          } >> "$GITHUB_STEP_SUMMARY"
           exit "${gate}"
 
       - name: Terraform apply (stage)
@@ -614,11 +629,26 @@ jobs:
       - name: Gate the plan (release mode)
         run: |
           set -o pipefail
+          fence_for() {
+            local longest
+            longest="$( { grep -oE '`+' "$1" || true; } | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')"
+            local count=$(( longest >= 3 ? longest + 1 : 3 ))
+            printf '%*s' "${count}" '' | tr ' ' '`'
+          }
           terraform -chdir=release/infra/terraform/greeter-http show -json "${GITHUB_WORKSPACE}/tmp/stage.tfplan" > "${GITHUB_WORKSPACE}/tmp/plan-stage.json"
-          printf '### Plan gate (stage restore)\n\n```text\n' >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          text="${GITHUB_WORKSPACE}/tmp/gate-stage-restore.txt"
           gate=0
-          bin/tf-plan-check --release "${GITHUB_WORKSPACE}/tmp/plan-stage.json" | tee -a "$GITHUB_STEP_SUMMARY" || gate=$?
-          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+          bin/tf-plan-check --release "${GITHUB_WORKSPACE}/tmp/plan-stage.json" | tee "${text}" || gate=$?
+          if [ -s "${text}" ] && [ -n "$(tail -c 1 "${text}")" ]; then
+            echo >> "${text}"
+          fi
+          {
+            fence="$(fence_for "${text}")"
+            printf '### Plan gate (stage restore)\n\n%stext\n' "${fence}"
+            cat "${text}"
+            printf '%s\n' "${fence}"
+          } >> "$GITHUB_STEP_SUMMARY"
           exit "${gate}"
 
       - name: Terraform apply (stage, last good release)
@@ -782,11 +812,26 @@ jobs:
       - name: Gate the plan (release mode)
         run: |
           set -o pipefail
+          fence_for() {
+            local longest
+            longest="$( { grep -oE '`+' "$1" || true; } | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')"
+            local count=$(( longest >= 3 ? longest + 1 : 3 ))
+            printf '%*s' "${count}" '' | tr ' ' '`'
+          }
           terraform -chdir=release/infra/terraform/greeter-http show -json "${GITHUB_WORKSPACE}/tmp/prod.tfplan" > "${GITHUB_WORKSPACE}/tmp/plan-prod.json"
-          printf '### Plan gate (prod)\n\n```text\n' >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "${GITHUB_WORKSPACE}/tmp"
+          text="${GITHUB_WORKSPACE}/tmp/gate-prod.txt"
           gate=0
-          bin/tf-plan-check --release "${GITHUB_WORKSPACE}/tmp/plan-prod.json" | tee -a "$GITHUB_STEP_SUMMARY" || gate=$?
-          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+          bin/tf-plan-check --release "${GITHUB_WORKSPACE}/tmp/plan-prod.json" | tee "${text}" || gate=$?
+          if [ -s "${text}" ] && [ -n "$(tail -c 1 "${text}")" ]; then
+            echo >> "${text}"
+          fi
+          {
+            fence="$(fence_for "${text}")"
+            printf '### Plan gate (prod)\n\n%stext\n' "${fence}"
+            cat "${text}"
+            printf '%s\n' "${fence}"
+          } >> "$GITHUB_STEP_SUMMARY"
           exit "${gate}"
 
       - name: Terraform apply (prod)

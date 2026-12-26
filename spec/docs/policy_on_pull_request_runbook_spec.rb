@@ -81,4 +81,18 @@ RSpec.describe 'policy-on-pull-request runbook' do
     expect(text).not_to match(/ghp_|github_pat_|AKIA/)
     expect(text).not_to match(/\b\d{12}\b/)
   end
+
+  it 'says policy: error means the check could not run or left no valid result, and keeps the advice',
+     requirement: 'the-runbook-explains-a-policy-denial',
+     scenario: 'the-section-says-what-policy-error-means' do
+    flat = section('Policy on pull request').gsub(/\s*\n\s*/, ' ')
+    sentence = flat[/For `policy: error`.*?\.(?=\s|\z)/]
+
+    expect(sentence).not_to be_nil, 'the section has no sentence that starts "For `policy: error`"'
+    expect(sentence).to match(/could not run/i)
+    expect(sentence).to match(/no valid result/i)
+    expect(sentence).to match(/re-run the check once/i)
+    expect(sentence).to match(/tell the maintainer of this repository/i)
+    expect(flat).not_to include('did not run on the runner')
+  end
 end

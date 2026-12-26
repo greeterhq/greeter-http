@@ -1,0 +1,22 @@
+#!/bin/sh
+# Fake terraform for the plan gate steps of spec/workflows/cd_terraform_deploy_spec.rb.
+# `terraform [-chdir=DIR] show -json FILE` prints {} and exits 0. Every other
+# command fails. Arguments are logged to FAKE_TOOL_LOG.
+echo "terraform $*" >> "$FAKE_TOOL_LOG"
+command=""
+for arg in "$@"; do
+  case "$arg" in
+    -chdir=*) ;;
+    *)
+      if [ -z "$command" ]; then
+        command="$arg"
+      fi
+      ;;
+  esac
+done
+if [ "$command" = "show" ]; then
+  echo '{}'
+  exit 0
+fi
+echo "fake terraform: unsupported command $command" >&2
+exit 1

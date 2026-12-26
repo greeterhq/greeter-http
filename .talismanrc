@@ -1,4 +1,8 @@
 fileignoreconfig:
+- filename: openspec/changes/docs-follow-ups/design.md
+  checksum: fe8cf25eb84a63be3386bf736ff8fc91e8180838a2be8c1b2e8898569f806eef
+- filename: openspec/changes/docs-follow-ups/specs/plan-on-pull-request/spec.md
+  checksum: f67ef51ce59df91851107653acbdbce5a7b0e850b8288f8d81afd9e4ec7b8283
 - filename: infra/terraform/greeter-http/providers.tf
   checksum: 74cf6b26191a54858cfe2dfe9b8c43811450413122c0cc327e4bbb59371c15b9
 - filename: infra/terraform/greeter-http/tests/the-default-tags-are-service-and-environment.tftest.hcl
@@ -510,7 +514,7 @@ fileignoreconfig:
 - filename: .rubocop.yml
   checksum: 105232f388caae629d30c624ba681ad5f6001e6e93ac558d39fb172da43989d5
 - filename: Gemfile.lock
-  checksum: fd50f014980f7661080861fb865126247b6b1518092f2bdbe3414f23c9df8bdb
+  checksum: 17fd5bd5b39a37e5aa2aeffacc3ec14599af4bffc288a6a127cdc8fe26347a0a
 - filename: README.md
   checksum: e5c8be63bf94fcab282bd362f4bb9e2ffad9d337f689ad1b0c2db6091b40bcda
 - filename: bin/cold-start-gate
