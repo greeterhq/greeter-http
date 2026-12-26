@@ -514,7 +514,7 @@ fileignoreconfig:
 - filename: .rubocop.yml
   checksum: 105232f388caae629d30c624ba681ad5f6001e6e93ac558d39fb172da43989d5
 - filename: Gemfile.lock
-  checksum: fd50f014980f7661080861fb865126247b6b1518092f2bdbe3414f23c9df8bdb
+  checksum: 17fd5bd5b39a37e5aa2aeffacc3ec14599af4bffc288a6a127cdc8fe26347a0a
 - filename: README.md
   checksum: e5c8be63bf94fcab282bd362f4bb9e2ffad9d337f689ad1b0c2db6091b40bcda
 - filename: bin/cold-start-gate
