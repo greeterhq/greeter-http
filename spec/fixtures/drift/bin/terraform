@@ -5,7 +5,8 @@
 #   FAKE_ROOT_REF or FAKE_TABLE_NAME for release_tag, root_ref and table_name.
 # - `terraform [-chdir=DIR] plan ...` writes plan text and exits FAKE_PLAN_EXIT:
 #   0 no changes; 2 one in-place update with FAKE_MARKER in an attribute line;
-#   1 an Error: line with detail lines on stdout and on stderr. With
+#   1 an Error: line with detail lines on stdout and on stderr. With exit 2 and
+#   FAKE_PLAN_TEXT set, the plan text is FAKE_PLAN_TEXT instead. With
 #   `-out=FILE` it first creates FILE (an empty plan file).
 # - `terraform [-chdir=DIR] show -json FILE` prints FAKE_SHOW_OUT on stdout and
 #   FAKE_SHOW_ERR on stderr and exits FAKE_SHOW_EXIT (default 0).
@@ -54,6 +55,10 @@ if [ "$command" = "plan" ]; then
       exit 0
       ;;
     2)
+      if [ -n "$FAKE_PLAN_TEXT" ]; then
+        printf '%s\n' "$FAKE_PLAN_TEXT"
+        exit 2
+      fi
       echo "Terraform will perform the following actions:"
       echo ""
       echo "  # module.api.aws_lambda_function.this will be updated in-place"

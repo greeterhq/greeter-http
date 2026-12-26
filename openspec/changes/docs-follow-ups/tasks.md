@@ -20,14 +20,14 @@ The user opens the test guard first. Files: `spec/docs/greeter_core_api_spec.rb`
 failing for the right reason (an expectation failure or a NameError, not a syntax
 error). Examples that already pass are named below.
 
-- [ ] 1.1 `spec/support/greeter_core_api_check.rb` (D1): `GreeterCoreApiCheck`
+- [x] 1.1 `spec/support/greeter_core_api_check.rb` (D1): `GreeterCoreApiCheck`
   with the lockfile version, the version mismatches of a text, and the documented
   constants (headings only; each name matched against
   `\AGreeter::Core(::[A-Z][A-Za-z]*)*\z` before `Object.const_get`). The check
   fails when the text has no `X.Y.Z` token, and when a `###` heading starts with
   `Greeter::Core` but does not match the pattern: the failure names that heading
   and the check never skips it (design.md D1, R4, R8).
-- [ ] 1.2 `spec/docs/greeter_core_api_spec.rb` and the fixture
+- [x] 1.2 `spec/docs/greeter_core_api_spec.rb` and the fixture
   `spec/fixtures/greeter_core_api/older_version.md`: three tagged examples,
   `requirement: 'the-greeter-core-api-description-names-the-locked-version'` and
   the scenarios `the-versions-in-the-file-equal-the-lockfile-version` (red),
@@ -40,15 +40,15 @@ error). Examples that already pass are named below.
   the implementation: E1, a text with no `X.Y.Z` token fails the check; E2, a
   text with the heading ``### `Greeter::Core::lower_case` `` fails the check, the
   failure names that heading, and no `const_get` runs for it (design.md D1).
-- [ ] 1.3 In `spec/contracts/core_ports_spec.rb`, change "greeter-core 0.1.2" in
+- [x] 1.3 In `spec/contracts/core_ports_spec.rb`, change "greeter-core 0.1.2" in
   the comment at the top so that it names no version ("greeter-core ships test
   doubles ..."). Comment only.
-- [ ] 1.4 `spec/fixtures/cd_gate/bin/`: stub `terraform` (`show -json` prints
+- [x] 1.4 `spec/fixtures/cd_gate/bin/`: stub `terraform` (`show -json` prints
   `{}`) and a way to stub `bin/tf-plan-check` in the work directory (text from
   `FAKE_GATE_TEXT`, code from `FAKE_GATE_EXIT`), sealed as in `run_smoke`:
   `unsetenv_others`, PATH the stubs then `/usr/bin:/bin`, temporary HOME,
   `GITHUB_WORKSPACE`, `GITHUB_STEP_SUMMARY`, no AWS or GitHub variables.
-- [ ] 1.5 In `spec/workflows/cd_terraform_deploy_spec.rb`, add three tagged
+- [x] 1.5 In `spec/workflows/cd_terraform_deploy_spec.rb`, add three tagged
   examples, each looping over `deploy-stage`, `restore-stage`, `deploy-prod`:
   `requirement: 'the-plan-gate-summary-fence-is-longer-than-any-backtick-run'` with
   `gate-text-without-backticks-gets-a-three-backtick-fence` (already green before
@@ -56,14 +56,16 @@ error). Examples that already pass are named below.
   `a-backtick-run-in-the-gate-text-gets-a-longer-fence` (red) and
   `a-refused-plan-still-writes-the-complete-block` (red; the text has a run of
   three backticks and the gate exits 1).
-- [ ] 1.6 In the same file, replace the untagged example "writes the gate output
+- [x] 1.6 In the same file, replace the untagged example "writes the gate output
   into the job summary inside a fenced code block" (it counts literal ``` in the
   step body and fails after D3) by the two untagged checks of design.md D5, which
   still protect S3: structure (defines `fence_for`, no `tee -a
   "$GITHUB_STEP_SUMMARY"`, no literal three backticks) and behaviour (injected
   Markdown stays inside one block with a six-backtick fence). Update the header
   comment of the file if it names the old check. No tag on either example.
-- [ ] 1.7 Extend `spec/fixtures/drift/bin/terraform` so that an exit 2 plan can
+  A third untagged example checks F3: gate text with no final newline still gets
+  its closing fence on a line of its own (red).
+- [x] 1.7 Extend `spec/fixtures/drift/bin/terraform` so that an exit 2 plan can
   print the addresses and `Plan:` line chosen by `FAKE_PLAN_TEXT` (the existing
   default stays), and in `spec/workflows/drift_workflow_spec.rb` add two tagged
   examples, `requirement: 'the-drift-summary-fence-is-longer-than-any-backtick-run'`
@@ -71,13 +73,13 @@ error). Examples that already pass are named below.
   before the implementation)
   and `an-address-with-a-backtick-run-gets-a-longer-fence` (red). Existing
   examples keep their tags.
-- [ ] 1.8 In `spec/docs/policy_on_pull_request_runbook_spec.rb`, add one tagged
+- [x] 1.8 In `spec/docs/policy_on_pull_request_runbook_spec.rb`, add one tagged
   example, `requirement: 'the-runbook-explains-a-policy-denial'`,
   `scenario: 'the-section-says-what-policy-error-means'`: the sentence names
   "could not run" and "no valid result", keeps "re-run" once and the maintainer,
   and neither the sentence nor the section contains "did not run on the runner".
   Red now. The four other scenarios keep their examples unchanged.
-- [ ] 1.9 Run the new and changed files with
+- [x] 1.9 Run the new and changed files with
   `env -u APPLY_WORKFLOW -u GREETER_BASE_URL -u DYNAMODB_ENDPOINT -u CI_WORKFLOW bundle exec rspec <files>`
   into a file under `/tmp`, and record which examples are red and which pass.
 
