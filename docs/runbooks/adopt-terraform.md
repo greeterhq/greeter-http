@@ -890,7 +890,8 @@ the plan comment. A line holds no attribute value, only the rule and the
 resource address. To see the value, read the Terraform configuration or a local
 plan that the user runs; this runbook never asks you to print a plan value into
 a log. For `policy: error`, re-run the check once, and if it repeats, tell the
-maintainer of this repository, because conftest did not run on the runner.
+maintainer of this repository, because the policy check could not run, or it
+left no valid result.
 
 Where the policies come from. The policies are read from the base commit of the
 pull request, so a change to `policy/` is not used for the plan of the pull

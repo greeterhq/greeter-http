@@ -180,6 +180,12 @@ jobs:
           TAG: ${{ steps.outputs.outputs.release_tag }}
           REF: ${{ steps.outputs.outputs.root_ref }}
         run: |
+          fence_for() {
+            local longest
+            longest="$( { grep -oE '`+' "$1" || true; } | awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')"
+            local count=$(( longest >= 3 ? longest + 1 : 3 ))
+            printf '%*s' "${count}" '' | tr ' ' '`'
+          }
           file="tmp/drift-${ENVIRONMENT}.txt"
           mkdir -p tmp
           code=0
@@ -197,11 +203,19 @@ jobs:
               printf '### Drift (%s)\n\nNo drift: the plan has no changes.\n' "${ENVIRONMENT}" >> "$GITHUB_STEP_SUMMARY"
               ;;
             2)
+              addresses="tmp/drift-${ENVIRONMENT}-addresses.txt"
               {
-                printf '### Drift (%s)\n\n```text\n' "${ENVIRONMENT}"
                 grep -E '^  # [^ ]+ ' "${file}" | sed -E 's/^  # ([^ ]+) .*/\1/' || true
                 grep -E '^Plan: ' "${file}" || true
-                printf '```\n'
+              } > "${addresses}"
+              if [ -s "${addresses}" ] && [ -n "$(tail -c 1 "${addresses}")" ]; then
+                echo >> "${addresses}"
+              fi
+              {
+                fence="$(fence_for "${addresses}")"
+                printf '### Drift (%s)\n\n%stext\n' "${ENVIRONMENT}" "${fence}"
+                cat "${addresses}"
+                printf '%s\n' "${fence}"
               } >> "$GITHUB_STEP_SUMMARY"
               echo "::error::drift found in ${ENVIRONMENT}; the job summary lists the resources"
               exit 1

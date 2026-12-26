@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 
-# greeter-core 0.1.2 ships test doubles (FixedClock/FakeClock) but NO rspec
+# greeter-core ships test doubles (FixedClock/FakeClock) but NO rspec
 # shared examples. These local contracts assert that our adapters conform to
 # the gem's abstract ports:
 #   Greeter::Core::Ports::Clock#now

@@ -66,6 +66,52 @@ RSpec.describe 'CD with Terraform' do
 
   def endpoint(api_id) = "https://#{api_id}.execute-api.eu-west-2.amazonaws.com"
 
+  # --- the plan gate steps, run sealed with stubs --------------------------------
+
+  def fence_of(count) = '`' * count
+
+  def gate_headings
+    { 'deploy-stage' => '### Plan gate (stage)', 'restore-stage' => '### Plan gate (stage restore)',
+      'deploy-prod' => '### Plan gate (prod)' }
+  end
+
+  # The summary of a gate step: the heading, a blank line, the fence with
+  # `text`, the gate text and the closing fence.
+  def expected_gate_block(name, text, count)
+    "#{gate_headings.fetch(name)}\n\n#{fence_of(count)}text\n#{text}#{fence_of(count)}\n"
+  end
+
+  # A stub bin/tf-plan-check in the temporary work directory, never in the
+  # repository: it prints FAKE_GATE_TEXT and exits FAKE_GATE_EXIT.
+  def write_gate_stub(dir)
+    FileUtils.mkdir_p([File.join(dir, 'bin'), File.join(dir, 'tmp')])
+    stub = File.join(dir, 'bin', 'tf-plan-check')
+    File.write(stub, "#!/bin/sh\nprintf '%s' \"$FAKE_GATE_TEXT\"\nexit \"$FAKE_GATE_EXIT\"\n")
+    File.chmod(0o755, stub)
+    File.write(File.join(dir, 'summary.md'), '')
+  end
+
+  # The whole environment of a sealed gate run: the stubs, then /usr/bin and
+  # /bin only, a temporary HOME and no AWS, GitHub or proxy variable.
+  def gate_env(dir, text, code)
+    { 'PATH' => "#{File.join(repo_root, 'spec', 'fixtures', 'cd_gate', 'bin')}:/usr/bin:/bin", 'HOME' => dir,
+      'FAKE_TOOL_LOG' => File.join(dir, 'tools.log'), 'GITHUB_WORKSPACE' => dir,
+      'GITHUB_STEP_SUMMARY' => File.join(dir, 'summary.md'), 'FAKE_GATE_TEXT' => text,
+      'FAKE_GATE_EXIT' => code.to_s }
+  end
+
+  # Runs the gate step of a job with a stub gate that prints `text` and exits
+  # `code`. Returns the step's exit code, its output and the job summary.
+  def run_gate(name, text, code)
+    step = steps(name)[gate_index(name)]
+    Dir.mktmpdir do |dir|
+      write_gate_stub(dir)
+      out, status = Open3.capture2e(gate_env(dir, text, code), '/bin/bash', '-e', '-o', 'pipefail', '-c',
+                                    step['run'].to_s, chdir: dir, unsetenv_others: true)
+      { exit: status.exitstatus, output: out, summary: File.read(File.join(dir, 'summary.md')) }
+    end
+  end
+
   # Runs a smoke step's script with bash in a copy of the main checkout's
   # inventory, with stub terraform and bundle first on PATH and a stub bin/smoke.
   # `${{ }}` values of the step's env become fixed placeholders.
@@ -221,6 +267,54 @@ RSpec.describe 'CD with Terraform' do
     end
   end
 
+  describe 'requirement: the plan gate summary fence is longer than any backtick run' do
+    let(:plain_text) do
+      "plan-check: import 0, add 0, change 1, destroy 0\nmodule.api.aws_lambda_function.this: update filename\n"
+    end
+    let(:backtick_address) { "module.api.aws_cloudwatch_log_group.this[\"a#{fence_of(3)}b\"]" }
+
+    it 'fences gate text without backticks with exactly three backticks, as before',
+       requirement: 'the-plan-gate-summary-fence-is-longer-than-any-backtick-run',
+       scenario: 'gate-text-without-backticks-gets-a-three-backtick-fence' do
+      terraform_jobs.each_key do |name|
+        result = run_gate(name, plain_text, 0)
+
+        expect(result[:exit]).to eq(0), "#{name}: the step exited #{result[:exit]}: #{result[:output]}"
+        expect(result[:summary]).to eq(expected_gate_block(name, plain_text, 3)), "#{name}: the summary differs"
+        expect(result[:output]).to include(plain_text), "#{name}: the text did not reach the step's output"
+      end
+    end
+
+    it 'fences an address that holds a run of three backticks with exactly four backticks',
+       requirement: 'the-plan-gate-summary-fence-is-longer-than-any-backtick-run',
+       scenario: 'a-backtick-run-in-the-gate-text-gets-a-longer-fence' do
+      text = "#{backtick_address}\n"
+      terraform_jobs.each_key do |name|
+        result = run_gate(name, text, 0)
+        fences = result[:summary].lines.map(&:chomp).select { |line| line.start_with?('```') }
+
+        expect(result[:exit]).to eq(0), "#{name}: the step exited #{result[:exit]}: #{result[:output]}"
+        expect(fences).to eq(['````text', '````']), "#{name}: the fence lines are #{fences.inspect}"
+        expect(result[:summary]).to eq(expected_gate_block(name, text, 4)), "#{name}: the summary differs"
+      end
+    end
+
+    it 'writes the complete block when the gate refuses the plan and exits with the gate code',
+       requirement: 'the-plan-gate-summary-fence-is-longer-than-any-backtick-run',
+       scenario: 'a-refused-plan-still-writes-the-complete-block' do
+      text = "plan-check: import 0, add 1, change 0, destroy 0\n#{backtick_address}: create\n" \
+             "apply from main first (runbook)\n"
+      terraform_jobs.each_key do |name|
+        result = run_gate(name, text, 1)
+        fences = result[:summary].lines.map(&:chomp).select { |line| line.start_with?('```') }
+
+        expect(result[:exit]).to eq(1), "#{name}: the step exited #{result[:exit]}: #{result[:output]}"
+        expect(fences).to eq(['````text', '````']), "#{name}: the fence lines are #{fences.inspect}"
+        expect(result[:summary]).to eq(expected_gate_block(name, text, 4)), "#{name}: the block is not complete"
+      end
+    end
+  end
+
   describe 'requirement: release mode of the plan gate allows only release-safe changes' do
     it 'appends the gate output to the job summary with pipefail, before the apply',
        requirement: 'release-mode-of-the-plan-gate-allows-only-release-safe-changes',
@@ -252,11 +346,39 @@ RSpec.describe 'CD with Terraform' do
   end
 
   # S3: a for_each key cannot inject Markdown into the summary a reviewer reads.
-  it 'writes the gate output into the job summary inside a fenced code block' do
+  # The fence is chosen from the text (fence_for), so the body holds no literal
+  # fence and does not pipe the gate output straight into the summary.
+  it 'chooses the summary fence of the gate output with fence_for and writes no literal fence' do
     terraform_jobs.each_key do |name|
       gate = steps(name)[gate_index(name)]['run']
 
-      expect(gate.scan('```').size).to be >= 2, "#{name} does not fence the gate output in the summary"
+      expect(gate).to match(/fence_for\s*\(\)/), "#{name} does not define fence_for"
+      expect(gate).not_to match(/\|\s*tee\b[^\n]*GITHUB_STEP_SUMMARY/), "#{name} pipes the gate output into the summary"
+      expect(gate).not_to include('```'), "#{name} writes a literal fence"
+    end
+  end
+
+  it 'keeps Markdown, HTML and a lone fence line of the gate output inside one block with a six-backtick fence' do
+    terraform_jobs.each_key do |name|
+      text = "## x\n</details>\n<!-- c -->\n[link](http://example.invalid)\n#{fence_of(3)}\n" \
+             "module.api.aws_cloudwatch_log_group.this[\"a#{fence_of(5)}b\"]\n"
+      result = run_gate(name, text, 0)
+      fences = result[:summary].lines.map(&:chomp).grep(/\A`{6}/)
+
+      expect(result[:exit]).to eq(0), "#{name}: the step exited #{result[:exit]}: #{result[:output]}"
+      expect(fences).to eq(['``````text', '``````']), "#{name}: the fence lines are #{fences.inspect}"
+      expect(result[:summary]).to eq(expected_gate_block(name, text, 6)), "#{name}: the summary is not one block"
+    end
+  end
+
+  # F3 (docs-follow-ups design.md): the closing fence is always on its own line.
+  it 'puts the closing fence on its own line when the gate text has no final newline' do
+    terraform_jobs.each_key do |name|
+      text = 'module.api.aws_lambda_function.this: update filename'
+      result = run_gate(name, text, 0)
+
+      expect(result[:exit]).to eq(0), "#{name}: the step exited #{result[:exit]}: #{result[:output]}"
+      expect(result[:summary]).to eq(expected_gate_block(name, "#{text}\n", 3)), "#{name}: the block does not close"
     end
   end
 

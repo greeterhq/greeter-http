@@ -1,6 +1,6 @@
-# greeter-core 0.1.2 — public API
+# greeter-core 0.1.3 — public API
 
-Generated from the installed gem source (`greeter-core 0.1.2`). This is the
+Generated from the installed gem source (`greeter-core 0.1.3`). This is the
 contract `greeter-http` composes against. Per the architecture rules, never
 reopen, monkey-patch, subclass, or vendor anything here — compose only.
 
@@ -71,6 +71,12 @@ Require separately: `require 'greeter/core/testing'`.
 ### `Greeter::Core::Testing::FakeClock`
 - `.new(time)`
 - `#now -> time` — returns the supplied time.
+
+## Version
+
+### `Greeter::Core::VERSION`
+A String, the version of the installed gem. `greeter-http` sends it in the
+`X-Greeter-Core-Version` response header.
 
 ## Load paths
 
