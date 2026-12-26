@@ -85,35 +85,35 @@ error). Examples that already pass are named below.
 
 ## 2. Implementation
 
-- [ ] 2.1 `vendor/greeter-core-api.md`: change both `0.1.2` to `0.1.3` and add the
+- [x] 2.1 `vendor/greeter-core-api.md`: change both `0.1.2` to `0.1.3` and add the
   "## Version" section with the entry for `Greeter::Core::VERSION` (D1). Keep all
   other text. No version number in the entry.
-- [ ] 2.2 `.github/workflows/cd.yml`: rewrite the three "Gate the plan (release
+- [x] 2.2 `.github/workflows/cd.yml`: rewrite the three "Gate the plan (release
   mode)" steps as in D3: `fence_for` inside the step, `tee` to
   `${GITHUB_WORKSPACE}/tmp/gate-<env>.txt`, newline guard, the summary block also
   on failure, `exit "${gate}"`. Keep `set -o pipefail`, the `terraform show` line
   and the headings. Change no other step and no `uses:`.
-- [ ] 2.3 `.github/workflows/drift.yml`: in the exit code 2 branch of "Plan for
+- [x] 2.3 `.github/workflows/drift.yml`: in the exit code 2 branch of "Plan for
   drift", write the addresses and the `Plan:` line to
   `tmp/drift-${ENVIRONMENT}-addresses.txt`, then fence that file with a
   `fence_for` defined in the step (D4). Keep `planned=true`, the exit codes, the
   log and the other summary texts.
-- [ ] 2.4 `docs/runbooks/adopt-terraform.md`, section "Policy on pull request":
+- [x] 2.4 `docs/runbooks/adopt-terraform.md`, section "Policy on pull request":
   replace the end of the `policy: error` sentence with "because the policy check
   could not run, or it left no valid result" (D6). Keep the advice to re-run once
   and then tell the maintainer. No other line changes.
 
 ## 3. Verify and docs
 
-- [ ] 3.1 Run the full suite into a file under `/tmp` and read the file:
+- [x] 3.1 Run the full suite into a file under `/tmp` and read the file:
   `env -u APPLY_WORKFLOW -u GREETER_BASE_URL -u DYNAMODB_ENDPOINT -u CI_WORKFLOW bundle exec rspec`.
   Do not read the full-suite hook output. `spec/trace_check_spec.rb` passes now.
-- [ ] 3.2 `bundle exec rubocop` on the changed Ruby files, and the full
+- [x] 3.2 `bundle exec rubocop` on the changed Ruby files, and the full
   `bundle exec cucumber`, each with output to a file under `/tmp`. `sam validate`
   is not run because SAM was removed.
-- [ ] 3.3 `grep` the three summary steps and the drift branch for a literal run of
+- [x] 3.3 `grep` the three summary steps and the drift branch for a literal run of
   three backticks (none left), and `git diff --stat` shows only the files named in
   proposal.md Impact, and no `apply.yml`, `plan.yml`, `bin/` or `infra/` path.
-- [ ] 3.4 `openspec validate docs-follow-ups --strict --no-interactive`, output to
+- [x] 3.4 `openspec validate docs-follow-ups --strict --no-interactive`, output to
   a file under `/tmp`.
-- [ ] 3.5 Report the result. Do not commit; the user reviews first.
+- [x] 3.5 Report the result. Do not commit; the user reviews first.
