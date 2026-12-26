@@ -1,4 +1,8 @@
 fileignoreconfig:
+- filename: openspec/changes/docs-follow-ups/design.md
+  checksum: fe8cf25eb84a63be3386bf736ff8fc91e8180838a2be8c1b2e8898569f806eef
+- filename: openspec/changes/docs-follow-ups/specs/plan-on-pull-request/spec.md
+  checksum: f67ef51ce59df91851107653acbdbce5a7b0e850b8288f8d81afd9e4ec7b8283
 - filename: infra/terraform/greeter-http/providers.tf
   checksum: 74cf6b26191a54858cfe2dfe9b8c43811450413122c0cc327e4bbb59371c15b9
 - filename: infra/terraform/greeter-http/tests/the-default-tags-are-service-and-environment.tftest.hcl
