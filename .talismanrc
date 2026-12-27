@@ -1,4 +1,12 @@
 fileignoreconfig:
+- filename: openspec/changes/canary-role-policy-permission/design.md
+  checksum: 0fab76a7dc47f75aeac6693f575a2c30c6a1fdf070bddd20df2c4baed97d0559
+- filename: openspec/changes/canary-role-policy-permission/specs/shared-iam-roles/spec.md
+  checksum: eb2dc870fd30b34de744a82e2ab3f6d8265d4e6905bee2956df88610d8b51169
+- filename: openspec/changes/canary-role-policy-permission/tasks.md
+  checksum: d407a431c0a92e0a7d0f605d29ba2d9b9d25c001881eef60690fe64d67432123
+- filename: openspec/changes/canary-role-policy-permission/proposal.md
+  checksum: 3a5ece637543d709627c0e83c73fdee067752bd60c7a6212b1c716aa6e873373
 - filename: openspec/changes/docs-follow-ups/design.md
   checksum: fe8cf25eb84a63be3386bf736ff8fc91e8180838a2be8c1b2e8898569f806eef
 - filename: openspec/changes/docs-follow-ups/specs/plan-on-pull-request/spec.md
