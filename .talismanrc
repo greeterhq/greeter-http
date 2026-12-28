@@ -1,4 +1,16 @@
 fileignoreconfig:
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/design.md
+  checksum: 240a80b78908cc41f8b450ab4a13895a1d5462292a2d81d4361769b00d8752e9
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/specs/plan-policies/spec.md
+  checksum: 9db2340837026fcc3f27ad96f4a827db1df4157e9f62b7d1cd4237bf0609242a
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/tasks.md
+  checksum: bb7c68c6e636475f2b031469a80d9bc94955a5e9e5431c39cb9690104ff9dc68
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/specs/shared-iam-roles/spec.md
+  checksum: 0d60a4a09a1dd0a8bd928ddaabe588af3928c2b68754951f32d41e430903dc23
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/specs/terraform-stack/spec.md
+  checksum: 68f979e8fcac48b4184c3ccb3dd2eea969dfc5e381855fbcad1384d8b5d829aa
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/proposal.md
+  checksum: 3364f4df617a4057cb128c00e7c0284c933cabcad505859dd73dc6b1ec3ac3ac
 - filename: openspec/changes/canary-role-policy-permission/design.md
   checksum: 0fab76a7dc47f75aeac6693f575a2c30c6a1fdf070bddd20df2c4baed97d0559
 - filename: openspec/changes/canary-role-policy-permission/specs/shared-iam-roles/spec.md
