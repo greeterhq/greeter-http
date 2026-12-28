@@ -314,11 +314,15 @@ no longer accepts a stage token.
 ## Apply a change to the CD policies
 
 Applies a change to `policies/cd-deploy-stage.json` or `cd-deploy-prod.json`.
-The current example is change `tag-permissions`, which gives each CD role the
-statements `TagOwnResources`, `TagApiPatch` and `TagApi`, so that it can write
-the tags `Service` and `Environment` on its own environment's resources. A
-Terraform change that writes those resource tags needs that apply first. An
-earlier example is change `read-composite-alarms`, which gave each CD role
+The current example is change `canary-role-policy-permission`, which gives each
+CD role the statement `PutCanaryRolePolicy`: `iam:PutRolePolicy` on its own
+environment's canary role only. The change that moves `greeter-http` to
+greeter-infra-modules v0.2.0 updates the canary role's inline policy in place,
+and needs it. An earlier example is change `tag-permissions`, which gave each
+CD role the statements `TagOwnResources`, `TagApiPatch` and `TagApi`, so that
+it can write the tags `Service` and `Environment` on its own environment's
+resources. A Terraform change that writes those resource tags needs that apply
+first. Another earlier example is change `read-composite-alarms`, which gave each CD role
 `cloudwatch:DescribeAlarms` on `alarm:*` so CD could refresh the composite
 alarms. You apply the shared root yourself, from `main`; CD never does, and
 merging the pull request starts no apply run, because no path that triggers
@@ -329,7 +333,9 @@ plan by eye. `TFS` is as in "Adopt the shared roles", and every file is under
 
 A Terraform change that needs a new CD permission must not merge before the
 policy apply has succeeded (step 3), because its own apply would fail with
-`AccessDenied`.
+`AccessDenied`. In particular, the change that moves `greeter-http` to
+greeter-infra-modules v0.2.0 must not merge before the apply in step 3
+succeeds.
 
 1. Plan from main: after the change has merged, check out `main`, then
    `TFS init -reconfigure -backend-config=backend/shared.hcl` and
@@ -343,10 +349,15 @@ policy apply has succeeded (step 3), because its own apply would fail with
    Check: the only changes are the `policy` of
    `module.cd_stage_role.aws_iam_role_policy.this` and of
    `module.cd_prod_role.aws_iam_role_policy.this`, and each diff only adds what
-   the change added. For `tag-permissions` each diff only adds the three
-   statements `TagOwnResources`, `TagApiPatch` and `TagApi`, with no statement
-   removed or changed, and no resource of the other environment, no `*` and no
-   untag action in them. (For `read-composite-alarms` the diff instead removed
+   the change added. For `canary-role-policy-permission` each diff only adds the
+   statement `PutCanaryRolePolicy`, with `iam:PutRolePolicy` on that
+   environment's canary role (`canary.ExecutionRoleArn` in its inventory) and no
+   `Condition`. No statement is removed or changed, and the new statement has no
+   function role, no `*` and no other IAM write. (For `tag-permissions` each diff
+   instead only added the three statements `TagOwnResources`, `TagApiPatch` and
+   `TagApi`, with no statement removed or changed, and no resource of the other
+   environment, no `*` and no untag action in them. For
+   `read-composite-alarms` the diff instead removed
    `cloudwatch:DescribeAlarms` from `CloudWatchAlarms` and added the statement
    `CloudWatchDescribeAlarms` with `cloudwatch:DescribeAlarms` on
    `arn:aws:cloudwatch:eu-west-2:757721680185:alarm:*`.) No role, trust policy or
@@ -364,7 +375,7 @@ policy apply has succeeded (step 3), because its own apply would fail with
    steps 1 to 3 again.
 
 4. Only for `read-composite-alarms`; for any other change, including
-   `tag-permissions`, skip this step and go to step 5. Re-run the failed jobs of
+   `tag-permissions` and `canary-role-policy-permission`, skip this step and go to step 5. Re-run the failed jobs of
    the v0.5.33 CD run:
    `gh run rerun 50374859632 --failed --repo greeterhq/greeter-http`.
    Check: in the re-run, "Terraform plan (stage)" of `deploy-stage` refreshes

@@ -52,7 +52,7 @@ these red tests, because the new scenario has no tagged example until then.
 
 ## 2. The CD policies
 
-- [ ] 2.1 In `infra/terraform/shared/policies/cd-deploy-stage.json` and
+- [x] 2.1 In `infra/terraform/shared/policies/cd-deploy-stage.json` and
   `cd-deploy-prod.json`, add the statement `PutCanaryRolePolicy` of design.md D1
   directly after `IamRead`, with the canary role ARN of each file's inventory.
   Change no other statement. Verify `bundle exec rspec spec/infra` passes, that
@@ -62,7 +62,7 @@ these red tests, because the new scenario has no tagged example until then.
 
 ## 3. Policy README
 
-- [ ] 3.1 In `infra/terraform/shared/policies/README.md` (design.md D5): add the
+- [x] 3.1 In `infra/terraform/shared/policies/README.md` (design.md D5): add the
   row `PutCanaryRolePolicy` after `IamRead` in the Sid table of "The CD deploy
   policies". Correct the paragraph that says the role changes no other attribute
   and that every other change to the canary is made by the user from main, and
@@ -74,7 +74,7 @@ these red tests, because the new scenario has no tagged example until then.
 
 ## 4. Runbook
 
-- [ ] 4.1 In `docs/runbooks/adopt-terraform.md`, "Apply a change to the CD
+- [x] 4.1 In `docs/runbooks/adopt-terraform.md`, "Apply a change to the CD
   policies" (design.md D5): make `canary-role-policy-permission` the current
   example. The plan is still `0 to add, 2 to change, 0 to destroy`, and step 2
   says each diff only adds the statement `PutCanaryRolePolicy`. Keep the
@@ -87,12 +87,12 @@ these red tests, because the new scenario has no tagged example until then.
 
 ## 5. Verify and docs
 
-- [ ] 5.1 Run `bin/agent-stop-check`, output redirected to a file, and verify it
+- [x] 5.1 Run `bin/agent-stop-check`, output redirected to a file, and verify it
   reports no failure and no `Guard:` line.
-- [ ] 5.2 Run `bundle exec rubocop` and verify no offenses.
-- [ ] 5.3 Run `terraform fmt -check -recursive infra/terraform/shared` and
+- [x] 5.2 Run `bundle exec rubocop` and verify no offenses.
+- [x] 5.3 Run `terraform fmt -check -recursive infra/terraform/shared` and
   verify exit 0.
-- [ ] 5.4 Run `openspec validate canary-role-policy-permission --strict
+- [x] 5.4 Run `openspec validate canary-role-policy-permission --strict
   --no-interactive` and `openspec validate --all --strict`, and verify both pass.
 
 ## After the merge (the user, not the agent)

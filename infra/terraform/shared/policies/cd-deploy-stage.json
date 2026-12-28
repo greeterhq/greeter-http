@@ -108,6 +108,16 @@
       ]
     },
     {
+      "Sid": "PutCanaryRolePolicy",
+      "Effect": "Allow",
+      "Action": [
+        "iam:PutRolePolicy"
+      ],
+      "Resource": [
+        "arn:aws:iam::757721680185:role/greeter-http-stage-CanaryRole-OWGmjXYfjgmp"
+      ]
+    },
+    {
       "Sid": "KmsRead",
       "Effect": "Allow",
       "Action": [

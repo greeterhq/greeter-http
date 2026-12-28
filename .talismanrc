@@ -302,7 +302,7 @@ fileignoreconfig:
 - filename: openspec/specs/shared-iam-roles/spec.md
   checksum: 819a59d33f81302901e2c5caf0f957244db3f8d46dc287825aa808187a9ffc3d
 - filename: infra/terraform/shared/policies/README.md
-  checksum: ed4af90327b4f29275aa6d358dc2f46f07ea5ba863d0eb65c0546b620c3d713d
+  checksum: b46023bd4f07c19fac819d984674e3feb50c5a4649e45e4dedb92a342aeab6de
 - filename: infra/terraform/shared/variables.tf
   checksum: 86dfd1b6ba002b4d00858966f85d299e439a3ed7fcb3f73c84999c27b73efe1c
 - filename: infra/terraform/shared/policies/cd-deploy-prod.json

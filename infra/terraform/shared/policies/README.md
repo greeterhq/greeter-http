@@ -29,12 +29,28 @@ until that change is archived.
 Each CD role can run a Terraform deploy of `infra/terraform/greeter-http` in its
 own environment and nothing more: read and refresh every resource of that
 environment, update its Lambda function's code and configuration, write the
-tags `Service` and `Environment` on its own environment's resources, and read
-and write its own state. It cannot create or delete any resource, and it
-changes no other attribute of one. Every other change to the alarms, the
-dashboard, the canary, the table and the other resources is made by the user
-from main. The role cannot remove a tag either (no untag action): the user
-does that from main.
+tags `Service` and `Environment` on its own environment's resources, write the
+inline policy of its own canary role, and read and write its own state. It
+cannot create or delete any resource. Apart from the function's code and
+configuration, the tags and the canary role's inline policy, it changes no
+attribute of any resource. Every other change to the alarms, the dashboard, the
+canary, the table and the other resources is made by the user from main. The
+role cannot remove a tag either (no untag action): the user does that from
+main.
+
+**Residual risk of `PutCanaryRolePolicy`.** `iam:PutRolePolicy` has no condition
+key for the policy name, so the permission cannot be limited to one policy. A
+CD role could replace `canary-permissions` or add a second inline policy to its
+canary role. The nightly drift run shows a changed `canary-permissions`. It does
+not show a second inline policy: the module manages only `canary-permissions`
+with `aws_iam_role_policy` and has no exclusive resource. CloudTrail shows both
+as `PutRolePolicy` on the canary role. A CD role cannot run anything as the
+canary role: it has no `iam:PassRole` for it, no `sts:AssumeRole`, no
+`iam:UpdateAssumeRolePolicy`, no write on the canary or its bucket, and its
+Lambda permissions apply to its own function only. This risk is accepted. A
+permissions boundary on the canary role, or an exclusive inline policy resource
+in the module, would limit it further. Both are possible later changes (change
+`canary-role-policy-permission`, design.md S1 and S5).
 
 One role per environment means a token for the `stage` environment can reach
 no prod resource, with one read-only exception: `CloudWatchDescribeAlarms`
@@ -51,8 +67,9 @@ Every named ARN comes from `infra/terraform/inventory/greeter-http-<env>.json`.
 | `LambdaRead` | The reads a refresh of the function makes. |
 | `LambdaDeploy` | `UpdateFunctionCode` and `UpdateFunctionConfiguration` on the environment's function only. |
 | `LambdaLayer` | Read the ADOT collector layer version the function uses. |
-| `PassFunctionRole` | `iam:PassRole` on the environment's function role only, with `iam:PassedToService` `lambda.amazonaws.com` (T5). No canary role: CD never updates the canary. |
+| `PassFunctionRole` | `iam:PassRole` on the environment's function role only, with `iam:PassedToService` `lambda.amazonaws.com` (T5). No canary role: CD cannot pass the canary role to a service and never updates the canary. It may write the canary role's inline policy (`PutCanaryRolePolicy`), which is not a pass. |
 | `IamRead` | Refresh the function role and the canary role. |
+| `PutCanaryRolePolicy` | `iam:PutRolePolicy` on the environment's canary role only (`canary.ExecutionRoleArn` in its inventory). It lets a module update of the canary's inline policy apply in place, as greeter-infra-modules v0.2.0 does for `cloudwatch:PutMetricData`. It has no condition, because the action has no condition key for the policy name. It is the only IAM write besides `iam:PassRole` and `iam:TagRole`, and no other statement may name it. See the residual risk above (change `canary-role-policy-permission`). |
 | `KmsRead` | Refresh the environment's KMS key. |
 | `KmsForLambda` | `kms:Decrypt` and `kms:Encrypt` on the key, only through Lambda (`kms:ViaService`). Lambda calls them as the caller to wrap and read the CMK-encrypted environment variables. |
 | `KmsGrantForLambda` | `kms:CreateGrant` on the key, only through Lambda and only for AWS resources (`kms:GrantIsForAWSResource`). It is a separate statement because that condition key is present only on grant requests, so it would deny `Encrypt` and `Decrypt` on a shared statement. |
@@ -209,7 +226,7 @@ checks cover them instead:
 |---|---|
 | The variable validations of `cd_prod_policy_file` and `cd_stage_policy_file` in `variables.tf`, on every plan | The path starts with `policies/` or `tests/fixtures/` and has no `..`; T4 (`Resource "*"` only for `logs:DescribeLogGroups`); T5 (`iam:PassRole` on the environment's function role only, to Lambda); no wildcard action, no `NotAction`, no `NotResource`. |
 | The variable validations of `drift_policy_file`, on every plan | The path rule, T4, no wildcard action, `NotAction` or `NotResource`, and only `Get`, `List` and `Describe` actions plus `apigateway:GET` and `kms:Decrypt`. The plan role reads the same file, so they cover both roles. |
-| `spec/infra/cd_deploy_policy_spec.rb` | Every ARN of the two CD policies against the inventories, the state access, and no wildcard action, `NotAction` or `NotResource`. No action name starts with `Create`, `Delete`, `Remove`, `Detach`, `Put`, `Schedule` or `Disable`, except `s3:PutObject`, `s3:DeleteObject` and `kms:CreateGrant`. It also checks the three tag statements: their exact actions and ARNs, both conditions with only the two tag keys, no other statement that allows a tag action, `apigateway:PATCH` or `apigateway:POST`, no untag action, no `s3:PutBucketTagging`, and that each file has fewer than 10,240 characters without whitespace (the IAM limit of an inline role policy). |
+| `spec/infra/cd_deploy_policy_spec.rb` | Every ARN of the two CD policies against the inventories, the state access, and no wildcard action, `NotAction` or `NotResource`. No action name starts with `Create`, `Delete`, `Remove`, `Detach`, `Put`, `Schedule` or `Disable`, except `s3:PutObject`, `s3:DeleteObject`, `kms:CreateGrant` and `iam:PutRolePolicy`. It also checks that `PutCanaryRolePolicy` occurs once, with Effect `Allow`, exactly `iam:PutRolePolicy`, exactly its own environment's canary role ARN and no `Condition`, that no other statement names `iam:PutRolePolicy` (also as `iam:Put*` or `iam:*`), and that no other statement holds an IAM write besides `iam:PassRole` and `iam:TagRole`. It also checks the three tag statements: their exact actions and ARNs, both conditions with only the two tag keys, no other statement that allows a tag action, `apigateway:PATCH` or `apigateway:POST`, no untag action, no `s3:PutBucketTagging`, and that each file has fewer than 10,240 characters without whitespace (the IAM limit of an inline role policy). |
 | `spec/infra/drift_policy_spec.rb` | The drift policy's reads against both inventories, its exact statements, the read-only state access, and no write (`kms:Decrypt` only on both keys through Lambda). |
 | `spec/infra/slo_iam_spec.rb` | The CloudWatch statements of the CD policies, which accept `cloudwatch:TagResource` only in `TagOwnResources`, and `slo-report.json` as exactly one statement, Allow `cloudwatch:GetMetricData` on `*`, equal to the live policy. |
 | `spec/infra/plan_role_spec.rb` | The plan role takes its policy from `var.drift_policy_file`, and no copy exists. |
