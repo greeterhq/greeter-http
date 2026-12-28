@@ -300,7 +300,7 @@ fileignoreconfig:
 - filename: openspec/changes/deploy-with-terraform/specs/acceptance-gated-release/spec.md
   checksum: c864867f386c1a65b38310ce51f4d18099cfcd4e640b161785a4c7d91f5e79da
 - filename: openspec/specs/shared-iam-roles/spec.md
-  checksum: 819a59d33f81302901e2c5caf0f957244db3f8d46dc287825aa808187a9ffc3d
+  checksum: 5ec7b2db7ccb8527485fc3707953cb518e74734e467044afd4688047806cf190
 - filename: infra/terraform/shared/policies/README.md
   checksum: b46023bd4f07c19fac819d984674e3feb50c5a4649e45e4dedb92a342aeab6de
 - filename: infra/terraform/shared/variables.tf
