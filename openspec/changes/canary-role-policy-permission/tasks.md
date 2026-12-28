@@ -15,7 +15,7 @@ keeps its `requirement:` and `scenario:` slugs. `spec/trace_check_spec.rb` can
 fail between the commit that adds this change's spec delta and the commit of
 these red tests, because the new scenario has no tagged example until then.
 
-- [ ] 1.1 In `spec/support/cd_deploy_policy_check.rb`: add `iam:PutRolePolicy` to
+- [x] 1.1 In `spec/support/cd_deploy_policy_check.rb`: add `iam:PutRolePolicy` to
   `WRITES` and `ALLOWED_FORBIDDEN`. Add `CANARY_SID`, `CANARY_ACTION`,
   `IAM_WRITES_BESIDES_CANARY` and `expected_canary_statement(environment)`. Add a
   method `canary_role_policy(environment, policy = policy(environment))` that
@@ -26,12 +26,12 @@ these red tests, because the new scenario has no tagged example until then.
   `Condition`, another statement that names `iam:PutRolePolicy`, and another
   statement with an IAM write other than `iam:PassRole` and `iam:TagRole`.
   It never raises, also when the statement or the whole policy is missing.
-- [ ] 1.2 In `spec/infra/cd_deploy_policy_spec.rb`, add one tagged example for
+- [x] 1.2 In `spec/infra/cd_deploy_policy_spec.rb`, add one tagged example for
   the scenario `role-policy-writes-are-limited-to-its-own-canary-role` (the
   requirement slug of the existing examples), on both real files, with
   `expect(problems(:canary_role_policy)).to eq([])`. Keep the tags of all existing
   examples.
-- [ ] 1.3 In the same file, add a `describe` with untagged failure examples on
+- [x] 1.3 In the same file, add a `describe` with untagged failure examples on
   copies of an expected policy, each case checked on its own for both
   environments, each expecting exactly one message that names the file, the Sid
   and the wrong item: statement missing (also for the policy `{}`, without
@@ -42,7 +42,7 @@ these red tests, because the new scenario has no tagged example until then.
   `iam:AttachRolePolicy`, `iam:UpdateAssumeRolePolicy` and `iam:DeleteRolePolicy`
   each in another statement. Add one example that the expected content has no
   problem.
-- [ ] 1.4 Run `bundle exec rubocop spec/` (no offenses) and `bundle exec rspec
+- [x] 1.4 Run `bundle exec rubocop spec/` (no offenses) and `bundle exec rspec
   spec/infra/cd_deploy_policy_spec.rb`, output redirected to a file. Verify that
   exactly one example fails, the tagged one, with an expectation failure that
   names `statement PutCanaryRolePolicy is missing` for both

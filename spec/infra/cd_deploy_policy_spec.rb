@@ -39,6 +39,14 @@ RSpec.describe 'CD Terraform deploy policies' do
     expect(problems(:no_delete_create_or_wildcard)).to eq([])
   end
 
+  # canary-role-policy-permission (design.md D1, D6): the one statement that lets
+  # a CD role write its own canary role's inline policy.
+  it 'lets each CD role write the inline policy of its own canary role only, and no other IAM write',
+     requirement: 'each-cd-role-s-policy-allows-a-terraform-deploy-of-its-own-environment-and-nothing-more',
+     scenario: 'role-policy-writes-are-limited-to-its-own-canary-role' do
+    expect(problems(:canary_role_policy)).to eq([])
+  end
+
   # tag-permissions (design.md D1 to D4, D7): the tag statements.
   it 'gives each CD role exactly the three tag statements on its own environment\'s resources',
      requirement: 'each-cd-role-can-tag-only-its-own-environment-s-resources-with-service-and-environment',
@@ -306,6 +314,163 @@ RSpec.describe 'CD Terraform deploy policies' do
 
           expect(check.untag(environment, policy))
             .to contain_exactly(a_string_including(file(environment), action))
+        end
+      end
+    end
+  end
+
+  # Each example changes one thing in a fresh copy of the expected policy and
+  # expects exactly one message that names the file, the Sid and the wrong item.
+  # They run on copies, so they pass as soon as the check exists: they show that
+  # the check fails, they are not the red test.
+  describe 'the failure path of the canary role policy statement, on copies of the expected content' do
+    let(:check) { CdDeployPolicyCheck }
+    let(:sid) { CdDeployPolicyCheck::CANARY_SID }
+
+    def file(environment) = CdDeployPolicyCheck.file(environment)
+    def other(environment) = CdDeployPolicyCheck.other(environment)
+    def function_role(environment) = CdDeployPolicyCheck.inventory(environment).fetch('function').fetch('Role')
+
+    # A fresh policy on each call: the statement of the design, and the other
+    # IAM statements a CD policy has (reads, PassRole and TagRole), which the
+    # check must accept.
+    def expected_policy(environment)
+      tag_own = CdDeployPolicyCheck.expected_tag_statements(environment).fetch('TagOwnResources')
+      Marshal.load(Marshal.dump(
+                     'Version' => '2012-10-17',
+                     'Statement' => [
+                       { 'Sid' => 'IamRead', 'Effect' => 'Allow',
+                         'Action' => CdDeployPolicyCheck::READS.fetch(:role),
+                         'Resource' => CdDeployPolicyCheck.resources(environment).fetch(:role) },
+                       CdDeployPolicyCheck.expected_canary_statement(environment),
+                       { 'Sid' => 'PassFunctionRole', 'Effect' => 'Allow', 'Action' => ['iam:PassRole'],
+                         'Resource' => [function_role(environment)],
+                         'Condition' => { 'StringEquals' => { 'iam:PassedToService' => 'lambda.amazonaws.com' } } },
+                       { 'Sid' => 'TagOwnResources', 'Effect' => 'Allow' }.merge(tag_own)
+                     ]
+                   ))
+    end
+
+    def each_policy
+      CdDeployPolicyCheck::ENVIRONMENTS.each { |environment| yield environment, expected_policy(environment) }
+    end
+
+    # Yields a fresh copy and the statement PutCanaryRolePolicy of it.
+    def each_canary_statement
+      each_policy do |environment, policy|
+        yield environment, policy, policy['Statement'].find { |statement| statement['Sid'] == sid }
+      end
+    end
+
+    def other_statement(action, environment)
+      { 'Sid' => 'Other', 'Effect' => 'Allow', 'Action' => [action], 'Resource' => [function_role(environment)] }
+    end
+
+    it 'finds no problem in the expected content itself, which holds iam:PassRole, iam:TagRole and the IAM reads' do
+      each_policy do |environment, policy|
+        expect(check.canary_role_policy(environment, policy)).to eq([])
+      end
+    end
+
+    it 'reports a missing statement without raising, for a policy without it, for {} and for no policy' do
+      each_canary_statement do |environment, policy, statement|
+        policy['Statement'].delete(statement)
+
+        expect(check.canary_role_policy(environment, policy))
+          .to contain_exactly(a_string_including(file(environment), sid, 'is missing'))
+        expect(check.canary_role_policy(environment, {}))
+          .to contain_exactly(a_string_including(file(environment), sid, 'is missing'))
+        expect(check.canary_role_policy(environment, nil))
+          .to contain_exactly(a_string_including(file(environment), 'is missing'))
+      end
+    end
+
+    it 'fails for a statement that occurs twice, naming the file and the Sid' do
+      each_canary_statement do |environment, policy, statement|
+        policy['Statement'] << Marshal.load(Marshal.dump(statement))
+
+        expect(check.canary_role_policy(environment, policy))
+          .to contain_exactly(a_string_including(file(environment), sid, 'occurs 2 times'))
+      end
+    end
+
+    it 'fails for an Effect other than Allow, naming the file, the Sid and the Effect' do
+      each_canary_statement do |environment, policy, statement|
+        statement['Effect'] = 'Deny'
+
+        expect(check.canary_role_policy(environment, policy))
+          .to contain_exactly(a_string_including(file(environment), sid, '"Deny"'))
+      end
+    end
+
+    it 'fails when the function role is added to Resource, naming the file, the Sid and the ARN' do
+      each_canary_statement do |environment, policy, statement|
+        statement['Resource'] << function_role(environment)
+
+        expect(check.canary_role_policy(environment, policy))
+          .to contain_exactly(a_string_including(file(environment), sid, 'extra resource', function_role(environment)))
+      end
+    end
+
+    it 'fails when the other environment\'s canary role is added to Resource, naming the file, the Sid and the ARN' do
+      each_canary_statement do |environment, policy, statement|
+        foreign = check.expected_canary_statement(other(environment)).fetch('Resource').first
+        statement['Resource'] << foreign
+
+        expect(check.canary_role_policy(environment, policy)).to contain_exactly(
+          a_string_including(file(environment), sid, 'extra resource', foreign,
+                             "resource of the #{other(environment)} environment")
+        )
+      end
+    end
+
+    it 'fails when Resource "*" is added, naming the file and the Sid' do
+      each_canary_statement do |environment, policy, statement|
+        statement['Resource'] << '*'
+
+        expect(check.canary_role_policy(environment, policy))
+          .to contain_exactly(a_string_including(file(environment), sid, 'extra resource *', 'wildcard'))
+      end
+    end
+
+    it 'fails for an extra action in the statement, naming the file, the Sid and the action' do
+      each_canary_statement do |environment, policy, statement|
+        statement['Action'] << 'iam:AttachRolePolicy'
+
+        expect(check.canary_role_policy(environment, policy))
+          .to contain_exactly(a_string_including(file(environment), sid, 'extra action', 'iam:AttachRolePolicy'))
+      end
+    end
+
+    it 'fails for any Condition, also an empty one, naming the file and the Sid' do
+      [{ 'StringEquals' => { 'iam:PolicyARN' => 'arn:aws:iam::aws:policy/ReadOnlyAccess' } }, {}].each do |condition|
+        each_canary_statement do |environment, policy, statement|
+          statement['Condition'] = condition
+
+          expect(check.canary_role_policy(environment, policy))
+            .to contain_exactly(a_string_including(file(environment), sid, 'Condition', 'expected none'))
+        end
+      end
+    end
+
+    it 'fails once for iam:PutRolePolicy, iam:Put* and iam:* in another statement, naming the Sid and the action' do
+      %w[iam:PutRolePolicy iam:Put* iam:*].each do |action|
+        each_policy do |environment, policy|
+          policy['Statement'] << other_statement(action, environment)
+
+          expect(check.canary_role_policy(environment, policy))
+            .to contain_exactly(a_string_including(file(environment), 'Other', action, 'only PutCanaryRolePolicy may'))
+        end
+      end
+    end
+
+    it 'fails for another IAM write in another statement, naming the file, the Sid and the action' do
+      %w[iam:AttachRolePolicy iam:UpdateAssumeRolePolicy iam:DeleteRolePolicy].each do |action|
+        each_policy do |environment, policy|
+          policy['Statement'] << other_statement(action, environment)
+
+          expect(check.canary_role_policy(environment, policy))
+            .to contain_exactly(a_string_including(file(environment), 'Other', 'IAM write', action))
         end
       end
     end

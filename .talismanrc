@@ -318,9 +318,9 @@ fileignoreconfig:
 - filename: infra/terraform/shared/main.tf
   checksum: 329018a98d2bbbab29e6ed2b39cbc28f25883dfa5d530a5616f8f285336b798e
 - filename: spec/support/cd_deploy_policy_check.rb
-  checksum: aedeecee1d06eff43ab360be78edc4778b145b586f4988f8933eb5972eb68a22
+  checksum: 4d14b091774739bea4560897fd8a79dea00af0e54f2d0344ae988901d2dbc594
 - filename: spec/infra/cd_deploy_policy_spec.rb
-  checksum: dccd898eaf3ed832be673f6b9ef5ffd50f495c4ce0d20d483b75b26bc2d87bc1
+  checksum: 11a810a5a2f81b1094321e6f17298a409d8f58711779772e4d93d9ef7fefcd65
 - filename: spec/infra/terraform_shared_tests_spec.rb
   checksum: 851d02eb3c93b0105179d912fc7127ff131264f508818ae4886392c3ad540bbb
 - filename: infra/terraform/shared/tests/fixtures/t5-passrole-prod-function-role.json
