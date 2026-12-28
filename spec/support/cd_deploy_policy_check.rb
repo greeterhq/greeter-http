@@ -75,10 +75,17 @@ module CdDeployPolicyCheck # rubocop:disable Metrics/ModuleLength
   SIZE_LIMIT = 10_240
 
   # Write actions a policy may hold at all (design.md D4).
-  WRITES = (%w[lambda:UpdateFunctionCode lambda:UpdateFunctionConfiguration iam:PassRole s3:PutObject
-               s3:DeleteObject kms:Encrypt kms:CreateGrant] + TAG_WRITE_ACTIONS).freeze
+  WRITES = (%w[lambda:UpdateFunctionCode lambda:UpdateFunctionConfiguration iam:PassRole iam:PutRolePolicy
+               s3:PutObject s3:DeleteObject kms:Encrypt kms:CreateGrant] + TAG_WRITE_ACTIONS).freeze
   FORBIDDEN_PREFIXES = %w[Create Delete Remove Detach Put Schedule Disable].freeze
-  ALLOWED_FORBIDDEN = %w[s3:PutObject s3:DeleteObject kms:CreateGrant].freeze
+  ALLOWED_FORBIDDEN = %w[s3:PutObject s3:DeleteObject kms:CreateGrant iam:PutRolePolicy].freeze
+
+  # canary-role-policy-permission design.md D1, D2, D6: the one statement that
+  # lets a CD role write its own canary role's inline policy, and the only IAM
+  # writes any other statement may hold.
+  CANARY_SID = 'PutCanaryRolePolicy'
+  CANARY_ACTION = 'iam:PutRolePolicy'
+  IAM_WRITES_BESIDES_CANARY = %w[iam:PassRole iam:TagRole].freeze
 
   module_function
 
@@ -450,6 +457,67 @@ module CdDeployPolicyCheck # rubocop:disable Metrics/ModuleLength
         "#{file(environment)}: #{statement['Sid']} allows #{action}, only #{TAG_SIDS.join(', ')} may allow a tag write"
       end
     end
+  end
+
+  # The statement of design.md D1, from the environment's inventory.
+  def expected_canary_statement(environment)
+    { 'Sid' => CANARY_SID, 'Effect' => 'Allow', 'Action' => [CANARY_ACTION],
+      'Resource' => [inventory(environment).fetch('canary').fetch('ExecutionRoleArn')] }
+  end
+
+  # Exactly one PutCanaryRolePolicy statement: Allow, exactly iam:PutRolePolicy
+  # on exactly this environment's canary role, with no Condition key (not even an
+  # empty one). No other statement names iam:PutRolePolicy, and none holds an IAM
+  # write besides iam:PassRole and iam:TagRole. An action that breaks both rules
+  # is reported once. It never raises: a nil policy (no file) is reported as the
+  # file missing, and {} or a policy without the statement as the statement missing.
+  def canary_role_policy(environment, policy = policy(environment))
+    return missing(environment) unless policy.is_a?(Hash)
+
+    found = tag_statements(policy, CANARY_SID)
+    own = found.empty? ? [missing_statement(environment, CANARY_SID)] : canary_statements(environment, found)
+    own + canary_elsewhere(environment, policy)
+  end
+
+  def canary_statements(environment, found)
+    prefix = "#{file(environment)}: #{CANARY_SID}"
+    expected = expected_canary_statement(environment)
+    once = found.size > 1 ? ["#{prefix} occurs #{found.size} times"] : []
+    each = found.flat_map do |statement|
+      statement_scope(environment, prefix, statement, expected) + canary_condition(prefix, statement)
+    end
+    once + each
+  end
+
+  def canary_condition(prefix, statement)
+    return [] unless statement.key?('Condition')
+
+    ["#{prefix} has the Condition #{statement['Condition'].inspect}, expected none"]
+  end
+
+  def canary_elsewhere(environment, policy)
+    statements(policy).reject { |statement| statement['Sid'] == CANARY_SID }.flat_map do |statement|
+      actions(statement).filter_map { |action| canary_elsewhere_problem(environment, statement['Sid'], action) }
+    end
+  end
+
+  def canary_elsewhere_problem(environment, sid, action)
+    prefix = "#{file(environment)}: #{sid} allows"
+    if names_canary_action?(action)
+      "#{prefix} #{action}, only #{CANARY_SID} may allow #{CANARY_ACTION}"
+    elsif iam_write?(action)
+      "#{prefix} the IAM write #{action}, the only IAM writes besides #{CANARY_ACTION} in #{CANARY_SID} " \
+        "are #{IAM_WRITES_BESIDES_CANARY.join(' and ')}"
+    end
+  end
+
+  # An action that allows iam:PutRolePolicy: the action itself, iam:Put*, iam:*, *.
+  def names_canary_action?(action) = File.fnmatch?(action.to_s.downcase, CANARY_ACTION.downcase)
+
+  def iam_write?(action)
+    name = action.to_s.downcase
+    name.start_with?('iam:') && !name.delete_prefix('iam:').start_with?('get', 'list') &&
+      !IAM_WRITES_BESIDES_CANARY.map(&:downcase).include?(name)
   end
 
   # No untag action, no s3:PutBucketTagging (it replaces all tags and has no tag

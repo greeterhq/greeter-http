@@ -68,7 +68,7 @@ subject, its own environment's.
 `infra/terraform/shared/policies/cd-deploy-prod.json` and `cd-deploy-stage.json`
 SHALL each allow a Terraform deploy of `infra/terraform/greeter-http` in one
 environment: reading its resources, updating its Lambda code and configuration,
-tagging with `Service` and `Environment` only, and its own state object and
+tagging, writing its canary role's inline policy, and its own state object and
 lock file.
 `Resource "*"` SHALL be used only for actions with no resource scope (T4),
 `iam:PassRole` only for its own function role (T5), and no delete action but
@@ -82,7 +82,7 @@ its lock file.
 #### Scenario: Lambda updates are limited to its own function
 
 - **WHEN** each CD policy is read
-- **THEN** `lambda:UpdateFunctionCode` and `lambda:UpdateFunctionConfiguration` appear only with exactly its environment's function ARN, and the only other write actions are `iam:PassRole` (T5), its state object actions, the nine tag actions of `TagOwnResources`, `apigateway:PATCH` in `TagApiPatch`, `apigateway:POST` in `TagApi`, and, on exactly its environment's KMS key ARN with the condition `kms:ViaService` `lambda.eu-west-2.amazonaws.com`, `kms:Encrypt` in one statement and `kms:CreateGrant` alone in another that also has `Bool` `kms:GrantIsForAWSResource` `true`
+- **THEN** `lambda:UpdateFunctionCode` and `lambda:UpdateFunctionConfiguration` appear only with exactly its environment's function ARN, and the only other write actions are `iam:PassRole` (T5), `iam:PutRolePolicy` in `PutCanaryRolePolicy`, its state object actions, the nine tag actions of `TagOwnResources`, `apigateway:PATCH` in `TagApiPatch`, `apigateway:POST` in `TagApi`, and, on exactly its environment's KMS key ARN with the condition `kms:ViaService` `lambda.eu-west-2.amazonaws.com`, `kms:Encrypt` in one statement and `kms:CreateGrant` alone in another that also has `Bool` `kms:GrantIsForAWSResource` `true`
 
 #### Scenario: State access is limited to the service state
 
@@ -117,7 +117,12 @@ its lock file.
 #### Scenario: No delete, create or wildcard action is allowed
 
 - **WHEN** each CD policy is read
-- **THEN** no action contains `*`, and no action's name starts with `Create`, `Delete`, `Remove`, `Detach`, `Put`, `Schedule` or `Disable`, except `s3:PutObject` and `s3:DeleteObject` as the state scenario allows and `kms:CreateGrant` as the Lambda scenario allows, and no statement uses `NotAction` or `NotResource`
+- **THEN** no action contains `*`, and no action's name starts with `Create`, `Delete`, `Remove`, `Detach`, `Put`, `Schedule` or `Disable`, except `s3:PutObject` and `s3:DeleteObject` as the state scenario allows, `kms:CreateGrant` as the Lambda scenario allows and `iam:PutRolePolicy` only as the scenario "Role policy writes are limited to its own canary role" allows, and no statement uses `NotAction` or `NotResource`
+
+#### Scenario: Role policy writes are limited to its own canary role
+
+- **WHEN** each CD policy is read
+- **THEN** it has exactly one statement `PutCanaryRolePolicy`, with Effect `Allow`, exactly the action `iam:PutRolePolicy`, exactly one resource, its own environment's canary role ARN (`canary.ExecutionRoleArn` in that environment's inventory), and no `Condition`; no other statement names `iam:PutRolePolicy`; and the only other IAM write actions in the policy are `iam:PassRole` and `iam:TagRole`
 
 ### Requirement: The drift role can only read both environments' resources and service state
 

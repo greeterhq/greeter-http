@@ -1,4 +1,12 @@
 fileignoreconfig:
+- filename: openspec/changes/canary-role-policy-permission/design.md
+  checksum: 0fab76a7dc47f75aeac6693f575a2c30c6a1fdf070bddd20df2c4baed97d0559
+- filename: openspec/changes/canary-role-policy-permission/specs/shared-iam-roles/spec.md
+  checksum: eb2dc870fd30b34de744a82e2ab3f6d8265d4e6905bee2956df88610d8b51169
+- filename: openspec/changes/canary-role-policy-permission/tasks.md
+  checksum: d407a431c0a92e0a7d0f605d29ba2d9b9d25c001881eef60690fe64d67432123
+- filename: openspec/changes/canary-role-policy-permission/proposal.md
+  checksum: 3a5ece637543d709627c0e83c73fdee067752bd60c7a6212b1c716aa6e873373
 - filename: openspec/changes/docs-follow-ups/design.md
   checksum: fe8cf25eb84a63be3386bf736ff8fc91e8180838a2be8c1b2e8898569f806eef
 - filename: openspec/changes/docs-follow-ups/specs/plan-on-pull-request/spec.md
@@ -292,9 +300,9 @@ fileignoreconfig:
 - filename: openspec/changes/deploy-with-terraform/specs/acceptance-gated-release/spec.md
   checksum: c864867f386c1a65b38310ce51f4d18099cfcd4e640b161785a4c7d91f5e79da
 - filename: openspec/specs/shared-iam-roles/spec.md
-  checksum: 819a59d33f81302901e2c5caf0f957244db3f8d46dc287825aa808187a9ffc3d
+  checksum: 5ec7b2db7ccb8527485fc3707953cb518e74734e467044afd4688047806cf190
 - filename: infra/terraform/shared/policies/README.md
-  checksum: ed4af90327b4f29275aa6d358dc2f46f07ea5ba863d0eb65c0546b620c3d713d
+  checksum: b46023bd4f07c19fac819d984674e3feb50c5a4649e45e4dedb92a342aeab6de
 - filename: infra/terraform/shared/variables.tf
   checksum: 86dfd1b6ba002b4d00858966f85d299e439a3ed7fcb3f73c84999c27b73efe1c
 - filename: infra/terraform/shared/policies/cd-deploy-prod.json
@@ -310,9 +318,9 @@ fileignoreconfig:
 - filename: infra/terraform/shared/main.tf
   checksum: 329018a98d2bbbab29e6ed2b39cbc28f25883dfa5d530a5616f8f285336b798e
 - filename: spec/support/cd_deploy_policy_check.rb
-  checksum: aedeecee1d06eff43ab360be78edc4778b145b586f4988f8933eb5972eb68a22
+  checksum: 4d14b091774739bea4560897fd8a79dea00af0e54f2d0344ae988901d2dbc594
 - filename: spec/infra/cd_deploy_policy_spec.rb
-  checksum: dccd898eaf3ed832be673f6b9ef5ffd50f495c4ce0d20d483b75b26bc2d87bc1
+  checksum: 11a810a5a2f81b1094321e6f17298a409d8f58711779772e4d93d9ef7fefcd65
 - filename: spec/infra/terraform_shared_tests_spec.rb
   checksum: 851d02eb3c93b0105179d912fc7127ff131264f508818ae4886392c3ad540bbb
 - filename: infra/terraform/shared/tests/fixtures/t5-passrole-prod-function-role.json
