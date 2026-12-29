@@ -7,13 +7,13 @@ Rego policies in policy/plan deny unsafe table, key, log group and IAM settings 
 
 ### Requirement: Plan policies in policy/plan deny unsafe table, key, log group and IAM settings
 
-`policy/plan/` SHALL hold Rego policies for conftest, each `<name>.rego` with a
-`<name>_test.rego` unit test file. They SHALL deny a table without deletion
-protection, point-in-time recovery or server-side encryption; a KMS key without
-rotation; a log group without positive retention or a `kms_key_id`; an
-identity IAM policy that allows Resource `*` for an action off a fixed
-allowlist, or has an Allow with `NotAction` or `NotResource`. Trust policies
-SHALL NOT be checked.
+`policy/plan/` SHALL hold conftest Rego policies, each with a
+`<name>_test.rego` test. They SHALL deny a table without deletion protection,
+point-in-time recovery or server-side encryption; a KMS key without rotation;
+a log group without positive retention or a `kms_key_id`; an identity IAM
+policy with an Allow of `NotAction` or `NotResource`, or with Resource `*` for
+an action off the allowlist or `cloudwatch:PutMetricData` without a namespace
+condition. Trust policies SHALL NOT be checked.
 
 #### Scenario: Every policy has a unit test file
 
@@ -47,8 +47,13 @@ SHALL NOT be checked.
 
 #### Scenario: The allowlist holds exactly five actions
 
-- **WHEN** a plan holds an Allow statement with Resource `"*"` for each of `xray:PutTraceSegments`, `xray:PutSpans`, `xray:PutSpansForIndexing`, `s3:ListAllMyBuckets` and `cloudwatch:PutMetricData`, and in other runs for each of `xray:PutTelemetryRecords`, `s3:ListBucket`, `cloudwatch:PutMetricAlarm`, `logs:*` and `kms:*`
-- **THEN** the first five runs exit 0 and the other five exit 1 with `iam-wildcard-resource`
+- **WHEN** a plan holds an Allow statement with Resource `"*"` for each of `xray:PutTraceSegments`, `xray:PutSpans`, `xray:PutSpansForIndexing` and `s3:ListAllMyBuckets`, in another run for `cloudwatch:PutMetricData` with the `Condition` `StringEquals` `cloudwatch:namespace` `CloudWatchSynthetics`, in another for `cloudwatch:PutMetricData` with no `Condition`, and in other runs for each of `xray:PutTelemetryRecords`, `s3:ListBucket`, `cloudwatch:PutMetricAlarm`, `logs:*` and `kms:*`
+- **THEN** the first five runs exit 0 and the other six exit 1 with `iam-wildcard-resource`
+
+#### Scenario: PutMetricData on Resource star needs a namespace condition
+
+- **WHEN** a plan holds an Allow statement with Resource `"*"` and the Action `cloudwatch:PutMetricData`, `CLOUDWATCH:putmetricdata` or the list `["s3:ListAllMyBuckets", "cloudwatch:PutMetricData"]`, and, in separate runs, the `Condition` `StringEquals` `cloudwatch:namespace` with the value `CloudWatchSynthetics`, `Custom/App` or `["CloudWatchSynthetics", "Custom/App"]` (also with another key or another operator next to it), and, in other runs, no `Condition`, the value `""`, `[]`, `["Custom/App", ""]`, `["Custom/App", 5]` or `5`, the same value under `StringLike`, under `StringEqualsIgnoreCase`, or under `StringEquals` with another key such as `aws:RequestedRegion`, and a `Condition` that is a string, a list or `null`, with the policy held by `aws_iam_role_policy`, by `aws_iam_policy`, by `aws_iam_user_policy`, by `aws_iam_group_policy` and as `inline_policy` of `aws_iam_role`
+- **THEN** every run with a passing value exits 0 with no failure, every other run exits 1 with exactly one failure, `iam-wildcard-resource: <address of the resource that holds the policy>`, no run raises an error, and no run checks which namespace the value names
 
 #### Scenario: NotAction and NotResource in an Allow are denied
 
@@ -153,7 +158,8 @@ On macOS it SHALL only check that `conftest` is on `PATH`.
 `policy/plan/` SHALL deny, with the rule id `iam-broad-resource`, an Allow
 statement of an identity policy, read from the five carriers of
 `iam-wildcard-resource`, that has a broad Resource string and an Action off the
-allowlist of five actions. A Resource is broad when a wildcard (`*` or `?`)
+allowlist of four actions, or `cloudwatch:PutMetricData` without the namespace
+condition. A Resource is broad when a wildcard (`*` or `?`)
 replaces its service, the start of its resource part, or most of its ARN.
 Exactly `*` is not broad here. One resource SHALL give one message.
 
@@ -179,8 +185,8 @@ Exactly `*` is not broad here. One resource SHALL give one message.
 
 #### Scenario: Only an action off the allowlist makes a broad Resource a denial
 
-- **WHEN** a plan holds a statement with Resource `arn:*` and, in separate runs, the Action `xray:PutSpans`, each of the five allowlisted actions in one list, a statement with `NotAction` and no `Action`, a statement with an `Action` that is a number, and the Resource `["*", "arn:*"]` with the Action `s3:GetObject`
-- **THEN** the first four runs have no `iam-broad-resource` failure, and the last run exits 1 with exactly the two failures `iam-wildcard-resource: <address>` and `iam-broad-resource: <address>`
+- **WHEN** a plan holds a statement with Resource `arn:*` and, in separate runs, the Action `xray:PutSpans`, each of the four allowlisted actions in one list, `cloudwatch:PutMetricData` with the `Condition` `StringEquals` `cloudwatch:namespace` `CloudWatchSynthetics`, `cloudwatch:PutMetricData` with no `Condition`, with the value `""`, with `["Custom/App", ""]` and with the same value under `StringLike`, a statement with `NotAction` and no `Action`, a statement with an `Action` that is a number, and the Resource `["*", "arn:*"]` with the Action `s3:GetObject`
+- **THEN** the first three runs, the `NotAction` run and the number run have no `iam-broad-resource` failure, each of the four runs of `cloudwatch:PutMetricData` without a valid namespace condition exits 1 with exactly `iam-broad-resource: <address>`, and the last run exits 1 with exactly the two failures `iam-wildcard-resource: <address>` and `iam-broad-resource: <address>`
 
 #### Scenario: One resource gives one message
 
@@ -189,7 +195,7 @@ Exactly `*` is not broad here. One resource SHALL give one message.
 
 #### Scenario: The policies of the pinned modules pass
 
-- **WHEN** a plan holds, as `aws_iam_role_policy` documents, the statements of the function policy and of the canary policy of `greeter-infra-modules` at commit `2ea83eaebbbd528d61875803761bb2b8db5983e8`: `dynamodb:GetItem`, `dynamodb:PutItem` and `dynamodb:UpdateItem` on `arn:aws:dynamodb:eu-west-2:111111111111:table/example`, `kms:Decrypt` on `arn:aws:kms:eu-west-2:111111111111:key/example`, the three X-Ray actions on `*`, `s3:PutObject`, `s3:GetObject` and `s3:GetBucketLocation` on `arn:aws:s3:::example-bucket` and `arn:aws:s3:::example-bucket/*`, `s3:ListAllMyBuckets` and `cloudwatch:PutMetricData` on `*`, `logs:CreateLogGroup`, `logs:CreateLogStream` and `logs:PutLogEvents` on `arn:aws:logs:eu-west-2:111111111111:log-group:/aws/lambda/cwsyn-*`, and `kms:GenerateDataKey` and `kms:Decrypt` on the key ARN
+- **WHEN** a plan holds, as `aws_iam_role_policy` documents, the statements of the function policy and of the canary policy of `greeter-infra-modules` at commit `6377b585b18405b632073899bdedde424a66c958` (v0.2.0): `dynamodb:GetItem`, `dynamodb:PutItem` and `dynamodb:UpdateItem` on `arn:aws:dynamodb:eu-west-2:111111111111:table/example`, `kms:Decrypt` on `arn:aws:kms:eu-west-2:111111111111:key/example`, the three X-Ray actions on `*`, `s3:PutObject`, `s3:GetObject` and `s3:GetBucketLocation` on `arn:aws:s3:::example-bucket` and `arn:aws:s3:::example-bucket/*`, `s3:ListAllMyBuckets` alone on `*`, `cloudwatch:PutMetricData` alone on `*` with the `Condition` `StringEquals` `cloudwatch:namespace` `CloudWatchSynthetics`, `logs:CreateLogGroup`, `logs:CreateLogStream` and `logs:PutLogEvents` on `arn:aws:logs:eu-west-2:111111111111:log-group:/aws/lambda/cwsyn-*`, and `kms:GenerateDataKey` and `kms:Decrypt` on the key ARN
 - **THEN** the run exits 0 with no failure
 
 #### Scenario: Only a known document is judged

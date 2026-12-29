@@ -158,7 +158,7 @@ fileignoreconfig:
 - filename: openspec/changes/policy-on-pull-request/tasks.md
   checksum: 4e840b00086c7d49aefcc43dc65c279aeab9bc6dd3523466e14bd89cd79782d9
 - filename: openspec/specs/plan-policies/spec.md
-  checksum: e87706388c3cb5492d58a23567c9f4d609ee0e72918eed3925c6738204644c2e
+  checksum: 044bdec70579d2583e33dd9df4cb9584fee06528a8dd0e9d92d9c26891f84008
 - filename: policy/plan/log_group.rego
   checksum: 563c7b85d3475153f69d344ac73bece9f9a60c68dbe45287fa8e9d7bc66731e7
 - filename: policy/plan/kms.rego
@@ -314,7 +314,7 @@ fileignoreconfig:
 - filename: openspec/changes/deploy-with-terraform/specs/acceptance-gated-release/spec.md
   checksum: c864867f386c1a65b38310ce51f4d18099cfcd4e640b161785a4c7d91f5e79da
 - filename: openspec/specs/shared-iam-roles/spec.md
-  checksum: 5ec7b2db7ccb8527485fc3707953cb518e74734e467044afd4688047806cf190
+  checksum: ff9507d51744c39e774895c51e0514ca4e63360c310b6c65445f5d811c6b453c
 - filename: infra/terraform/shared/policies/README.md
   checksum: b46023bd4f07c19fac819d984674e3feb50c5a4649e45e4dedb92a342aeab6de
 - filename: infra/terraform/shared/variables.tf
@@ -368,7 +368,7 @@ fileignoreconfig:
 - filename: openspec/specs/terraform-cutover/spec.md
   checksum: 4d65d3674dbb9f54f00e860089fe6713240b6abd49db67c7eec71e9b2fcb1bcf
 - filename: openspec/specs/terraform-stack/spec.md
-  checksum: f08d5fea42436b0d6309002b43dbcb5fa6b633f6dd4ffff422b643efe9abd25f
+  checksum: 2dd233e39223a7096bf7ac8fb68224b73275127425b8ac0aa55bd56b619b7ee2
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md

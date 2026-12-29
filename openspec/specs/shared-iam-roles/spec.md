@@ -10,18 +10,18 @@ own environment needs and no more.
 
 ### Requirement: The shared root adopts the GitHub OIDC roles by import
 
-`infra/terraform/shared` SHALL compose the `github-oidc-role` module at commit
-`2ea83eaebbbd528d61875803761bb2b8db5983e8` for `greeter-http-cd-deploy` (the
-prod CD role), a new `greeter-http-cd-stage`, `greeter-http-slo-report`, a new
-`greeter-http-drift` and a new `greeter-http-plan`, keep its state at key
-`greeter-http/shared.tfstate`, and adopt the two live roles and their inline
-policies with one import block each. Each CD role SHALL trust exactly one
-subject, its own environment's.
+`infra/terraform/shared` SHALL compose the `github-oidc-role` module at the
+v0.2.0 commit, set once as the local `module_ref`, for
+`greeter-http-cd-deploy` (the prod CD role), a new `greeter-http-cd-stage`,
+`greeter-http-slo-report`, a new `greeter-http-drift` and a new
+`greeter-http-plan`, keep its state at key `greeter-http/shared.tfstate`, and
+adopt the two live roles and their inline policies with one import block each.
+Each CD role SHALL trust exactly one subject, its own environment's.
 
 #### Scenario: All three roles use the pinned module
 
 - **WHEN** the shared root's `.tf` files are read
-- **THEN** there are exactly five module blocks, `cd_prod_role`, `cd_stage_role`, `slo_report_role`, `drift_role` and `plan_role`, each with source `git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8`, and Terraform and the aws provider have the same constraints as `infra/terraform/greeter-http`
+- **THEN** there are exactly five module blocks, `cd_prod_role`, `cd_stage_role`, `slo_report_role`, `drift_role` and `plan_role`, each with source `git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=${local.module_ref}` and no other `ref`, with, comments ignored, exactly one assignment of `module_ref`, in a `locals` block, whose value is the string literal `6377b585b18405b632073899bdedde424a66c958`, and Terraform and the aws provider have the same constraints as `infra/terraform/greeter-http`
 
 #### Scenario: The shared state has its own key
 

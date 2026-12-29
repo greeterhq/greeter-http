@@ -100,7 +100,7 @@ observability module `error_budget` (one minus the availability objective,
 rounded to six decimal places), `fast_burn_rate` and `slow_burn_rate`, the four
 `*_period` inputs (window minutes times 60) and `latency_p95_threshold_ms`.
 Each value SHALL equal the module's default. Evaluation periods are module
-literals, owned by greeter-infra-modules v0.1.0 and its tests.
+literals, owned by greeter-infra-modules and its tests.
 
 #### Scenario: The root passes the SLO inputs to the observability module
 

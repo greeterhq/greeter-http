@@ -11,7 +11,8 @@ left by the deleted SAM stack, and the checks it passes without AWS access.
 
 `infra/terraform/greeter-http` SHALL compose the modules `kms-key`,
 `dynamodb-counter`, `lambda-http-api` and `observability` from
-`git::https://github.com/greeterhq/greeter-infra-modules.git//modules/<name>?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8`
+`git::https://github.com/greeterhq/greeter-infra-modules.git//modules/<name>?ref=${local.module_ref}`,
+where the one local `module_ref` is the v0.2.0 commit `6377b585b18405b632073899bdedde424a66c958`,
 for one environment, set by `stage.tfvars` or `prod.tfvars`. It SHALL require
 Terraform `~> 1.17` and the modules' provider ranges, and commit
 `.terraform.lock.hcl`.
@@ -19,7 +20,7 @@ Terraform `~> 1.17` and the modules' provider ranges, and commit
 #### Scenario: Modules are pinned to the v0.1.0 commit
 
 - **WHEN** the root's `.tf` files are read
-- **THEN** there are exactly four module blocks, for `kms-key`, `dynamodb-counter`, `lambda-http-api` and `observability`, and each source is the greeter-infra-modules git URL with `?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8`
+- **THEN** there are exactly four module blocks, for `kms-key`, `dynamodb-counter`, `lambda-http-api` and `observability`, each source is the greeter-infra-modules git URL of its module ending in `?ref=${local.module_ref}` and holds no other `ref`, and, with comments ignored, there is exactly one assignment of `module_ref`, in a `locals` block, whose value is the string literal `6377b585b18405b632073899bdedde424a66c958`
 
 #### Scenario: Terraform and provider versions are constrained
 
