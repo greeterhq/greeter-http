@@ -164,9 +164,9 @@ fileignoreconfig:
 - filename: bin/install-conftest
   checksum: c6e0d7402defe07ffd4931c14e51969a8fae07d1c840933ff888e06435eaae52
 - filename: spec/policy/plan_policy_spec.rb
-  checksum: 17632eae52d56d3f56f1bae0134364a0fd173908fafa2eba3ccb931bc3b68a6d
+  checksum: 6a99745d3b443f4186e914a32275a97965dbac4fb5c38f5b3b8545fce88b232e
 - filename: policy/plan/iam_test.rego
-  checksum: c72144cece7affd35208c9e3f48e9edb324dfe5e88ff21b0292b8ddb45733a98
+  checksum: 86f88a253d84f898183f71c61ab8efb03a3ccd1b4382c6254d35b70bd837107b
 - filename: spec/support/policy_plan.rb
   checksum: 0a31cf1198a2ca9819ec01e56cb523ae53d51952cb0fd52b619dd6972bffc3ff
 - filename: spec/bin/tf_check_policy_spec.rb
@@ -352,7 +352,7 @@ fileignoreconfig:
 - filename: infra/terraform/shared/tests/fixtures/t5-passrole-stage-function-role.json
   checksum: 9bd9b66fc8ed3060f2a857f13c3e5ee07a2a330a913c1b82d7dbf48a8165c41c
 - filename: spec/infra/terraform_shared_root_spec.rb
-  checksum: ae2a189e30b707f1f1a77d9c756024472b850e44e5f102b52f760e59b33e04b9
+  checksum: 119fc9367937f94ed1ad58edac9300adae75d7eb54579db0e1014c572cc59eda
 - filename: openspec/changes/adopt-shared-roles/design.md
   checksum: 7c0aecf1f1895bc77b27135e869a64868d4369815fb6f539941e1504d069e65c
 - filename: openspec/changes/adopt-shared-roles/tasks.md
@@ -422,7 +422,7 @@ fileignoreconfig:
 - filename: spec/bin/tf_plan_check_spec.rb
   checksum: 7923b63dfd62f41961507e96e29d670e3e4c27e6b0b5d612d01331865c98314f
 - filename: spec/infra/terraform_root_spec.rb
-  checksum: 6e39160664d2d376f2360ea6ed338899a90157dbaeec7736cbd6d888b649c682
+  checksum: 6be61aae20a2cafb444096ae4cff6059329c5ed2399773e062be9d72d8861f8c
 - filename: infra/terraform/greeter-http/tests/each-tfvars-file-selects-one-environment.tftest.hcl
   checksum: ec5674a2f1202657b3ea0be25a77718b02e01e91042ed6ac797b866773407d0e
 - filename: openspec/changes/adopt-terraform/tasks.md

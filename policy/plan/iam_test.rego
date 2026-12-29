@@ -53,6 +53,52 @@ allow(action, resource) := {"Effect": "Allow", "Action": action, "Resource": res
 
 message(id) := sprintf("%s: %s", [id, address])
 
+# --- the namespace condition (adopt-infra-modules-v0-2-0) ------------------------
+# Scenario "PutMetricData on Resource star needs a namespace condition" of the
+# plan-policies requirement "Plan policies in policy/plan deny unsafe table, key,
+# log group and IAM settings", and the scenario "Only an action off the allowlist
+# makes a broad Resource a denial".
+
+namespace_condition(value) := {"StringEquals": {"cloudwatch:namespace": value}}
+
+with_condition(action, resource, condition) := object.union(allow(action, resource), {"Condition": condition})
+
+# Each passes: a string, a list, an extra key, an extra operator.
+passing_conditions := [
+	namespace_condition("CloudWatchSynthetics"),
+	namespace_condition("Custom/App"),
+	namespace_condition(["CloudWatchSynthetics", "Custom/App"]),
+	{"StringEquals": {"cloudwatch:namespace": "CloudWatchSynthetics", "aws:RequestedRegion": "eu-west-2"}},
+	{
+		"StringEquals": {"cloudwatch:namespace": "CloudWatchSynthetics"},
+		"StringLike": {"aws:UserAgent": "example*"},
+	},
+]
+
+# Each is denied: an empty or malformed value, another operator, another key, a
+# Condition that is not an object.
+denied_conditions := [
+	namespace_condition(""),
+	namespace_condition([]),
+	namespace_condition(["Custom/App", ""]),
+	namespace_condition(["Custom/App", 5]),
+	namespace_condition(5),
+	namespace_condition(null),
+	{"StringLike": {"cloudwatch:namespace": "CloudWatchSynthetics"}},
+	{"StringEqualsIgnoreCase": {"cloudwatch:namespace": "CloudWatchSynthetics"}},
+	{"StringEqualsIfExists": {"cloudwatch:namespace": "CloudWatchSynthetics"}},
+	{"StringEquals": {"aws:RequestedRegion": "CloudWatchSynthetics"}},
+	{"StringEquals": "CloudWatchSynthetics"},
+	{},
+	"CloudWatchSynthetics",
+	["CloudWatchSynthetics"],
+	null,
+]
+
+ok_condition := namespace_condition("CloudWatchSynthetics")
+
+put_metric_data := "cloudwatch:PutMetricData"
+
 # --- iam-wildcard-resource: denied -----------------------------------------------
 
 test_a_wildcard_on_an_action_off_the_allowlist_is_denied_on_every_carrier if {
@@ -144,8 +190,8 @@ test_an_allow_on_a_specific_arn_passes_for_any_action if {
 	}
 }
 
-test_each_of_the_five_allowlisted_actions_passes_on_a_wildcard if {
-	every action in ["xray:PutTraceSegments", "xray:PutSpans", "xray:PutSpansForIndexing", "s3:ListAllMyBuckets", "cloudwatch:PutMetricData"] {
+test_each_of_the_four_allowlisted_actions_passes_on_a_wildcard if {
+	every action in ["xray:PutTraceSegments", "xray:PutSpans", "xray:PutSpansForIndexing", "s3:ListAllMyBuckets"] {
 		every kind in kinds {
 			count(main.deny) == 0 with input as plan_of(kind, doc([allow(action, "*")]))
 		}
@@ -157,6 +203,167 @@ test_each_of_five_other_actions_is_denied_on_a_wildcard if {
 		every kind in kinds {
 			main.deny == {message("iam-wildcard-resource")} with input as plan_of(kind, doc([allow(action, "*")]))
 		}
+	}
+}
+
+# --- iam-wildcard-resource: PutMetricData needs the namespace condition ----------
+
+test_putmetricdata_with_a_namespace_condition_passes_on_every_carrier if {
+	every condition in passing_conditions {
+		every kind in kinds {
+			policy := doc([with_condition(put_metric_data, "*", condition)])
+			count(main.deny) == 0 with input as plan_of(kind, policy)
+		}
+	}
+}
+
+test_putmetricdata_in_another_letter_case_with_the_condition_passes if {
+	every action in ["CLOUDWATCH:putmetricdata", "cloudwatch:putmetricdata"] {
+		every kind in kinds {
+			policy := doc([with_condition(action, "*", ok_condition)])
+			count(main.deny) == 0 with input as plan_of(kind, policy)
+		}
+	}
+}
+
+test_putmetricdata_in_a_list_with_listallmybuckets_and_the_condition_passes if {
+	every kind in kinds {
+		policy := doc([with_condition(["s3:ListAllMyBuckets", put_metric_data], "*", ok_condition)])
+		count(main.deny) == 0 with input as plan_of(kind, policy)
+	}
+}
+
+test_putmetricdata_with_no_condition_is_denied_on_every_carrier if {
+	every kind in kinds {
+		main.deny == {message("iam-wildcard-resource")} with input as plan_of(kind, doc([allow(put_metric_data, "*")]))
+	}
+}
+
+test_putmetricdata_with_a_denied_condition_is_denied_on_every_carrier if {
+	every condition in denied_conditions {
+		every kind in kinds {
+			policy := doc([with_condition(put_metric_data, "*", condition)])
+			main.deny == {message("iam-wildcard-resource")} with input as plan_of(kind, policy)
+		}
+	}
+}
+
+test_putmetricdata_in_another_letter_case_without_the_condition_is_denied if {
+	every action in ["CLOUDWATCH:putmetricdata", "cloudwatch:putmetricdata"] {
+		every kind in kinds {
+			main.deny == {message("iam-wildcard-resource")} with input as plan_of(kind, doc([allow(action, "*")]))
+		}
+	}
+}
+
+test_putmetricdata_in_a_list_with_listallmybuckets_without_the_condition_is_denied if {
+	every kind in kinds {
+		policy := doc([allow(["s3:ListAllMyBuckets", put_metric_data], "*")])
+		main.deny == {message("iam-wildcard-resource")} with input as plan_of(kind, policy)
+	}
+}
+
+test_two_putmetricdata_statements_one_without_the_condition_give_one_message if {
+	every kind in kinds {
+		with_it := with_condition(put_metric_data, "*", ok_condition)
+		without_it := allow(put_metric_data, "*")
+		main.deny == {message("iam-wildcard-resource")} with input as plan_of(kind, doc([with_it, without_it]))
+		main.deny == {message("iam-wildcard-resource")} with input as plan_of(kind, doc([without_it, with_it]))
+	}
+}
+
+test_cloudwatch_star_with_the_namespace_condition_is_denied if {
+	every action in ["cloudwatch:*", "cloudwatch:PutMetric*", ["cloudwatch:PutMetricData", "cloudwatch:*"]] {
+		every kind in kinds {
+			policy := doc([with_condition(action, "*", ok_condition)])
+			main.deny == {message("iam-wildcard-resource")} with input as plan_of(kind, policy)
+		}
+	}
+}
+
+test_the_condition_does_not_excuse_another_action_in_the_statement if {
+	every kind in kinds {
+		policy := doc([with_condition([put_metric_data, "s3:GetObject"], "*", ok_condition)])
+		main.deny == {message("iam-wildcard-resource")} with input as plan_of(kind, policy)
+	}
+}
+
+test_a_deny_statement_for_putmetricdata_on_a_wildcard_passes if {
+	every kind in kinds {
+		policy := doc([{"Effect": "Deny", "Action": put_metric_data, "Resource": "*"}])
+		count(main.deny) == 0 with input as plan_of(kind, policy)
+	}
+}
+
+test_the_wildcard_denial_message_holds_no_condition_and_no_namespace if {
+	policy := doc([with_condition(put_metric_data, "*", namespace_condition(""))])
+	denied := denied_with("role_policy", policy)
+	denied == {message("iam-wildcard-resource")}
+	every text in denied {
+		not contains(text, "namespace")
+		not contains(text, "Condition")
+	}
+}
+
+# --- iam-broad-resource: PutMetricData needs the namespace condition -------------
+
+test_putmetricdata_with_a_namespace_condition_on_a_broad_resource_passes if {
+	every resource in ["arn:*", "arn:aws:s3:::*"] {
+		every condition in passing_conditions {
+			every kind in kinds {
+				policy := doc([with_condition(put_metric_data, resource, condition)])
+				count(main.deny) == 0 with input as plan_of(kind, policy)
+			}
+		}
+	}
+}
+
+test_putmetricdata_without_a_valid_condition_on_a_broad_resource_is_denied if {
+	every resource in ["arn:*", "arn:aws:s3:::*"] {
+		every kind in kinds {
+			main.deny == {message("iam-broad-resource")} with input as plan_of(kind, doc([allow(put_metric_data, resource)]))
+			every condition in denied_conditions {
+				policy := doc([with_condition(put_metric_data, resource, condition)])
+				main.deny == {message("iam-broad-resource")} with input as plan_of(kind, policy)
+			}
+		}
+	}
+}
+
+test_putmetricdata_with_two_statements_on_a_broad_resource_one_without_the_condition_gives_one_message if {
+	every kind in kinds {
+		with_it := with_condition(put_metric_data, "arn:*", ok_condition)
+		without_it := allow(put_metric_data, "arn:*")
+		main.deny == {message("iam-broad-resource")} with input as plan_of(kind, doc([with_it, without_it]))
+	}
+}
+
+test_cloudwatch_star_with_the_namespace_condition_on_a_broad_resource_is_denied if {
+	every kind in kinds {
+		policy := doc([with_condition("cloudwatch:*", "arn:*", ok_condition)])
+		main.deny == {message("iam-broad-resource")} with input as plan_of(kind, policy)
+	}
+}
+
+test_putmetricdata_without_the_condition_on_star_and_a_broad_resource_gives_both_denials if {
+	every kind in kinds {
+		policy := doc([allow(put_metric_data, ["*", "arn:*"])])
+		main.deny == {message("iam-wildcard-resource"), message("iam-broad-resource")} with input as plan_of(kind, policy)
+	}
+}
+
+test_putmetricdata_with_the_condition_on_star_and_a_broad_resource_gives_no_denial if {
+	every kind in kinds {
+		policy := doc([with_condition(put_metric_data, ["*", "arn:*"], ok_condition)])
+		count(main.deny) == 0 with input as plan_of(kind, policy)
+	}
+}
+
+test_the_four_actions_and_the_conditioned_putmetricdata_on_a_broad_resource_pass if {
+	actions := ["xray:PutTraceSegments", "xray:PutSpans", "xray:PutSpansForIndexing", "s3:ListAllMyBuckets"]
+	every kind in kinds {
+		policy := doc([allow(actions, "arn:*"), with_condition(put_metric_data, "arn:*", ok_condition)])
+		count(main.deny) == 0 with input as plan_of(kind, policy)
 	}
 }
 
@@ -299,8 +506,8 @@ test_an_allowlisted_action_on_a_broad_resource_passes if {
 	}
 }
 
-test_the_five_allowlisted_actions_in_one_list_on_a_broad_resource_pass if {
-	actions := ["xray:PutTraceSegments", "xray:PutSpans", "xray:PutSpansForIndexing", "s3:ListAllMyBuckets", "cloudwatch:PutMetricData"]
+test_the_four_allowlisted_actions_in_one_list_on_a_broad_resource_pass if {
+	actions := ["xray:PutTraceSegments", "xray:PutSpans", "xray:PutSpansForIndexing", "s3:ListAllMyBuckets"]
 	every kind in kinds {
 		count(main.deny) == 0 with input as plan_of(kind, doc([allow(actions, "arn:*")]))
 	}
@@ -348,8 +555,10 @@ test_the_broad_message_holds_no_resource_and_no_action if {
 	}
 }
 
-# The function policy and the canary policy of greeter-infra-modules at
-# 2ea83eaebbbd528d61875803761bb2b8db5983e8.
+# The function policy (unchanged since v0.1.0) and the canary policy of
+# greeter-infra-modules at 6377b585b18405b632073899bdedde424a66c958 (v0.2.0),
+# as modules/observability/main.tf writes them: ListAllMyBuckets alone, then
+# PutMetricData alone under the namespace condition.
 function_statements := [
 	allow(["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], "arn:aws:dynamodb:eu-west-2:111111111111:table/example"),
 	allow("kms:Decrypt", "arn:aws:kms:eu-west-2:111111111111:key/example"),
@@ -358,7 +567,8 @@ function_statements := [
 
 canary_statements := [
 	allow(["s3:PutObject", "s3:GetObject", "s3:GetBucketLocation"], ["arn:aws:s3:::example-bucket", "arn:aws:s3:::example-bucket/*"]),
-	allow(["s3:ListAllMyBuckets", "cloudwatch:PutMetricData"], "*"),
+	allow(["s3:ListAllMyBuckets"], "*"),
+	with_condition(["cloudwatch:PutMetricData"], "*", namespace_condition("CloudWatchSynthetics")),
 	allow(
 		["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
 		"arn:aws:logs:eu-west-2:111111111111:log-group:/aws/lambda/cwsyn-*",

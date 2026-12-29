@@ -15,10 +15,13 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
   let(:tf_files) { Dir[File.join(tf_root, '*.tf')] }
   let(:tf_text) { tf_files.map { |path| File.read(path) }.join("\n") }
   let(:tfvars_path) { File.join(tf_root, 'shared.tfvars') }
+  let(:module_sha) { '6377b585b18405b632073899bdedde424a66c958' }
+  let(:old_module_sha) { '2ea83eaebbbd528d61875803761bb2b8db5983e8' }
   let(:module_source) do
     'git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role' \
-      '?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8'
+      '?ref=${local.module_ref}'
   end
+  let(:module_labels) { %w[cd_prod_role cd_stage_role slo_report_role drift_role plan_role] }
 
   def inventory(name)
     JSON.parse(File.read(File.join(repo_root, 'infra', 'terraform', 'inventory', "#{name}.json")))
@@ -92,6 +95,77 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
     [attribute(terraform, 'required_version'), aws]
   end
 
+  # --- module_ref (adopt-infra-modules-v0-2-0 design.md D1, D9) ------------------
+  # The helpers take the text as an argument and return the list of problems.
+  # None of them raises for an empty text, a module with no source or a locals
+  # block with no module_ref.
+  SHARED_MODULE_REF_ASSIGNMENT = /^[ \t]*module_ref[ \t]*=[ \t]*(.*?)[ \t]*$/
+
+  # The index where a comment starts in a line: # or //, outside a string.
+  def comment_start(line)
+    in_string = false
+    escaped = false
+    line.each_char.with_index do |char, index|
+      if in_string
+        in_string = false if char == '"' && !escaped
+        escaped = char == '\\' && !escaped
+      elsif char == '"'
+        in_string = true
+      elsif char == '#' || line[index, 2] == '//'
+        return index
+      end
+    end
+    nil
+  end
+
+  def code_without_comments(text)
+    text.lines.map { |line| line.chomp.then { |code| code[0, comment_start(code) || code.length] } }.join("\n")
+  end
+
+  def module_source_problem(label, source)
+    return %(module "#{label}" has no source) if source.nil?
+    return nil if source == module_source
+
+    %(module "#{label}": source is "#{source}", expected "#{module_source}")
+  end
+
+  def module_label_problems(labels)
+    missing = module_labels - labels
+    surplus = labels.tally.flat_map { |label, count| [label] * (count - (module_labels.include?(label) ? 1 : 0)) }
+    missing.map { |label| %(no module block "#{label}") } +
+      surplus.map { |label| %(unexpected module block "#{label}", not one of the five or a second one) }
+  end
+
+  def module_block_problems(code)
+    modules = blocks(code, 'module').map do |header, body|
+      [header[/module\s+"([^"]*)"/, 1].to_s, attribute(body, 'source')&.delete('"')]
+    end
+    modules.filter_map { |label, source| module_source_problem(label, source) } +
+      module_label_problems(modules.map(&:first))
+  end
+
+  def module_ref_value_problem(raw)
+    return %(module_ref is #{raw.inspect}, not a string literal) unless raw.match?(/\A"[^"]*"\z/)
+
+    value = raw.delete('"')
+    value == module_sha ? nil : %(module_ref is "#{value}", expected "#{module_sha}")
+  end
+
+  def module_ref_assignment_problems(code)
+    values = code.scan(SHARED_MODULE_REF_ASSIGNMENT).flatten
+    in_locals = blocks(code, 'locals').sum { |_header, body| body.scan(SHARED_MODULE_REF_ASSIGNMENT).size }
+    problems = []
+    problems << 'there is no assignment of module_ref' if values.empty?
+    problems << "there are #{values.size} assignments of module_ref, expected one" if values.size > 1
+    problems << 'module_ref is assigned outside a locals block' if values.size == 1 && in_locals.zero?
+    problems + values.filter_map { |raw| module_ref_value_problem(raw) }
+  end
+
+  def module_ref_problems(text)
+    code = code_without_comments(text)
+    module_block_problems(code) + module_ref_assignment_problems(code)
+  end
+
   # The scenario keeps its adopt-shared-roles heading; detect-drift adds
   # drift_role and plan-on-pull-request adds plan_role, so there are five
   # module blocks.
@@ -99,13 +173,7 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
      requirement: 'the-shared-root-adopts-the-github-oidc-roles-by-import',
      scenario: 'all-three-roles-use-the-pinned-module' do
     expect_root_files
-    sources = blocks(tf_text, 'module').to_h do |header, body|
-      [header[/module\s+"([^"]+)"/, 1], attribute(body, 'source').to_s.delete('"')]
-    end
-
-    expect(sources).to eq('cd_prod_role' => module_source, 'cd_stage_role' => module_source,
-                          'slo_report_role' => module_source, 'drift_role' => module_source,
-                          'plan_role' => module_source)
+    expect(module_ref_problems(tf_text)).to eq([])
     service = Dir[File.join(service_root, '*.tf')].map { |path| File.read(path) }.join("\n")
     expect(constraints(tf_text)).to eq(constraints(service))
     expect(constraints(tf_text)).to all(be_a(String))
@@ -214,6 +282,119 @@ RSpec.describe 'Terraform root infra/terraform/shared' do
       expected = inventory("greeter-http-#{environment}").fetch('function').fetch('Role')
       expect(values["cd_#{environment}_function_role_arn"]).to eq(expected),
                                                                 "cd_#{environment}_function_role_arn"
+    end
+  end
+
+  # The module_ref failure path: each example changes one thing in a fresh copy
+  # of the expected text. They carry no tag, because they verify no scenario.
+  describe 'the module_ref failure path, on text copies' do
+    let(:expected_text) do
+      modules = module_labels.map do |label|
+        "module \"#{label}\" {\n  source = \"#{module_source}\"\n  role_name = var.#{label}_name\n}\n"
+      end
+      <<~HCL + modules.join("\n")
+        # module_ref names the module version once.
+        // module_ref = "#{old_module_sha}"
+        # module_ref = "#{old_module_sha}"
+        locals {
+          module_ref = "#{module_sha}" # v0.2.0
+        }
+
+      HCL
+    end
+
+    def swapped(text, from, to)
+      raise ArgumentError, "#{from.inspect} is not found once" unless text.scan(from).size == 1
+
+      text.sub(from) { to }
+    end
+
+    def assignment_line = %(  module_ref = "#{module_sha}" # v0.2.0)
+
+    def with_assignment(value) = swapped(expected_text, assignment_line, "  module_ref = #{value}")
+
+    it 'reports nothing for the expected text, with comments that hold module_ref and a trailing comment' do
+      expect(module_ref_problems(expected_text)).to eq([])
+      trailing = swapped(expected_text, '# v0.2.0', '// v0.2.0')
+      expect(module_ref_problems(trailing)).to eq([])
+    end
+
+    it 'does not raise for an empty text, and reports what is missing' do
+      problems = module_ref_problems('')
+
+      expect(problems).to include('there is no assignment of module_ref')
+      expect(problems).to include(a_string_including('"cd_prod_role"'), a_string_including('"plan_role"'))
+    end
+
+    it 'does not raise for a module with no source, and names the module' do
+      text = swapped(expected_text, %(module "drift_role" {\n  source = "#{module_source}"\n),
+%(module "drift_role" {\n))
+
+      expect(module_ref_problems(text)).to include('module "drift_role" has no source')
+    end
+
+    it 'reports a locals block with no module_ref' do
+      text = with_assignment('1').sub('module_ref = 1', 'other = 1')
+
+      expect(module_ref_problems(text)).to contain_exactly('there is no assignment of module_ref')
+    end
+
+    it 'reports a commented module_ref and no assignment' do
+      text = swapped(expected_text, assignment_line, %(  # module_ref = "#{module_sha}"))
+
+      expect(module_ref_problems(text)).to contain_exactly('there is no assignment of module_ref')
+    end
+
+    it 'reports a second module_ref in another locals block' do
+      text = "#{expected_text}\nlocals {\n  module_ref = \"#{module_sha}\"\n}\n"
+
+      expect(module_ref_problems(text)).to contain_exactly('there are 2 assignments of module_ref, expected one')
+    end
+
+    it 'reports module_ref assigned outside a locals block' do
+      text = swapped(expected_text, "locals {\n", %(variable "x" {\n))
+
+      expect(module_ref_problems(text)).to contain_exactly('module_ref is assigned outside a locals block')
+    end
+
+    it 'reports a literal ref in one source, naming only that module' do
+      literal = module_source.sub('${local.module_ref}', module_sha)
+      text = swapped(expected_text, %(module "plan_role" {\n  source = "#{module_source}"),
+%(module "plan_role" {\n  source = "#{literal}"))
+
+      expect(module_ref_problems(text)).to contain_exactly(a_string_including('module "plan_role": source is'))
+    end
+
+    it 'reports a source that uses another local' do
+      other = module_source.sub('module_ref', 'other')
+      text = swapped(expected_text, %(module "cd_stage_role" {\n  source = "#{module_source}"),
+%(module "cd_stage_role" {\n  source = "#{other}"))
+
+      expect(module_ref_problems(text)).to contain_exactly(a_string_including('module "cd_stage_role": source is'))
+    end
+
+    it 'reports the v0.1.0 commit as the value' do
+      expect(module_ref_problems(with_assignment(%("#{old_module_sha}"))))
+        .to contain_exactly(%(module_ref is "#{old_module_sha}", expected "#{module_sha}"))
+    end
+
+    it 'reports a short value, an upper-case value and a value that is wrong in one character' do
+      one_off = "#{module_sha[0...-1]}#{module_sha[-1] == '8' ? '9' : '8'}"
+      [module_sha[0...-1], module_sha.upcase, one_off].each do |value|
+        expect(module_ref_problems(with_assignment(%("#{value}"))))
+          .to contain_exactly(%(module_ref is "#{value}", expected "#{module_sha}"))
+      end
+    end
+
+    it 'reports a value that is not a string literal' do
+      expect(module_ref_problems(with_assignment('var.module_ref')))
+        .to contain_exactly('module_ref is "var.module_ref", not a string literal')
+    end
+
+    it 'reports a sixth module block' do
+      text = "#{expected_text}\nmodule \"extra_role\" {\n  source = \"#{module_source}\"\n}\n"
+
+      expect(module_ref_problems(text)).to contain_exactly(a_string_including('unexpected module block "extra_role"'))
     end
   end
 end

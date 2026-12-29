@@ -21,7 +21,7 @@ Files: `spec/infra/terraform_root_spec.rb`, `spec/infra/terraform_shared_root_sp
 (design.md, "Test plan"). Every existing example keeps its `requirement:` and
 `scenario:` slugs. `spec/support/policy_plan.rb` does not change.
 
-- [ ] 1.1 In `spec/infra/terraform_root_spec.rb`: set `module_sha` to
+- [x] 1.1 In `spec/infra/terraform_root_spec.rb`: set `module_sha` to
   `6377b585b18405b632073899bdedde424a66c958`. Add a spec-local method
   `module_ref_problems(text)` that removes comment lines first and returns one message
   per problem: a module source that is not exactly
@@ -37,11 +37,11 @@ Files: `spec/infra/terraform_root_spec.rb`, `spec/infra/terraform_shared_root_sp
   the v0.1.0 commit as the value; a short value; an upper-case value; a value from a
   variable; a fifth module block. Add one example that the expected text, with a
   trailing `# v0.2.0` and a comment that holds `module_ref`, has no problem.
-- [ ] 1.2 Do the same in `spec/infra/terraform_shared_root_spec.rb` for five module blocks
+- [x] 1.2 Do the same in `spec/infra/terraform_shared_root_spec.rb` for five module blocks
   (`cd_prod_role`, `cd_stage_role`, `slo_report_role`, `drift_role`, `plan_role`) with the
   `github-oidc-role` source; `module_source` ends in `?ref=${local.module_ref}`. The
   example that locks only the aws provider keeps its tags and does not change.
-- [ ] 1.3 In `policy/plan/iam_test.rego`: change the five-action test to four allowlisted
+- [x] 1.3 In `policy/plan/iam_test.rego`: change the five-action test to four allowlisted
   actions, and keep the five-other-actions test. Add tests, on all five carriers, for
   `cloudwatch:PutMetricData` on `"*"` with each passing value (a string, a list, extra key
   next to it, another operator next to it, the action in another letter case, the action in
@@ -54,7 +54,7 @@ Files: `spec/infra/terraform_root_spec.rb`, `spec/infra/terraform_shared_root_sp
   `StringEquals` `cloudwatch:namespace` `CloudWatchSynthetics`) and their comment by the
   v0.2.0 commit. Replace the test of the five allowlisted actions in one list on a broad
   Resource by the four actions plus the conditioned `PutMetricData`.
-- [ ] 1.4 In `spec/policy/plan_policy_spec.rb`: rewrite the example of
+- [x] 1.4 In `spec/policy/plan_policy_spec.rb`: rewrite the example of
   `the-allowlist-holds-exactly-five-actions` (four pass, the conditioned `PutMetricData`
   passes, the unconditioned one and the five other actions are denied). Add one example
   tagged `scenario: 'putmetricdata-on-resource-star-needs-a-namespace-condition'` with the
@@ -64,13 +64,13 @@ Files: `spec/infra/terraform_root_spec.rb`, `spec/infra/terraform_shared_root_sp
   `only-an-action-off-the-allowlist-makes-a-broad-resource-a-denial` as the scenario now
   says. Change `canary_statements` and its comment to v0.2.0 and the commit
   `6377b585b18405b632073899bdedde424a66c958`.
-- [ ] 1.5 In the three `.tftest.hcl` files, drop the version from the comment:
+- [x] 1.5 In the three `.tftest.hcl` files, drop the version from the comment:
   "owned by greeter-infra-modules v0.1.0 and its tests" becomes "owned by
   greeter-infra-modules and its tests"; "the module's own tests at greeter-infra-modules
   v0.1.0" becomes "the module's own tests in greeter-infra-modules"; "The defaults of the
   observability module at greeter-infra-modules v0.1.0" becomes "The defaults of the
   observability module of greeter-infra-modules". Change nothing else in them.
-- [ ] 1.6 Run `bundle exec rubocop spec/` (no offenses), `bundle exec rspec
+- [x] 1.6 Run `bundle exec rubocop spec/` (no offenses), `bundle exec rspec
   spec/infra/terraform_root_spec.rb spec/infra/terraform_shared_root_spec.rb`,
   `GREETER_TERRAFORM_TESTS=1 bundle exec rspec spec/policy/plan_policy_spec.rb` and
   `conftest verify --policy policy/plan`, each output in a file. Verify exactly the red

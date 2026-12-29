@@ -5,7 +5,7 @@
 #   terraform test -var-file=stage.tfvars -filter=tests/each-slo-input-equals-the-module-default.tftest.hcl
 #   terraform test -var-file=prod.tfvars  -filter=tests/each-slo-input-equals-the-module-default.tftest.hcl
 #
-# The defaults of the observability module at greeter-infra-modules v0.1.0,
+# The defaults of the observability module of greeter-infra-modules,
 # which the live alarms already have. While every passed value equals its
 # default, a plan shows no alarm or dashboard change; a change to an SLO in
 # docs/slos.yaml fails here first and needs a reviewed change to this test
