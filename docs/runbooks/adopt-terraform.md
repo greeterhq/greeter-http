@@ -316,9 +316,9 @@ no longer accepts a stage token.
 Applies a change to `policies/cd-deploy-stage.json` or `cd-deploy-prod.json`.
 The current example is change `canary-role-policy-permission`, which gives each
 CD role the statement `PutCanaryRolePolicy`: `iam:PutRolePolicy` on its own
-environment's canary role only. The change that moves `greeter-http` to
-greeter-infra-modules v0.2.0 updates the canary role's inline policy in place,
-and needs it. An earlier example is change `tag-permissions`, which gave each
+environment's canary role only. The move of `greeter-http` to
+greeter-infra-modules v0.2.0 needed it, because that move updates the canary
+role's inline policy in place. An earlier example is change `tag-permissions`, which gave each
 CD role the statements `TagOwnResources`, `TagApiPatch` and `TagApi`, so that
 it can write the tags `Service` and `Environment` on its own environment's
 resources. A Terraform change that writes those resource tags needs that apply
@@ -333,9 +333,9 @@ plan by eye. `TFS` is as in "Adopt the shared roles", and every file is under
 
 A Terraform change that needs a new CD permission must not merge before the
 policy apply has succeeded (step 3), because its own apply would fail with
-`AccessDenied`. In particular, the change that moves `greeter-http` to
-greeter-infra-modules v0.2.0 must not merge before the apply in step 3
-succeeds.
+`AccessDenied`. For example, the move of `greeter-http` to
+greeter-infra-modules v0.2.0 merged only after the apply in step 3 had
+succeeded.
 
 1. Plan from main: after the change has merged, check out `main`, then
    `TFS init -reconfigure -backend-config=backend/shared.hcl` and
@@ -912,7 +912,11 @@ changes only `policy/` runs no plan, and `conftest verify` in the
 
 How to fix each rule. The fix is in this repository unless the sentence says
 that a module has no input for it. The module inputs below were read at tag
-`v0.1.0` of `greeter-infra-modules`.
+`v0.2.0` of `greeter-infra-modules`, after a check that no `variables.tf`
+changed between `v0.1.0` and `v0.2.0`:
+`git -C ../greeter-infra-modules diff v0.1.0 v0.2.0 -- modules` shows no
+`variables.tf`. Make the same check before you rely on this list for a later
+version.
 
 - `dynamodb-deletion-protection`: set `table_deletion_protection` to `true` in
   the tfvars file of the environment, which feeds `deletion_protection_enabled`
@@ -935,11 +939,15 @@ that a module has no input for it. The module inputs below were read at tag
 - `iam-wildcard-resource`: name the resource in the statement, or, when the
   action has no resource type, add the action to the allowlist in
   `policy/plan/iam.rego` in a policy pull request with the reason, and read the
-  allowed actions there.
+  allowed actions there. `cloudwatch:PutMetricData` is not on the allowlist. It
+  needs `Resource "*"`, so on `"*"` it passes only with a `Condition` of
+  `StringEquals` on `cloudwatch:namespace` with a non-empty value.
 - `iam-broad-resource`: name the service and the resource in the statement
   instead of a wildcard such as `arn:aws:s3:::*`, or, when the action takes no
   resource type, ask in a policy pull request for the allowlist in
-  `policy/plan/iam.rego` to grow.
+  `policy/plan/iam.rego` to grow. `cloudwatch:PutMetricData` is not on the
+  allowlist: it needs a `Condition` of `StringEquals` on `cloudwatch:namespace`
+  with a non-empty value, also on a broad resource.
 - `iam-not-action-or-resource`: replace `NotAction` or `NotResource` in the
   Allow statement with an explicit `Action` and `Resource`; the modules
   `lambda-http-api` and `observability` build their statements inside the module
@@ -949,6 +957,35 @@ that a module has no input for it. The module inputs below were read at tag
   `IAMFullAccess` from `function_managed_policy_arns` in the tfvars file of the
   environment, which feeds `managed_policy_arns` of the module
   `lambda-http-api`, and attach a narrower policy.
+
+Move to a later module version. Each root names the version once, in the line
+`module_ref = "<commit>" # <tag>` of its own `locals` block: one line in
+`infra/terraform/greeter-http/main.tf` and one in `infra/terraform/shared/main.tf`.
+Take the commit with `git -C ../greeter-infra-modules rev-parse <tag>^{commit}`.
+Before you change the lines, read
+`git -C ../greeter-infra-modules diff <old tag> <new tag> -- modules` and check
+the inputs and outputs. Change both lines in one pull request. Never put a
+literal `ref` in a module source, and never use a tag or a branch as the value.
+
+Roll back the module version. Fixing forward is preferred: a new module
+version passes the plan policy, even if it changes the namespace, as long as the
+canary policy keeps a namespace condition. A plain revert of the move to
+`v0.2.0` is stopped. Its plan puts back an unconditioned
+`cloudwatch:PutMetricData` on `"*"`, and the plan checks judge it with the
+policies of `main`, which hold the namespace condition, so both plan checks
+fail. Putting the old policy back in the same pull request does not help,
+because the policies come from the base commit. A rollback needs two pull
+requests, in this order:
+
+- First pull request. Restore the plan policy: `policy/plan/iam.rego` and `iam_test.rego`,
+   `spec/policy/plan_policy_spec.rb`, the two `plan-policies` requirements of
+   the specs, and the two rule entries of this section. It changes only
+   `policy/`, `spec/`, `openspec/` and `docs/`, so the plan checks run no plan
+   and `conftest verify` in the `Terraform` job tests it.
+- Second pull request. Move `module_ref` back to the commit of `v0.1.0`
+   (`2ea83eaebbbd528d61875803761bb2b8db5983e8`) in both roots, with the specs
+   and docs of that move. Its plan is judged by the restored policy, and apply
+   on merge applies it to stage and then to prod.
 
 ## Apply on merge
 

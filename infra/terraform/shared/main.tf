@@ -8,8 +8,14 @@
 # max_session_duration are left at the module defaults, / and 3600, which are
 # the live values.
 
+# The one place that names the greeter-infra-modules version. Every module
+# source below ends in ?ref=${local.module_ref}.
+locals {
+  module_ref = "6377b585b18405b632073899bdedde424a66c958" # v0.2.0
+}
+
 module "cd_prod_role" {
-  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8"
+  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=${local.module_ref}"
 
   role_name         = var.cd_prod_role_name
   description       = var.cd_prod_description
@@ -20,7 +26,7 @@ module "cd_prod_role" {
 }
 
 module "cd_stage_role" {
-  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8"
+  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=${local.module_ref}"
 
   role_name         = var.cd_stage_role_name
   description       = var.cd_stage_description
@@ -34,7 +40,7 @@ module "cd_stage_role" {
 # It trusts the main branch only, as the SLO report role does, and its policy
 # is checked by the drift_policy_file validations in variables.tf.
 module "drift_role" {
-  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8"
+  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=${local.module_ref}"
 
   role_name         = var.drift_role_name
   description       = var.drift_description
@@ -51,7 +57,7 @@ module "drift_role" {
 # from the original, and the drift_policy_file validations then guard both
 # roles. Widening drift.json widens both roles.
 module "plan_role" {
-  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8"
+  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=${local.module_ref}"
 
   role_name         = var.plan_role_name
   description       = var.plan_description
@@ -62,7 +68,7 @@ module "plan_role" {
 }
 
 module "slo_report_role" {
-  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8"
+  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/github-oidc-role?ref=${local.module_ref}"
 
   role_name         = var.slo_report_role_name
   description       = var.slo_report_description

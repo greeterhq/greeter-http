@@ -83,7 +83,7 @@ Files: `spec/infra/terraform_root_spec.rb`, `spec/infra/terraform_shared_root_sp
 
 ## 2. The plan policy
 
-- [ ] 2.1 In `policy/plan/iam.rego` (design.md D3): remove `cloudwatch:putmetricdata` from
+- [x] 2.1 In `policy/plan/iam.rego` (design.md D3): remove `cloudwatch:putmetricdata` from
   `allowlist`, which keeps four actions; add `permitted`, `namespace_limited` and
   `valid_namespaces` (with `every`); make `iam-wildcard-resource` and `iam-broad-resource`
   use `not permitted(pair.statement, action)`; update the comments above the allowlist and
@@ -95,21 +95,21 @@ Files: `spec/infra/terraform_root_spec.rb`, `spec/infra/terraform_shared_root_sp
 
 ## 3. The two roots
 
-- [ ] 3.1 In `infra/terraform/greeter-http/main.tf` (design.md D1): add the block
+- [x] 3.1 In `infra/terraform/greeter-http/main.tf` (design.md D1): add the block
   `locals { module_ref = "6377b585b18405b632073899bdedde424a66c958" # v0.2.0 }` (one
   attribute line, written in the multi-line form `terraform fmt` expects) with a
   two-line comment, above the first module block, and end the four module sources in
   `?ref=${local.module_ref}`. Change no other line.
-- [ ] 3.2 In `infra/terraform/shared/main.tf`: the same block after the header comment, and
+- [x] 3.2 In `infra/terraform/shared/main.tf`: the same block after the header comment, and
   the five module sources. Change no other line.
-- [ ] 3.3 Verify `terraform fmt -check -recursive infra/terraform` exits 0,
+- [x] 3.3 Verify `terraform fmt -check -recursive infra/terraform` exits 0,
   `bundle exec rspec spec/infra` passes, `git diff --stat` for both roots shows only the
   `main.tf` files and the three test-comment files, and `git diff --stat --
   'infra/terraform/*/.terraform.lock.hcl'` is empty.
 
 ## 4. Docs
 
-- [ ] 4.1 In `docs/runbooks/adopt-terraform.md`, section "Policy on pull request"
+- [x] 4.1 In `docs/runbooks/adopt-terraform.md`, section "Policy on pull request"
   (design.md D7): the module inputs are read at v0.2.0, after the reader checks they are
   unchanged; the entries of `iam-wildcard-resource` and `iam-broad-resource` each say that
   `cloudwatch:PutMetricData` needs `Condition` `StringEquals` `cloudwatch:namespace` with a
@@ -120,27 +120,27 @@ Files: `spec/infra/terraform_root_spec.rb`, `spec/infra/terraform_shared_root_sp
   its own, holds no `@` and no run of twelve digits, and every command is checked against
   the module repository at its tag. Do not change "Releases" (design.md D6). Verify
   `bundle exec rspec spec/docs` passes.
-- [ ] 4.2 In `.kiro/steering/terraform.md`, line 10: the `?ref=${local.module_ref}` form,
+- [x] 4.2 In `.kiro/steering/terraform.md`, line 10: the `?ref=${local.module_ref}` form,
   the v0.2.0 commit, and `git -C ../greeter-infra-modules show v0.2.0:modules/<name>/variables.tf`.
   Change no other line.
-- [ ] 4.3 In `infra/terraform/shared/policies/README.md`, line 5: `greeter-infra-modules
+- [x] 4.3 In `infra/terraform/shared/policies/README.md`, line 5: `greeter-infra-modules
   v0.2.0`. Change no other line.
-- [ ] 4.4 In `docs/runbooks/adopt-terraform.md`, section "Apply a change to the CD
+- [x] 4.4 In `docs/runbooks/adopt-terraform.md`, section "Apply a change to the CD
   policies": reword only the two sentences about the move to v0.2.0 as history, as
   design.md D7 says. Keep the general rule and every step. Verify `bundle exec rspec
   spec/docs` passes.
 
 ## 5. Verify and docs
 
-- [ ] 5.1 Run `bin/tf-check`, output in a file, and verify it exits 0 (it covers
+- [x] 5.1 Run `bin/tf-check`, output in a file, and verify it exits 0 (it covers
   `conftest verify`, `terraform fmt`, `init -backend=false`, `validate`, tflint, Checkov and
   `terraform test` for both roots, so it also tests a local in a module source with this
   repository's tool versions).
-- [ ] 5.2 Run `bin/agent-stop-check`, output in a file, and verify it reports no failure.
+- [x] 5.2 Run `bin/agent-stop-check`, output in a file, and verify it reports no failure.
   A `Guard:` line is reported to the user, and the change it names is not undone.
-- [ ] 5.3 Run `bundle exec rubocop` and verify no offenses.
-- [ ] 5.4 Run `openspec validate --all --strict`, and verify it passes.
-- [ ] 5.5 Run `git grep -n -e 2ea83eaebbbd528d61875803761bb2b8db5983e8 -e 'v0\.1\.0'` outside
+- [x] 5.3 Run `bundle exec rubocop` and verify no offenses.
+- [x] 5.4 Run `openspec validate --all --strict`, and verify it passes.
+- [x] 5.5 Run `git grep -n -e 2ea83eaebbbd528d61875803761bb2b8db5983e8 -e 'v0\.1\.0'` outside
   `openspec/changes/archive`, and verify the only remaining hits are the ones this change
   keeps on purpose (the rollback text of the runbook, the module-input check of the
   runbook, this change, the scenario name "Modules are pinned to the v0.1.0 commit", the

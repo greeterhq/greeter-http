@@ -27,8 +27,14 @@ locals {
   }
 }
 
+# The one place that names the greeter-infra-modules version. Every module
+# source below ends in ?ref=${local.module_ref}.
+locals {
+  module_ref = "6377b585b18405b632073899bdedde424a66c958" # v0.2.0
+}
+
 module "kms_key" {
-  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/kms-key?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8"
+  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/kms-key?ref=${local.module_ref}"
 
   region      = var.region
   account_id  = var.account_id
@@ -36,7 +42,7 @@ module "kms_key" {
 }
 
 module "counter" {
-  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/dynamodb-counter?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8"
+  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/dynamodb-counter?ref=${local.module_ref}"
 
   table_name                  = var.table_name
   ttl_attribute               = var.ttl_attribute
@@ -44,7 +50,7 @@ module "counter" {
 }
 
 module "api" {
-  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/lambda-http-api?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8"
+  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/lambda-http-api?ref=${local.module_ref}"
 
   region     = var.region
   account_id = var.account_id
@@ -83,7 +89,7 @@ module "api" {
 }
 
 module "observability" {
-  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/observability?ref=2ea83eaebbbd528d61875803761bb2b8db5983e8"
+  source = "git::https://github.com/greeterhq/greeter-infra-modules.git//modules/observability?ref=${local.module_ref}"
 
   region     = var.region
   account_id = var.account_id

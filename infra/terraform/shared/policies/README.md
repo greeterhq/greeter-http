@@ -2,7 +2,7 @@
 
 The inline policies of the five roles that the shared root
 `infra/terraform/shared` manages. Terraform attaches each file with the
-`github-oidc-role` module (greeter-infra-modules v0.1.0); nobody attaches them
+`github-oidc-role` module (greeter-infra-modules v0.2.0); nobody attaches them
 by hand. The trust policies are not files: the module builds each one from the
 role's subjects in `shared.tfvars`, with `StringEquals` on the subject and the
 `sts.amazonaws.com` audience.
