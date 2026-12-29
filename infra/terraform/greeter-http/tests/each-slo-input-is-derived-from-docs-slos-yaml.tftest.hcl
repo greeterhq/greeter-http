@@ -10,7 +10,7 @@
 # not repeat the code it checks (retire-template-requirements design.md D4).
 # error_budget is rounded to six decimal places because Terraform's
 # 1 - 0.999 is not exactly 0.001 (design.md D3). Evaluation periods are module
-# literals, owned by greeter-infra-modules v0.1.0 and its tests.
+# literals, owned by greeter-infra-modules and its tests.
 # Every import target needs an override_resource under the mock provider.
 
 mock_provider "aws" {}

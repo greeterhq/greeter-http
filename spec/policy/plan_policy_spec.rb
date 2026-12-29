@@ -46,6 +46,57 @@ RSpec.describe 'Plan policies in policy/plan', :terraform do
 
   def allowed_xray = %w[xray:PutTraceSegments xray:PutSpans xray:PutSpansForIndexing]
 
+  def put_metric_data = 'cloudwatch:PutMetricData'
+
+  def namespace_condition(value) = { 'StringEquals' => { 'cloudwatch:namespace' => value } }
+
+  def conditioned(action, resource, condition) = pplan.allow(action, resource).merge('Condition' => condition)
+
+  # Conditions that do not limit PutMetricData to a namespace (design.md D3).
+  def denied_conditions
+    [
+      ['an empty string', namespace_condition('')],
+      ['an empty list', namespace_condition([])],
+      ['a list with an empty member', namespace_condition(['Custom/App', ''])],
+      ['a list with a member that is a number', namespace_condition(['Custom/App', 5])],
+      ['a number', namespace_condition(5)],
+      ['null', namespace_condition(nil)],
+      ['StringLike', { 'StringLike' => { 'cloudwatch:namespace' => 'CloudWatchSynthetics' } }],
+      ['StringEqualsIgnoreCase', { 'StringEqualsIgnoreCase' => { 'cloudwatch:namespace' => 'CloudWatchSynthetics' } }],
+      ['another key', { 'StringEquals' => { 'aws:RequestedRegion' => 'CloudWatchSynthetics' } }],
+      ['a StringEquals that is a string', { 'StringEquals' => 'CloudWatchSynthetics' }],
+      ['an empty object', {}],
+      ['a Condition that is a string', 'CloudWatchSynthetics'],
+      ['a Condition that is a list', ['CloudWatchSynthetics']],
+      ['a Condition that is null', nil]
+    ]
+  end
+
+  # Each case is [label, policy document, :deny] for expect_cases_on_every_carrier.
+  def denied_put_metric_data_cases(condition)
+    bare = pplan.allow(put_metric_data, '*')
+    cases = [['no Condition', [bare]],
+             ['the action in upper case, no Condition', [pplan.allow('CLOUDWATCH:putmetricdata', '*')]],
+             ['the action in a list with ListAllMyBuckets, no Condition',
+              [pplan.allow(['s3:ListAllMyBuckets', put_metric_data], '*')]],
+             ['two statements, one without the Condition', [conditioned(put_metric_data, '*', condition), bare]],
+             ['cloudwatch:* with the Condition', [conditioned('cloudwatch:*', '*', condition)]]]
+    cases.map { |label, statements| [label, pplan.document(statements), :deny] } + denied_condition_cases
+  end
+
+  # PutMetricData on Resource arn:* without a valid namespace condition.
+  def denied_broad_put_metric_data_cases
+    statements = [['no Condition', pplan.allow(put_metric_data, 'arn:*')]] +
+                 denied_conditions.map { |label, bad| [label, conditioned(put_metric_data, 'arn:*', bad)] }
+    statements.map { |label, statement| [label, pplan.document([statement]), :deny] }
+  end
+
+  def denied_condition_cases
+    denied_conditions.map do |label, condition|
+      [label, pplan.document([conditioned(put_metric_data, '*', condition)]), :deny]
+    end
+  end
+
   # --- plan-policies: the ten rules -------------------------------------------
 
   it 'gives every policy a unit test file, names ten rule ids and verifies',
@@ -153,20 +204,43 @@ RSpec.describe 'Plan policies in policy/plan', :terraform do
     expect_cases_on_every_carrier(cases, 'iam-wildcard-resource')
   end
 
-  it 'holds exactly five allowlisted actions',
+  it 'holds four allowlisted actions, and PutMetricData only under a namespace condition',
      requirement: 'plan-policies-in-policy-plan-deny-unsafe-table-key-log-group-and-iam-settings',
      scenario: 'the-allowlist-holds-exactly-five-actions' do
-    listed = %w[xray:PutTraceSegments xray:PutSpans xray:PutSpansForIndexing s3:ListAllMyBuckets
-                cloudwatch:PutMetricData]
+    listed = %w[xray:PutTraceSegments xray:PutSpans xray:PutSpansForIndexing s3:ListAllMyBuckets]
     unlisted = %w[xray:PutTelemetryRecords s3:ListBucket cloudwatch:PutMetricAlarm logs:* kms:*]
-    cases = (listed.map { |action| [action, :pass] } + unlisted.map { |action| [action, :deny] })
-    changes = cases.each_with_index.map do |(action, _), i|
-      pplan.carrier(:role_policy, carrier_address(:role_policy, i), pplan.document([pplan.allow(action, '*')]))
+    cases = listed.map { |action| [pplan.allow(action, '*'), :pass] } +
+            [[conditioned(put_metric_data, '*', namespace_condition('CloudWatchSynthetics')), :pass],
+             [pplan.allow(put_metric_data, '*'), :deny]] +
+            unlisted.map { |action| [pplan.allow(action, '*'), :deny] }
+    changes = cases.each_with_index.map do |(statement, _), i|
+      pplan.carrier(:role_policy, carrier_address(:role_policy, i), pplan.document([statement]))
     end
     expected = cases.each_with_index.filter_map do |(_, outcome), i|
       message('iam-wildcard-resource', carrier_address(:role_policy, i)) if outcome == :deny
     end
-    expect_run(run(*changes), 1, expected, 'ten actions')
+    expect_run(run(*changes), 1, expected, 'four actions, PutMetricData with and without the condition, five others')
+  end
+
+  it 'allows PutMetricData on Resource star only under a StringEquals condition on cloudwatch:namespace',
+     requirement: 'plan-policies-in-policy-plan-deny-unsafe-table-key-log-group-and-iam-settings',
+     scenario: 'putmetricdata-on-resource-star-needs-a-namespace-condition' do
+    ok = namespace_condition('CloudWatchSynthetics')
+    passing = [
+      ['a string', conditioned(put_metric_data, '*', ok)],
+      ['another string', conditioned(put_metric_data, '*', namespace_condition('Custom/App'))],
+      ['a list', conditioned(put_metric_data, '*', namespace_condition(%w[CloudWatchSynthetics Custom/App]))],
+      ['an extra key',
+       conditioned(put_metric_data, '*',
+                   'StringEquals' => { 'cloudwatch:namespace' => 'CloudWatchSynthetics',
+                                       'aws:RequestedRegion' => 'eu-west-2' })],
+      ['an extra operator',
+       conditioned(put_metric_data, '*', ok.merge('StringLike' => { 'aws:UserAgent' => 'example*' }))],
+      ['the action in upper case', conditioned('CLOUDWATCH:putmetricdata', '*', ok)],
+      ['the action in a list with ListAllMyBuckets',
+       conditioned(['s3:ListAllMyBuckets', put_metric_data], '*', ok)]
+    ].map { |label, statement| [label, pplan.document([statement]), :pass] }
+    expect_cases_on_every_carrier(passing + denied_put_metric_data_cases(ok), 'iam-wildcard-resource')
   end
 
   it 'denies NotAction and NotResource in an Allow on all five carriers',
@@ -237,8 +311,10 @@ address: 'module.t.aws_iam_role_policy_attachment.basic')
     ]
   end
 
-  # The statements of the function policy and the canary policy of
-  # greeter-infra-modules at 2ea83eaebbbd528d61875803761bb2b8db5983e8.
+  # The statements of the function policy (unchanged since v0.1.0) and the
+  # canary policy of greeter-infra-modules at
+  # 6377b585b18405b632073899bdedde424a66c958 (v0.2.0), as
+  # modules/observability/main.tf writes them.
   def function_statements
     [pplan.allow(%w[dynamodb:GetItem dynamodb:PutItem dynamodb:UpdateItem],
                  'arn:aws:dynamodb:eu-west-2:111111111111:table/example'),
@@ -249,7 +325,8 @@ address: 'module.t.aws_iam_role_policy_attachment.basic')
   def canary_statements
     [pplan.allow(%w[s3:PutObject s3:GetObject s3:GetBucketLocation],
                  %w[arn:aws:s3:::example-bucket arn:aws:s3:::example-bucket/*]),
-     pplan.allow(%w[s3:ListAllMyBuckets cloudwatch:PutMetricData], '*'),
+     pplan.allow(%w[s3:ListAllMyBuckets], '*'),
+     conditioned([put_metric_data], '*', namespace_condition('CloudWatchSynthetics')),
      pplan.allow(%w[logs:CreateLogGroup logs:CreateLogStream logs:PutLogEvents],
                  'arn:aws:logs:eu-west-2:111111111111:log-group:/aws/lambda/cwsyn-*'),
      pplan.allow(%w[kms:GenerateDataKey kms:Decrypt], pplan::KEY_ARN)]
@@ -319,11 +396,12 @@ address: 'module.t.aws_iam_role_policy_attachment.basic')
   it 'denies a broad Resource only for an action off the allowlist',
      requirement: 'a-broad-resource-is-denied-for-an-action-off-the-allowlist',
      scenario: 'only-an-action-off-the-allowlist-makes-a-broad-resource-a-denial' do
-    listed = %w[xray:PutTraceSegments xray:PutSpans xray:PutSpansForIndexing s3:ListAllMyBuckets
-                cloudwatch:PutMetricData]
+    listed = %w[xray:PutTraceSegments xray:PutSpans xray:PutSpansForIndexing s3:ListAllMyBuckets]
+    ok = namespace_condition('CloudWatchSynthetics')
     quiet = {
       'xray:PutSpans' => pplan.document([pplan.allow('xray:PutSpans', 'arn:*')]),
-      'the five allowlisted actions' => pplan.document([pplan.allow(listed, 'arn:*')]),
+      'the four allowlisted actions' => pplan.document([pplan.allow(listed, 'arn:*')]),
+      'PutMetricData with the namespace condition' => pplan.document([conditioned(put_metric_data, 'arn:*', ok)]),
       'NotAction and no Action' => pplan.document([{ 'Effect' => 'Allow', 'NotAction' => 'iam:*',
                                                      'Resource' => 'arn:*' }]),
       'an Action that is a number' => pplan.document([pplan.allow(5, 'arn:*')])
@@ -332,6 +410,8 @@ address: 'module.t.aws_iam_role_policy_attachment.basic')
       result = run(pplan.carrier(:role_policy, carrier_address(:role_policy, 0), policy))
       expect(result.messages.grep(/\Aiam-broad-resource:/)).to eq([]), "#{label}: #{result.messages}"
     end
+
+    expect_cases_on_every_carrier(denied_broad_put_metric_data_cases, 'iam-broad-resource')
 
     both = pplan.document([pplan.allow('s3:GetObject', %w[* arn:*])])
     address = carrier_address(:role_policy, 0)

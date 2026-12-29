@@ -14,7 +14,9 @@ RSpec.describe 'Terraform root infra/terraform/greeter-http' do
   let(:tf_root) { File.join(repo_root, 'infra', 'terraform', 'greeter-http') }
   let(:tf_files) { Dir[File.join(tf_root, '*.tf')] }
   let(:tf_text) { tf_files.map { |path| File.read(path) }.join("\n") }
-  let(:module_sha) { '2ea83eaebbbd528d61875803761bb2b8db5983e8' }
+  let(:module_sha) { '6377b585b18405b632073899bdedde424a66c958' }
+  let(:old_module_sha) { '2ea83eaebbbd528d61875803761bb2b8db5983e8' }
+  let(:module_names) { %w[kms-key dynamodb-counter lambda-http-api observability] }
   let(:module_url) { 'git::https://github.com/greeterhq/greeter-infra-modules.git//modules' }
 
   def expect_root_files
@@ -97,6 +99,80 @@ RSpec.describe 'Terraform root infra/terraform/greeter-http' do
     end
   end
 
+  # --- module_ref (adopt-infra-modules-v0-2-0 design.md D1, D9) ------------------
+  # The helpers take the text as an argument and return the list of problems,
+  # so the tagged example runs them on the real files and the failure path on
+  # copies. None of them raises for an empty text, a module with no source or a
+  # locals block with no module_ref.
+  MODULE_REF_ASSIGNMENT = /^[ \t]*module_ref[ \t]*=[ \t]*(.*?)[ \t]*$/
+
+  # The index where a comment starts in a line: # or //, outside a string.
+  def comment_start(line)
+    in_string = false
+    escaped = false
+    line.each_char.with_index do |char, index|
+      if in_string
+        in_string = false if char == '"' && !escaped
+        escaped = char == '\\' && !escaped
+      elsif char == '"'
+        in_string = true
+      elsif char == '#' || line[index, 2] == '//'
+        return index
+      end
+    end
+    nil
+  end
+
+  def code_without_comments(text)
+    text.lines.map { |line| line.chomp.then { |code| code[0, comment_start(code) || code.length] } }.join("\n")
+  end
+
+  def module_source_problem(label, source)
+    return %(module "#{label}" has no source) if source.nil?
+
+    name = source[%r{//modules/([\w-]+)}, 1]
+    return nil if name && source == "#{module_url}/#{name}?ref=${local.module_ref}"
+
+    %(module "#{label}": source is "#{source}", expected "#{module_url}/<name>?ref=${local.module_ref}")
+  end
+
+  def module_name_problems(names)
+    missing = module_names - names
+    surplus = names.tally.flat_map { |name, count| [name] * (count - (module_names.include?(name) ? 1 : 0)) }
+    missing.map { |name| %(no module block has the module "#{name}") } +
+      surplus.map { |name| %(unexpected module block for "#{name}", not one of the four or a second one) }
+  end
+
+  def module_block_problems(code)
+    modules = blocks(code, 'module').map do |header, body|
+      [header[/module\s+"([^"]*)"/, 1].to_s, attribute(body, 'source')&.delete('"')]
+    end
+    names = modules.filter_map { |_label, source| source.to_s[%r{//modules/([\w-]+)}, 1] }
+    modules.filter_map { |label, source| module_source_problem(label, source) } + module_name_problems(names)
+  end
+
+  def module_ref_value_problem(raw)
+    return %(module_ref is #{raw.inspect}, not a string literal) unless raw.match?(/\A"[^"]*"\z/)
+
+    value = raw.delete('"')
+    value == module_sha ? nil : %(module_ref is "#{value}", expected "#{module_sha}")
+  end
+
+  def module_ref_assignment_problems(code)
+    values = code.scan(MODULE_REF_ASSIGNMENT).flatten
+    in_locals = blocks(code, 'locals').sum { |_header, body| body.scan(MODULE_REF_ASSIGNMENT).size }
+    problems = []
+    problems << 'there is no assignment of module_ref' if values.empty?
+    problems << "there are #{values.size} assignments of module_ref, expected one" if values.size > 1
+    problems << 'module_ref is assigned outside a locals block' if values.size == 1 && in_locals.zero?
+    problems + values.filter_map { |raw| module_ref_value_problem(raw) }
+  end
+
+  def module_ref_problems(text)
+    code = code_without_comments(text)
+    module_block_problems(code) + module_ref_assignment_problems(code)
+  end
+
   # key = value lines of a partial backend config file.
   def hcl_settings(path)
     File.readlines(path).each_with_object({}) do |line, settings|
@@ -107,15 +183,12 @@ RSpec.describe 'Terraform root infra/terraform/greeter-http' do
   end
 
   describe 'module sources' do
-    it 'composes exactly the four modules, each pinned to the v0.1.0 commit',
+    it 'composes exactly the four modules, each source ending in the module_ref local, set to the v0.2.0 commit',
        requirement: 'the-terraform-root-composes-the-four-modules-for-one-environment',
        scenario: 'modules-are-pinned-to-the-v0-1-0-commit' do
       expect_root_files
-      sources = blocks(tf_text, 'module').map { |_header, body| attribute(body, 'source').to_s.delete('"') }
 
-      expect(sources).to match_array(%w[kms-key dynamodb-counter lambda-http-api observability].map do |name|
-        "#{module_url}/#{name}?ref=#{module_sha}"
-      end)
+      expect(module_ref_problems(tf_text)).to eq([])
     end
 
     it 'requires Terraform ~> 1.17 and the modules provider ranges',
@@ -155,6 +228,136 @@ RSpec.describe 'Terraform root infra/terraform/greeter-http' do
       expect(File.read(tf_check)).to include('-lockfile=readonly')
       ci_inits = File.read(File.join(repo_root, '.github', 'workflows', 'ci.yml')).scan(/terraform\b.*\binit\b.*$/)
       expect(ci_inits).to all(include('-lockfile=readonly'))
+    end
+  end
+
+  # The module_ref failure path: each example changes one thing in a fresh copy
+  # of the expected text. They carry no tag, because they verify no scenario.
+  describe 'the module_ref failure path, on text copies' do
+    let(:expected_text) do
+      <<~HCL
+        # module_ref names the module version once.
+        // module_ref = "#{old_module_sha}"
+        # module_ref = "#{old_module_sha}"
+        locals {
+          module_ref = "#{module_sha}" # v0.2.0
+        }
+
+        module "kms_key" {
+          source = "#{module_url}/kms-key?ref=${local.module_ref}"
+          region = var.region
+        }
+
+        module "counter" {
+          source = "#{module_url}/dynamodb-counter?ref=${local.module_ref}" // the table
+        }
+
+        module "api" {
+          source = "#{module_url}/lambda-http-api?ref=${local.module_ref}"
+        }
+
+        module "observability" {
+          source = "#{module_url}/observability?ref=${local.module_ref}"
+        }
+      HCL
+    end
+
+    def swapped(text, from, to)
+      raise ArgumentError, "#{from.inspect} is not found once" unless text.scan(from).size == 1
+
+      text.sub(from) { to }
+    end
+
+    def assignment(value) = %(  module_ref = #{value})
+
+    def with_assignment(value)
+      swapped(expected_text, %(  module_ref = "#{module_sha}" # v0.2.0), assignment(value))
+    end
+
+    it 'reports nothing for the expected text, with comments that hold module_ref and a trailing comment' do
+      expect(module_ref_problems(expected_text)).to eq([])
+    end
+
+    it 'does not raise for an empty text, and reports what is missing' do
+      problems = module_ref_problems('')
+
+      expect(problems).to include('there is no assignment of module_ref')
+      expect(problems).to include(a_string_including('"kms-key"'), a_string_including('"observability"'))
+    end
+
+    it 'does not raise for a module with no source, and names the module' do
+      text = swapped(expected_text, %(  source = "#{module_url}/lambda-http-api?ref=${local.module_ref}"\n), '')
+
+      expect(module_ref_problems(text)).to include('module "api" has no source')
+    end
+
+    it 'reports a locals block with no module_ref' do
+      text = swapped(expected_text, %(  module_ref = "#{module_sha}" # v0.2.0), '  other = 1')
+
+      expect(module_ref_problems(text)).to contain_exactly('there is no assignment of module_ref')
+    end
+
+    it 'reports a commented module_ref and no assignment' do
+      text = swapped(expected_text, %(  module_ref = "#{module_sha}" # v0.2.0), %(  # module_ref = "#{module_sha}"))
+
+      expect(module_ref_problems(text)).to contain_exactly('there is no assignment of module_ref')
+    end
+
+    it 'reports a second module_ref in another locals block' do
+      text = "#{expected_text}\nlocals {\n  module_ref = \"#{module_sha}\"\n}\n"
+
+      expect(module_ref_problems(text)).to contain_exactly('there are 2 assignments of module_ref, expected one')
+    end
+
+    it 'reports module_ref assigned outside a locals block' do
+      text = swapped(expected_text, "locals {\n", %(variable "x" {\n))
+
+      expect(module_ref_problems(text)).to contain_exactly('module_ref is assigned outside a locals block')
+    end
+
+    it 'reports a literal ref in one source, naming only that module' do
+      text = swapped(expected_text, 'kms-key?ref=${local.module_ref}', "kms-key?ref=#{module_sha}")
+
+      expect(module_ref_problems(text)).to contain_exactly(a_string_including('module "kms_key": source is'))
+    end
+
+    it 'reports a source that uses another local' do
+      text = swapped(expected_text, 'observability?ref=${local.module_ref}', 'observability?ref=${local.other}')
+
+      expect(module_ref_problems(text)).to contain_exactly(a_string_including('module "observability": source is'))
+    end
+
+    it 'reports the v0.1.0 commit as the value' do
+      text = with_assignment(%("#{old_module_sha}"))
+
+      expect(module_ref_problems(text))
+        .to contain_exactly(%(module_ref is "#{old_module_sha}", expected "#{module_sha}"))
+    end
+
+    it 'reports a short value, an upper-case value and a value that is wrong in one character' do
+      one_off = "#{module_sha[0...-1]}#{module_sha[-1] == '8' ? '9' : '8'}"
+      [module_sha[0...-1], module_sha.upcase, one_off].each do |value|
+        expect(module_ref_problems(with_assignment(%("#{value}"))))
+          .to contain_exactly(%(module_ref is "#{value}", expected "#{module_sha}"))
+      end
+    end
+
+    it 'reports a value that is not a string literal' do
+      expect(module_ref_problems(with_assignment('var.module_ref')))
+        .to contain_exactly('module_ref is "var.module_ref", not a string literal')
+    end
+
+    it 'reports a fifth module block' do
+      text = "#{expected_text}\nmodule \"again\" {\n  source = \"#{module_url}/kms-key?ref=${local.module_ref}\"\n}\n"
+
+      expect(module_ref_problems(text))
+        .to contain_exactly(a_string_including('unexpected module block for "kms-key"'))
+    end
+
+    it 'reports a module outside the four' do
+      text = "#{expected_text}\nmodule \"x\" {\n  source = \"#{module_url}/other?ref=${local.module_ref}\"\n}\n"
+
+      expect(module_ref_problems(text)).to contain_exactly(a_string_including('unexpected module block for "other"'))
     end
   end
 

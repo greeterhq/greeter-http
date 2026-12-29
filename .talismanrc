@@ -1,4 +1,18 @@
 fileignoreconfig:
+- filename: policy/plan/iam.rego
+  checksum: 94a2c465f02e997132fe63c8af2d97b2a0959b7cf3347b44d1a9d1e859aaacb0
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/design.md
+  checksum: 240a80b78908cc41f8b450ab4a13895a1d5462292a2d81d4361769b00d8752e9
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/specs/plan-policies/spec.md
+  checksum: 9db2340837026fcc3f27ad96f4a827db1df4157e9f62b7d1cd4237bf0609242a
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/tasks.md
+  checksum: e98f90299e184dbc7f1e6273f95e8c9727cf599c587d8fdb426db54eb8a0ad00
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/specs/shared-iam-roles/spec.md
+  checksum: 0d60a4a09a1dd0a8bd928ddaabe588af3928c2b68754951f32d41e430903dc23
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/specs/terraform-stack/spec.md
+  checksum: 68f979e8fcac48b4184c3ccb3dd2eea969dfc5e381855fbcad1384d8b5d829aa
+- filename: openspec/changes/adopt-infra-modules-v0-2-0/proposal.md
+  checksum: 3364f4df617a4057cb128c00e7c0284c933cabcad505859dd73dc6b1ec3ac3ac
 - filename: openspec/changes/canary-role-policy-permission/design.md
   checksum: 0fab76a7dc47f75aeac6693f575a2c30c6a1fdf070bddd20df2c4baed97d0559
 - filename: openspec/changes/canary-role-policy-permission/specs/shared-iam-roles/spec.md
@@ -144,7 +158,7 @@ fileignoreconfig:
 - filename: openspec/changes/policy-on-pull-request/tasks.md
   checksum: 4e840b00086c7d49aefcc43dc65c279aeab9bc6dd3523466e14bd89cd79782d9
 - filename: openspec/specs/plan-policies/spec.md
-  checksum: e87706388c3cb5492d58a23567c9f4d609ee0e72918eed3925c6738204644c2e
+  checksum: 044bdec70579d2583e33dd9df4cb9584fee06528a8dd0e9d92d9c26891f84008
 - filename: policy/plan/log_group.rego
   checksum: 563c7b85d3475153f69d344ac73bece9f9a60c68dbe45287fa8e9d7bc66731e7
 - filename: policy/plan/kms.rego
@@ -152,9 +166,9 @@ fileignoreconfig:
 - filename: bin/install-conftest
   checksum: c6e0d7402defe07ffd4931c14e51969a8fae07d1c840933ff888e06435eaae52
 - filename: spec/policy/plan_policy_spec.rb
-  checksum: 17632eae52d56d3f56f1bae0134364a0fd173908fafa2eba3ccb931bc3b68a6d
+  checksum: 6a99745d3b443f4186e914a32275a97965dbac4fb5c38f5b3b8545fce88b232e
 - filename: policy/plan/iam_test.rego
-  checksum: c72144cece7affd35208c9e3f48e9edb324dfe5e88ff21b0292b8ddb45733a98
+  checksum: 86f88a253d84f898183f71c61ab8efb03a3ccd1b4382c6254d35b70bd837107b
 - filename: spec/support/policy_plan.rb
   checksum: 0a31cf1198a2ca9819ec01e56cb523ae53d51952cb0fd52b619dd6972bffc3ff
 - filename: spec/bin/tf_check_policy_spec.rb
@@ -300,7 +314,7 @@ fileignoreconfig:
 - filename: openspec/changes/deploy-with-terraform/specs/acceptance-gated-release/spec.md
   checksum: c864867f386c1a65b38310ce51f4d18099cfcd4e640b161785a4c7d91f5e79da
 - filename: openspec/specs/shared-iam-roles/spec.md
-  checksum: 5ec7b2db7ccb8527485fc3707953cb518e74734e467044afd4688047806cf190
+  checksum: ff9507d51744c39e774895c51e0514ca4e63360c310b6c65445f5d811c6b453c
 - filename: infra/terraform/shared/policies/README.md
   checksum: b46023bd4f07c19fac819d984674e3feb50c5a4649e45e4dedb92a342aeab6de
 - filename: infra/terraform/shared/variables.tf
@@ -316,7 +330,7 @@ fileignoreconfig:
 - filename: infra/terraform/shared/.terraform.lock.hcl
   checksum: 650056557c97af8856c80bfd0dd3e3cff10a501a8279bfd33e46aa228466a9fb
 - filename: infra/terraform/shared/main.tf
-  checksum: 329018a98d2bbbab29e6ed2b39cbc28f25883dfa5d530a5616f8f285336b798e
+  checksum: 7766eb2aa7830b49339c0734a2040033ffb6ef0c796a03ba66659e8d81527510
 - filename: spec/support/cd_deploy_policy_check.rb
   checksum: 4d14b091774739bea4560897fd8a79dea00af0e54f2d0344ae988901d2dbc594
 - filename: spec/infra/cd_deploy_policy_spec.rb
@@ -340,7 +354,7 @@ fileignoreconfig:
 - filename: infra/terraform/shared/tests/fixtures/t5-passrole-stage-function-role.json
   checksum: 9bd9b66fc8ed3060f2a857f13c3e5ee07a2a330a913c1b82d7dbf48a8165c41c
 - filename: spec/infra/terraform_shared_root_spec.rb
-  checksum: ae2a189e30b707f1f1a77d9c756024472b850e44e5f102b52f760e59b33e04b9
+  checksum: 119fc9367937f94ed1ad58edac9300adae75d7eb54579db0e1014c572cc59eda
 - filename: openspec/changes/adopt-shared-roles/design.md
   checksum: 7c0aecf1f1895bc77b27135e869a64868d4369815fb6f539941e1504d069e65c
 - filename: openspec/changes/adopt-shared-roles/tasks.md
@@ -354,11 +368,11 @@ fileignoreconfig:
 - filename: openspec/specs/terraform-cutover/spec.md
   checksum: 4d65d3674dbb9f54f00e860089fe6713240b6abd49db67c7eec71e9b2fcb1bcf
 - filename: openspec/specs/terraform-stack/spec.md
-  checksum: f08d5fea42436b0d6309002b43dbcb5fa6b633f6dd4ffff422b643efe9abd25f
+  checksum: 2dd233e39223a7096bf7ac8fb68224b73275127425b8ac0aa55bd56b619b7ee2
 - filename: infra/terraform/greeter-http/variables.tf
   checksum: d471c1b2086b8e5c1e4f4cef0d9c6de643dff101a02d432d2f331214e2b2f8ad
 - filename: docs/runbooks/adopt-terraform.md
-  checksum: 5d55cf275da225ca18d9285f3a3396d7163598270fc8980c8a20bb3d5366288b
+  checksum: 045163a92d028fe23112e7c3a3501b289fa1b3e45703825285b3c9cb289db172
 - filename: infra/terraform/greeter-http/backend/prod.hcl
   checksum: a7445cf18d571f0f070731670e82edcbdd5cbd5672fa5265ccd612950ad4c49d
 - filename: infra/terraform/greeter-http/stage.tfvars
@@ -382,7 +396,7 @@ fileignoreconfig:
 - filename: infra/terraform/greeter-http/.terraform.lock.hcl
   checksum: 107eae462dc7d77b9d2bca2753a0844c0ca7a9462efd813853cd3d37a01a2efa
 - filename: infra/terraform/greeter-http/main.tf
-  checksum: 1efeedac6071a51a40903948aceea7fc53aed652dcbf22bd84fdf2de11cb6611
+  checksum: 21ba9b137ff67ae31eaf332d7200f6121ce517fe30be97a0c93ca225d0f626fd
 - filename: spec/infra/terraform_imports_spec.rb
   checksum: f4bd55b35b0e290db77d5c45abc58c55094de851bbde68f49ebaf869a79f71e9
 - filename: spec/bin/data_snapshot_spec.rb
@@ -410,7 +424,7 @@ fileignoreconfig:
 - filename: spec/bin/tf_plan_check_spec.rb
   checksum: 7923b63dfd62f41961507e96e29d670e3e4c27e6b0b5d612d01331865c98314f
 - filename: spec/infra/terraform_root_spec.rb
-  checksum: 6e39160664d2d376f2360ea6ed338899a90157dbaeec7736cbd6d888b649c682
+  checksum: 6be61aae20a2cafb444096ae4cff6059329c5ed2399773e062be9d72d8861f8c
 - filename: infra/terraform/greeter-http/tests/each-tfvars-file-selects-one-environment.tftest.hcl
   checksum: ec5674a2f1202657b3ea0be25a77718b02e01e91042ed6ac797b866773407d0e
 - filename: openspec/changes/adopt-terraform/tasks.md
@@ -432,7 +446,7 @@ fileignoreconfig:
 - filename: infra/terraform/inventory/greeter-http-stage.json
   checksum: 82599fc293e0d30bfb1abe5e720c825ccb24dea81557ef22323fb0b43dc5bbdf
 - filename: .kiro/steering/terraform.md
-  checksum: 3d0d163f2147e455ddabd08f6469eabf3aa002c05dc3e9ef75e87616429038ba
+  checksum: d53cf51413309e55ba777582f0a2fec27715c274ec80c58df84d45f1154337fe
 - filename: spec/infra/cd_trust_policy_spec.rb
   checksum: b3d6c8f45724212f5d30af8c01e191acb12f1847e1caf82c6fb1cf4162e40378
 - filename: openspec/changes/rename-dev-to-stage/tasks.md

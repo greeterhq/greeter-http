@@ -9,7 +9,7 @@
 #
 # From the root, the observability module shows only its outputs, which carry
 # the alarm names. The paging-topic actions of the three alarms are checked by
-# the module's own tests at greeter-infra-modules v0.1.0.
+# the module's own tests in greeter-infra-modules.
 # Every import target needs an override_resource under the mock provider.
 
 mock_provider "aws" {}

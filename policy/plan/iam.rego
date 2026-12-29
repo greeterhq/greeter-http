@@ -7,15 +7,56 @@ import rego.v1
 # carriers; trust policies (assume_role_policy) and resource policies such as a
 # KMS key policy are not read.
 
-# The only actions that may be allowed on Resource "*", in lower case. Each is
-# one the root uses today; see design.md, "The IAM allowlist", for the reason
-# each needs "*".
+# The only actions that may be allowed on Resource "*" with no condition, in
+# lower case. Each is one the root uses today; see design.md, "The IAM
+# allowlist", for the reason each needs "*".
+# cloudwatch:putmetricdata is not here. It needs Resource "*" too, so nothing
+# but a condition limits it. It is permitted only under a namespace condition
+# (permitted, below).
 allowlist := {
 	"xray:puttracesegments", # no resource type
 	"xray:putspans", # no resource type
 	"xray:putspansforindexing", # permission-only, no resource type
 	"s3:listallmybuckets", # no resource type
-	"cloudwatch:putmetricdata", # the only resource type, dataset, is not required
+}
+
+# permitted(statement, action): the action may stand on Resource "*" or on a
+# broad Resource in this statement. It is on the allowlist, or it is
+# cloudwatch:PutMetricData (in any letter case) and the statement is limited to
+# a namespace.
+permitted(_, action) if lower(action) in allowlist
+
+permitted(statement, action) if {
+	lower(action) == "cloudwatch:putmetricdata"
+	namespace_limited(statement)
+}
+
+# Only Condition.StringEquals with the key cloudwatch:namespace counts. Any other
+# operator or key does not. A missing or malformed Condition leaves this
+# undefined, so the action is not permitted and no error is raised. The rule
+# does not fix which namespace.
+namespace_limited(statement) if {
+	condition := object.get(statement, "Condition", null)
+	is_object(condition)
+	equals := object.get(condition, "StringEquals", null)
+	is_object(equals)
+	valid_namespaces(object.get(equals, "cloudwatch:namespace", null))
+}
+
+# A non-empty string, or a non-empty list in which every member is a non-empty
+# string.
+valid_namespaces(value) if {
+	is_string(value)
+	value != ""
+}
+
+valid_namespaces(value) if {
+	is_array(value)
+	count(value) > 0
+	every member in value {
+		is_string(member)
+		member != ""
+	}
 }
 
 # The managed policies that must not be attached.
@@ -61,21 +102,22 @@ statement_pairs contains {"rc": d.rc, "statement": statement} if {
 # A statement counts as an Allow unless its Effect is exactly "Deny".
 allows(statement) if object.get(statement, "Effect", null) != "Deny"
 
-# iam-wildcard-resource: Resource "*" only for an allowlisted action.
+# iam-wildcard-resource: Resource "*" only for a permitted action: one on the
+# allowlist, or cloudwatch:PutMetricData under a namespace condition.
 deny contains plan.message("iam-wildcard-resource", pair.rc) if {
 	some pair in statement_pairs
 	allows(pair.statement)
 	"*" in plan.as_list(object.get(pair.statement, "Resource", null))
 	some action in plan.as_list(object.get(pair.statement, "Action", null))
 	is_string(action)
-	not lower(action) in allowlist
+	not permitted(pair.statement, action)
 }
 
-# iam-broad-resource: a broad Resource string only for an allowlisted action
-# (plan-policy-follow-ups design.md D1). One message per resource, however many
-# statements or ARNs are broad. A Resource or Action that is not a string, and a
-# statement with no Action or no Resource, give no denial. Exactly "*" is not
-# broad here: iam-wildcard-resource denies it.
+# iam-broad-resource: a broad Resource string only for a permitted action, the
+# same test as above (plan-policy-follow-ups design.md D1). One message per
+# resource, however many statements or ARNs are broad. A Resource or Action that
+# is not a string, and a statement with no Action or no Resource, give no
+# denial. Exactly "*" is not broad here: iam-wildcard-resource denies it.
 deny contains plan.message("iam-broad-resource", pair.rc) if {
 	some pair in statement_pairs
 	allows(pair.statement)
@@ -84,7 +126,7 @@ deny contains plan.message("iam-broad-resource", pair.rc) if {
 	broad_resource(resource)
 	some action in plan.as_list(object.get(pair.statement, "Action", null))
 	is_string(action)
-	not lower(action) in allowlist
+	not permitted(pair.statement, action)
 }
 
 # Services whose resource part is a name, not a type/name path.
